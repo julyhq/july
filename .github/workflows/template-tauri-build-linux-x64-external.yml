@@ -5,7 +5,7 @@ on:
       ref:
         required: true
         type: string
-        default: 'refs/heads/main'
+        default: 'refs/heads/master'
       new_version:
         required: true
         type: string
@@ -15,11 +15,6 @@ on:
         type: string
         default: 'nightly'
         description: 'The channel to use for this job'
-      disable_updater:
-        required: false
-        type: boolean
-        default: false
-        description: 'If true, builds both .deb and .appimage but disables auto-updater'
       runner:
         required: false
         type: string
@@ -36,6 +31,9 @@ on:
           JAN_ENGINE_VARIANT for the bundled jan-llama-worker: a `-` joined
           backend list, e.g. vulkan, cuda13-vulkan, rocm-vulkan. One CUDA major
           per bundle, so cuda12 and cuda13 are separate builds.
+permissions:
+  contents: read
+
 jobs:
   build-linux-x64-external:
     runs-on: ${{ inputs.runner }}
@@ -97,6 +95,9 @@ jobs:
           echo "Version: ${{ inputs.new_version }}"
           jq '.bundle.createUpdaterArtifacts = false' ./src-tauri/tauri.conf.json > /tmp/tauri.conf.json
           mv /tmp/tauri.conf.json ./src-tauri/tauri.conf.json
+          # Test builds are unsigned, so they must never check an update feed.
+          jq '.plugins.updater.endpoints = []' ./src-tauri/tauri.conf.json > /tmp/tauri.conf.json
+          mv /tmp/tauri.conf.json ./src-tauri/tauri.conf.json
           if [ "${{ inputs.channel }}" != "stable" ]; then
             jq '.bundle.linux.deb.files = {"usr/bin/bun": "resources/bin/bun"}' ./src-tauri/tauri.linux.conf.json > /tmp/tauri.linux.conf.json
             mv /tmp/tauri.linux.conf.json ./src-tauri/tauri.linux.conf.json
@@ -108,12 +109,6 @@ jobs:
           ctoml ./src-tauri/Cargo.toml dependencies.tauri.features[] "devtools"
 
           if [ "${{ inputs.channel }}" != "stable" ]; then
-            if [[ "${{ inputs.channel }}" == "nightly" ]]; then
-              jq '.plugins.updater.endpoints = ["https://apps-nightly.jan.ai/update-check", "https://delta.jan.ai/${{ inputs.channel }}/latest.json"]' ./src-tauri/tauri.conf.json > /tmp/tauri.conf.json
-            else
-              jq '.plugins.updater.endpoints = ["https://delta.jan.ai/${{ inputs.channel }}/latest.json"]' ./src-tauri/tauri.conf.json > /tmp/tauri.conf.json
-            fi
-            mv /tmp/tauri.conf.json ./src-tauri/tauri.conf.json
             chmod +x .github/scripts/rename-tauri-app.sh
             .github/scripts/rename-tauri-app.sh ./src-tauri/tauri.conf.json ${{ inputs.channel }}
             ctoml ./src-tauri/Cargo.toml package.name "Jan-${{ inputs.channel }}"
@@ -135,7 +130,7 @@ jobs:
 
         env:
           RELEASE_CHANNEL: '${{ inputs.channel }}'
-          AUTO_UPDATER_DISABLED: ${{ inputs.disable_updater && 'true' || 'false' }}
+          AUTO_UPDATER_DISABLED: 'true'
           TAURI_TRAY: libappindicator3
 
       - name: Upload Artifact

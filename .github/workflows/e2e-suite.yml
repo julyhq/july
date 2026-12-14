@@ -7,15 +7,12 @@
 # to pull_request once we have a run history is a one-line change; doing it
 # before we know the flake rate would block merges on an unmeasured job.
 #
-# Deliberately not folded into jan-tauri-build-nightly.yaml: that pipeline
-# publishes to S3, and its artifacts are release bundles built without the `e2e`
-# cargo feature, so they have no embedded WebDriver and this suite cannot use
-# them. There is nothing to share but the cron.
+# Deliberately separate from test-build.yml: those are bundles built without
+# the `e2e` cargo feature, so they have no embedded WebDriver and this suite
+# cannot use them.
 name: e2e suite
 
 on:
-  # Two hours after jan-tauri-build-nightly, so a broken build is already
-  # visible and this is not the first thing anyone has to triage.
   schedule:
     - cron: '0 22 * * 1,2,3'
   workflow_dispatch:
@@ -30,6 +27,9 @@ on:
           - macos
           - windows-x64
           - windows-arm64
+
+permissions:
+  contents: read
 
 concurrency:
   group: e2e-suite-${{ github.ref }}
@@ -73,8 +73,7 @@ jobs:
     # Roughly 3x the slowest cold leg measured on the hosted images: 14.1 min on
     # windows-x64 (11.3 of it cargo), 13.9 on windows-arm64, 10.9 on linux,
     # 10.1 on macos. A run wedged waiting on a driver session would otherwise
-    # sit on the 6h default; compare template-tauri-build-windows-arm64.yml,
-    # which bounds its release build at 180.
+    # sit on the 6h default.
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -100,7 +99,7 @@ jobs:
           appendFileSync(process.env.GITHUB_ENV, `JAN_E2E_HOME=${home}\n`)
           NODE
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.98.0
 
       # No cargo cache on purpose. rust-check.yml's policy of restoring on
       # branches and saving only on main would not help here and would hurt:

@@ -5,7 +5,7 @@ on:
       ref:
         required: true
         type: string
-        default: 'refs/heads/main'
+        default: 'refs/heads/master'
       new_version:
         required: true
         type: string
@@ -30,6 +30,9 @@ on:
         description: >
           JAN_ENGINE_VARIANT for the bundled jan-llama-worker. Metal is the only
           backend worth shipping on macOS.
+permissions:
+  contents: read
+
 jobs:
   build-macos-external:
     runs-on: ${{ inputs.runner }}
@@ -65,6 +68,9 @@ jobs:
           echo "Version: ${{ inputs.new_version }}"
           jq '.bundle.createUpdaterArtifacts = false' ./src-tauri/tauri.conf.json > /tmp/tauri.conf.json
           mv /tmp/tauri.conf.json ./src-tauri/tauri.conf.json
+          # Test builds are unsigned, so they must never check an update feed.
+          jq '.plugins.updater.endpoints = []' ./src-tauri/tauri.conf.json > /tmp/tauri.conf.json
+          mv /tmp/tauri.conf.json ./src-tauri/tauri.conf.json
 
           # Every version-bearing manifest, the jan CLI's included, in one place.
           bash .github/scripts/stamp-version.sh "${{ inputs.new_version }}"
@@ -72,12 +78,6 @@ jobs:
           ctoml ./src-tauri/Cargo.toml dependencies.tauri.features[] "devtools"
 
           if [ "${{ inputs.channel }}" != "stable" ]; then
-            if [[ "${{ inputs.channel }}" == "nightly" ]]; then
-              jq '.plugins.updater.endpoints = ["https://apps-nightly.jan.ai/update-check", "https://delta.jan.ai/${{ inputs.channel }}/latest.json"]' ./src-tauri/tauri.conf.json > /tmp/tauri.conf.json
-            else
-              jq '.plugins.updater.endpoints = ["https://delta.jan.ai/${{ inputs.channel }}/latest.json"]' ./src-tauri/tauri.conf.json > /tmp/tauri.conf.json
-            fi
-            mv /tmp/tauri.conf.json ./src-tauri/tauri.conf.json
             chmod +x .github/scripts/rename-tauri-app.sh
             .github/scripts/rename-tauri-app.sh ./src-tauri/tauri.conf.json ${{ inputs.channel }}
             ctoml ./src-tauri/Cargo.toml package.name "Jan-${{ inputs.channel }}"
@@ -105,6 +105,7 @@ jobs:
         run: |
           make build
         env:
+          AUTO_UPDATER_DISABLED: 'true'
           NODE_OPTIONS: "--max-old-space-size=4196"
           APP_PATH: '.'
 

@@ -5,7 +5,7 @@ on:
       ref:
         required: true
         type: string
-        default: 'refs/heads/main'
+        default: 'refs/heads/master'
       new_version:
         required: true
         type: string
@@ -31,6 +31,9 @@ on:
           JAN_ENGINE_VARIANT for the bundled jan-llama-worker: a `-` joined
           backend list, e.g. vulkan, cuda13-vulkan, rocm-vulkan. One CUDA major
           per bundle, so cuda12 and cuda13 are separate builds.
+permissions:
+  contents: read
+
 jobs:
   build-windows-x64-external:
     runs-on: ${{ inputs.runner }}
@@ -64,6 +67,9 @@ jobs:
           echo "Version: ${{ inputs.new_version }}"
           # Update tauri.conf.json
           jq '.bundle.createUpdaterArtifacts = false' ./src-tauri/tauri.conf.json > /tmp/tauri.conf.json
+          mv /tmp/tauri.conf.json ./src-tauri/tauri.conf.json
+          # Test builds are unsigned, so they must never check an update feed.
+          jq '.plugins.updater.endpoints = []' ./src-tauri/tauri.conf.json > /tmp/tauri.conf.json
           mv /tmp/tauri.conf.json ./src-tauri/tauri.conf.json
           jq '.bundle.windows.nsis.template = "tauri.bundle.windows.nsis.template"' ./src-tauri/tauri.windows.conf.json > /tmp/tauri.windows.conf.json
           mv /tmp/tauri.windows.conf.json ./src-tauri/tauri.windows.conf.json
@@ -108,12 +114,6 @@ jobs:
           sed -i "s/jan_build/$new_build_version/g" ./src-tauri/tauri.bundle.windows.nsis.template
 
           if [ "${{ inputs.channel }}" != "stable" ]; then
-            if [[ "${{ inputs.channel }}" == "nightly" ]]; then
-              jq '.plugins.updater.endpoints = ["https://apps-nightly.jan.ai/update-check", "https://delta.jan.ai/${{ inputs.channel }}/latest.json"]' ./src-tauri/tauri.conf.json > /tmp/tauri.conf.json
-            else
-              jq '.plugins.updater.endpoints = ["https://delta.jan.ai/${{ inputs.channel }}/latest.json"]' ./src-tauri/tauri.conf.json > /tmp/tauri.conf.json
-            fi
-            mv /tmp/tauri.conf.json ./src-tauri/tauri.conf.json
 
             # Update product name
             jq --arg name "Jan-${{ inputs.channel }}" '.productName = $name' ./src-tauri/tauri.conf.json > /tmp/tauri.conf.json
@@ -164,6 +164,8 @@ jobs:
         shell: bash
         run: |
           make build
+        env:
+          AUTO_UPDATER_DISABLED: 'true'
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4.6.2

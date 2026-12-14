@@ -10,10 +10,13 @@ name: e2e harness check
 
 on:
   push:
-    branches: [main]
+    branches: [master]
     paths: ['e2e/**', '.github/workflows/e2e-check.yml']
   pull_request:
     paths: ['e2e/**', '.github/workflows/e2e-check.yml']
+
+permissions:
+  contents: read
 
 jobs:
   typecheck:

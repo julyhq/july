@@ -5,15 +5,18 @@ on:
   # anywhere, so main has to run this to leave anything worth restoring.
   push:
     branches:
-      - main
+      - master
   pull_request:
     # PRs open against main; the dev-only filter left this to manual dispatch.
     branches:
-      - main
+      - master
       - dev
     # No paths filter: a workflow a filter skips never reports, so the required
     # ci-ok check would sit pending and block the merge. The changes job skips
     # the jobs a PR cannot affect instead (docs, top-level markdown, templates).
+
+permissions:
+  contents: read
 
 concurrency:
   group: rust-check-${{ github.ref }}
@@ -92,7 +95,7 @@ jobs:
           key: ${{ matrix.name }}
           # Branches restore but never save: one 3.5GB cache set on main
           # rather than one per branch, which is what breached the 10GB cap.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: Install Tauri dependencies
         if: env.TAURI == 'true'
@@ -142,14 +145,14 @@ jobs:
           shared-key: jan-cli
           # Branches restore but never save: one cache set on main rather than
           # one per branch, which is what breached the 10GB cap.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       # The plugin-install tests build fixture repositories and commit in
       # them; a runner has no git identity of its own.
       - name: Configure a git identity for the fixture repositories
         run: |
-          git config --global user.email "ci@jan.ai"
-          git config --global user.name "Jan CI"
+          git config --global user.email "ci@localhost"
+          git config --global user.name "CI"
 
       # The Linux shell sandbox, which the agent tests reach.
       - name: Install the shell sandbox
@@ -317,7 +320,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: src-tauri/${{ matrix.crate }} -> ${{ env.TARGET_DIR }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: Install Tauri dependencies
         if: env.SKIP_TAURI != 'true'

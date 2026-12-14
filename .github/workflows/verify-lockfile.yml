@@ -3,7 +3,7 @@ name: Verify Actions Lockfile
 on:
   push:
     branches:
-      - main
+      - master
     paths:
       - '.github/workflows/**'
       - '.github/actions/**'
