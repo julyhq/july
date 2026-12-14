@@ -85,9 +85,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6.0.2
 
-      - uses: dtolnay/rust-toolchain@1.98.0
-        with:
-          components: clippy
+      # rust-toolchain.toml pins the version and components; rustup installs
+      # them. dtolnay/rust-toolchain's per-version refs are branches that get
+      # force-pushed, which breaks their commit pin in actions.lock.
+      - name: Install the pinned Rust toolchain
+        shell: bash
+        run: rustup toolchain install
 
       - uses: Swatinem/rust-cache@v2.9.3
         with:
@@ -133,7 +136,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6.0.2
 
-      - uses: dtolnay/rust-toolchain@1.98.0
+      # rust-toolchain.toml pins the version and components; rustup installs
+      # them. dtolnay/rust-toolchain's per-version refs are branches that get
+      # force-pushed, which breaks their commit pin in actions.lock.
+      - name: Install the pinned Rust toolchain
+        shell: bash
+        run: rustup toolchain install
 
       - uses: Swatinem/rust-cache@v2.9.3
         with:
@@ -238,7 +246,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6.0.2
 
-      - uses: dtolnay/rust-toolchain@1.98.0
+      # rust-toolchain.toml pins the version and components; rustup installs
+      # them. dtolnay/rust-toolchain's per-version refs are branches that get
+      # force-pushed, which breaks their commit pin in actions.lock.
+      - name: Install the pinned Rust toolchain
+        shell: bash
+        run: rustup toolchain install
 
       - uses: Swatinem/rust-cache@v2.9.3
         with:
@@ -313,9 +326,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6.0.2
 
-      - uses: dtolnay/rust-toolchain@1.98.0
-        with:
-          components: clippy
+      # rust-toolchain.toml pins the version and components; rustup installs
+      # them. dtolnay/rust-toolchain's per-version refs are branches that get
+      # force-pushed, which breaks their commit pin in actions.lock.
+      - name: Install the pinned Rust toolchain
+        shell: bash
+        run: rustup toolchain install
 
       - uses: Swatinem/rust-cache@v2.9.3
         with:
@@ -347,7 +363,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6.0.2
 
-      - uses: dtolnay/rust-toolchain@1.98.0
+      # rust-toolchain.toml pins the version and components; rustup installs
+      # them. dtolnay/rust-toolchain's per-version refs are branches that get
+      # force-pushed, which breaks their commit pin in actions.lock.
+      - name: Install the pinned Rust toolchain
+        shell: bash
+        run: rustup toolchain install
 
       - uses: Swatinem/rust-cache@v2.9.3
         with:

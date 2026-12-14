@@ -120,7 +120,12 @@ jobs:
             Add-Content $env:GITHUB_PATH 'C:\ProgramData\chocolatey\bin'
           }
 
-      - uses: dtolnay/rust-toolchain@1.98.0
+      # rust-toolchain.toml pins the version and components; rustup installs
+      # them. dtolnay/rust-toolchain's per-version refs are branches that get
+      # force-pushed, which breaks their commit pin in actions.lock.
+      - name: Install the pinned Rust toolchain
+        shell: bash
+        run: rustup toolchain install
 
       # The plugin depends on tauri, so building its binary needs the GUI
       # headers even though the worker itself has no window. Idempotent, and
