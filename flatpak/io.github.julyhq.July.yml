@@ -1,11 +1,11 @@
-id: ai.jan.Jan
+id: io.github.julyhq.July
 runtime: org.gnome.Platform
 runtime-version: '51'
 sdk: org.gnome.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
   - org.freedesktop.Sdk.Extension.node22
-command: Jan
+command: July
 finish-args:
   - --socket=wayland # Permission needed to show the window
   - --socket=fallback-x11 # Permission needed to show the window on X11
@@ -52,7 +52,7 @@ modules:
       - for d in nvcc crt nvvm cudart cccl cublas; do cp -a $d/. /app/cuda/; done
       # nvcc resolves -lcudadevrt via <nvcc>/../lib64; the archives ship lib
       - ln -s lib /app/cuda/lib64
-      - install -Dm644 cudart/LICENSE /app/share/licenses/ai.jan.Jan/CUDA-LICENSE.txt
+      - install -Dm644 cudart/LICENSE /app/share/licenses/io.github.julyhq.July/CUDA-LICENSE.txt
     sources:
       - type: archive
         url: https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvcc/linux-x86_64/cuda_nvcc-linux-x86_64-13.4.92-archive.tar.xz
@@ -79,7 +79,7 @@ modules:
         sha256: bd6ffcce561672da6abb928214a6694f392741e7d1e2d7dfde0da4bd651706b6
         dest: cublas
 
-  - name: jan
+  - name: july
     buildsystem: simple
     only-arches: [x86_64]
     build-options:
@@ -96,20 +96,20 @@ modules:
         CUDA_HOME: /app/cuda
         JAN_ENGINE_FEATURES: engine-cuda,engine-vulkan
     sources:
-      # TODO(v0.8.5): fill in sha256 once the tag and its dependency tarballs
-      # (manual-release-dependency-tarballs.yml) are published.
+      # Not buildable yet: fill in the tag and sha256 values once July
+      # publishes its first release and its offline dependency tarballs.
       - type: archive
-        url: https://github.com/janhq/jan/archive/refs/tags/v0.8.5.tar.gz
+        url: https://github.com/julyhq/july/archive/refs/tags/v0.8.5.tar.gz
         sha256: TODO
       # Vendors src-tauri/Cargo.lock and the llamacpp plugin's own lockfile;
       # its .cargo/config.toml covers every crate built under src-tauri
       - type: archive
-        url: https://github.com/janhq/jan/releases/download/v0.8.5/jan-cargo-vendor-v0.8.5.tar.gz
+        url: https://github.com/julyhq/july/releases/download/v0.8.5/july-cargo-vendor-v0.8.5.tar.gz
         sha256: TODO
         dest: src-tauri
         strip-components: 0
       - type: archive
-        url: https://github.com/janhq/jan/releases/download/v0.8.5/jan-yarn-cache-v0.8.5.tar.gz
+        url: https://github.com/julyhq/july/releases/download/v0.8.5/july-yarn-cache-v0.8.5.tar.gz
         sha256: TODO
         strip-components: 0
       # llama.cpp at the pin in src-tauri/plugins/tauri-plugin-llamacpp/build.rs
@@ -135,9 +135,9 @@ modules:
         dest: prebuilt/uv
         strip-components: 1
       - type: file
-        path: ai.jan.Jan.metainfo.xml
+        path: io.github.julyhq.July.metainfo.xml
       - type: file
-        path: ai.jan.Jan.desktop
+        path: io.github.julyhq.July.desktop
     build-commands:
       # Offline binaries normally fetched by scripts/download-bin.mjs (SKIP_BINARIES=1)
       - install -Dm755 prebuilt/bun/bun src-tauri/resources/bin/bun
@@ -173,19 +173,19 @@ modules:
       # Main app binary (frontend built via beforeBuildCommand)
       - node .yarn/releases/yarn-4.5.3.cjs tauri build --no-bundle
       # Install app: binary, sidecars, resources (tauri resource_dir =
-      # <exe>/../lib/<productName>, i.e. /app/lib/Jan)
-      - install -Dm755 src-tauri/target/release/Jan-Desktop /app/bin/Jan
+      # <exe>/../lib/<productName>, i.e. /app/lib/July)
+      - install -Dm755 src-tauri/target/release/Jan-Desktop /app/bin/July
       - install -Dm755 src-tauri/resources/bin/bun /app/bin/bun
       - install -Dm755 src-tauri/resources/bin/uv /app/bin/uv
-      - install -Dm644 src-tauri/resources/LICENSE /app/lib/Jan/resources/LICENSE
+      - install -Dm644 src-tauri/resources/LICENSE /app/lib/July/resources/LICENSE
       # Worker, ggml modules and CUDA runtime must share one directory (ggml
       # scans the worker's dir; everything resolves via $ORIGIN). cp -P keeps
       # the soname symlink chains as links.
-      - install -Dm755 src-tauri/resources/bin/jan-llama-worker /app/lib/Jan/resources/bin/jan-llama-worker
-      - cp -P src-tauri/resources/bin/lib*.so* /app/lib/Jan/resources/bin/
+      - install -Dm755 src-tauri/resources/bin/jan-llama-worker /app/lib/July/resources/bin/jan-llama-worker
+      - cp -P src-tauri/resources/bin/lib*.so* /app/lib/July/resources/bin/
       # Desktop entry, icons, appstream metadata
-      - install -Dm644 src-tauri/icons/128x128.png /app/share/icons/hicolor/128x128/apps/ai.jan.Jan.png
-      - install -Dm644 src-tauri/icons/32x32.png /app/share/icons/hicolor/32x32/apps/ai.jan.Jan.png
-      - install -Dm644 src-tauri/icons/128x128@2x.png /app/share/icons/hicolor/256x256@2/apps/ai.jan.Jan.png
-      - install -Dm644 ai.jan.Jan.desktop /app/share/applications/ai.jan.Jan.desktop
-      - install -Dm644 ai.jan.Jan.metainfo.xml /app/share/metainfo/ai.jan.Jan.metainfo.xml
+      - install -Dm644 src-tauri/icons/128x128.png /app/share/icons/hicolor/128x128/apps/io.github.julyhq.July.png
+      - install -Dm644 src-tauri/icons/32x32.png /app/share/icons/hicolor/32x32/apps/io.github.julyhq.July.png
+      - install -Dm644 src-tauri/icons/128x128@2x.png /app/share/icons/hicolor/256x256@2/apps/io.github.julyhq.July.png
+      - install -Dm644 io.github.julyhq.July.desktop /app/share/applications/io.github.julyhq.July.desktop
+      - install -Dm644 io.github.julyhq.July.metainfo.xml /app/share/metainfo/io.github.julyhq.July.metainfo.xml

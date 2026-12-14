@@ -14,7 +14,6 @@ import { FactoryResetDialog } from '@/containers/dialogs'
 import type { FactoryResetOptions } from '@/services/app/types'
 import { useServiceHub } from '@/hooks/useServiceHub'
 import {
-  IconBrandDiscord,
   IconBrandGithub,
   IconExternalLink,
   IconFolder,
@@ -550,7 +549,7 @@ function General() {
                 description={t('settings:general.releaseNotesDesc')}
                 actions={
                   <a
-                    href="https://github.com/janhq/jan/releases"
+                    href="https://github.com/julyhq/july/releases"
                     target="_blank"
                     rel="noopener noreferrer"
                   >
@@ -570,7 +569,7 @@ function General() {
                 description={t('settings:general.githubDesc')}
                 actions={
                   <a
-                    href="https://github.com/janhq/jan"
+                    href="https://github.com/julyhq/july"
                     target="_blank"
                     rel="noopener noreferrer"
                   >
@@ -578,22 +577,6 @@ function General() {
                         size={18}
                         className="text-muted-foreground"
                       />
-                  </a>
-                }
-              />
-              <CardItem
-                title={t('settings:general.discord')}
-                description={t('settings:general.discordDesc')}
-                actions={
-                  <a
-                    href="https://discord.com/invite/FTk2MvZwJH"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <IconBrandDiscord
-                      size={18}
-                      className="text-muted-foreground"
-                    />
                   </a>
                 }
               />
@@ -606,7 +589,7 @@ function General() {
                 description={t('settings:general.reportAnIssueDesc')}
                 actions={
                   <a
-                    href="https://github.com/janhq/jan/issues/new"
+                    href="https://github.com/julyhq/july/issues/new"
                     target="_blank"
                   >
                     <div className="flex items-center gap-1">

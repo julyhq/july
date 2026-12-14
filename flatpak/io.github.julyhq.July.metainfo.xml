@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.julyhq.July</id>
+  <metadata_license>FSFAP</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <developer_name>July contributors</developer_name>
+
+  <name>July</name>
+  <icon type="stock">io.github.julyhq.July</icon>
+
+  <summary>Private offline AI assistant</summary>
+
+  <categories>
+    <category>Utility</category>
+    <category>Education</category>
+    <category>Chat</category>
+    <category>Dictionary</category>
+  </categories>
+
+  <description>
+    <p>
+      July is an open source AI assistant that runs 100% offline on your computer.
+      It is a community fork of Jan.
+    </p>
+
+    <p>Features</p>
+    <ul>
+      <li>Local AI models: Run LLMs such as Llama, Gemma, Qwen and others on your device</li>
+
+      <li>Optional cloud access: Connect to services like OpenAI, Anthropic, Gemini and Groq when internet-based models are required</li>
+
+      <li>Custom assistants: Create tailored assistants for writing, coding, summarizing and more</li>
+
+      <li>OpenAI-compatible API: Includes a local API server at localhost:1337 for tools expecting the OpenAI format</li>
+
+      <li>MCP support: Integrates the Model Context Protocol for enhanced workflows and tooling</li>
+
+      <li>Privacy-aware design: July works offline by default. Cloud access is optional and user-controlled</li>
+    </ul>
+
+    <p>
+      July is maintained by its community of contributors.
+      Feedback, bug reports and feature requests are welcomed through GitHub.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">io.github.julyhq.July.desktop</launchable>
+
+  <url type="homepage">https://github.com/julyhq/july</url>
+  <url type="bugtracker">https://github.com/julyhq/july/issues</url>
+  <url type="vcs-browser">https://github.com/julyhq/july</url>
+
+  <content_rating type="oars-1.1"/>
+
+  <keywords>
+    <keyword>chatbot</keyword>
+    <keyword>ai assistant</keyword>
+    <keyword>offline ai</keyword>
+  </keywords>
+
+  <releases/>
+</component>

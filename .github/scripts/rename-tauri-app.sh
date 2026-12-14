@@ -24,8 +24,8 @@ fi
 
 # Use jq to transform the content
 jq --arg channel "$CHANNEL" --arg updater "$UPDATER" '
-    .productName = "Jan-\($channel)" |
-    .identifier = "jan-\($channel).ai.app" |
+    .productName = "July-\($channel)" |
+    .identifier = "io.github.julyhq.July.\($channel)" |
     .mainBinaryName = "Jan-Desktop-\($channel)"
 ' "$INPUT_JSON_FILE" > ./tauri.conf.json.tmp
 
@@ -51,11 +51,11 @@ INFO_PLIST_PATH="./src-tauri/Info.plist"
 if [ -f "$INFO_PLIST_PATH" ]; then
     echo "Updating Info.plist..."
     
-    # Replace jan.ai.app with jan-{channel}.ai.app
-    sed -i '' "s|jan\.ai\.app|jan-${CHANNEL}.ai.app|g" "$INFO_PLIST_PATH"
+    # Give each channel its own bundle identifier and URL scheme, so a test
+    # build never shares data or deep links with a release install.
+    sed -i '' "s|io\.github\.julyhq\.July<|io.github.julyhq.July.${CHANNEL}<|g" "$INFO_PLIST_PATH"
     
-    # Replace <string>jan</string> with <string>jan-{channel}</string>
-    sed -i '' "s|<string>jan</string>|<string>jan-${CHANNEL}</string>|g" "$INFO_PLIST_PATH"
+    sed -i '' "s|<string>july</string>|<string>july-${CHANNEL}</string>|g" "$INFO_PLIST_PATH"
 
     echo "Info.plist updated"
 

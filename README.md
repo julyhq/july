@@ -1,204 +1,96 @@
-# Jan - Open-source ChatGPT replacement
+# July
 
-<img width="2048" height="280" alt="github jan banner" src="https://github.com/user-attachments/assets/f3f87889-c133-433b-b250-236218150d3f" />
+July is a local-first desktop app for running large language models on your own computer, with optional connections to cloud providers.
 
-<p align="center">
-  <strong>English</strong> ·
-  <a href="README.zh.md">中文</a> ·
-  <a href="README.ja.md">日本語</a>
-</p>
+**July is a community fork of [Jan](https://github.com/janhq/jan).** Jan was created by [Menlo Research](https://menlo.ai). Its repository has had no maintainer activity since 18 November 2026, so July continues it from Jan's last commit ([`49a84bd`](https://github.com/julyhq/july/commit/49a84bdeaebdfc0f36c00f252eb638f516a48432)), with Jan's full history and original authors kept. July is not affiliated with or endorsed by Menlo Research or the Jan project.
 
-<p align="center">
-  <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
-  <img alt="GitHub commit activity" src="https://img.shields.io/github/commit-activity/m/janhq/jan"/>
-  <img alt="Github Last Commit" src="https://img.shields.io/github/last-commit/janhq/jan"/>
-  <img alt="Github Contributors" src="https://img.shields.io/github/contributors/janhq/jan"/>
-  <img alt="GitHub closed issues" src="https://img.shields.io/github/issues-closed/janhq/jan"/>
-  <img alt="Discord" src="https://img.shields.io/discord/1107178041848909847?label=discord"/>
-</p>
+> **Status: early.** The fork is still being set up. There are **no releases yet**. Unsigned test builds are available as CI artifacts for testing only. Until the first release, build from source.
 
-<p align="center">
-  <a href="https://jan.ai/docs/desktop">Getting Started</a>
-  - <a href="https://discord.gg/Exe46xPMbK">Community</a>
-  - <a href="https://jan.ai/changelog">Changelog</a>
-  - <a href="https://github.com/janhq/jan/issues">Bug reports</a>
-</p>
+## What it does
 
-Jan is bringing the best of open-source AI in an easy-to-use product. Download and run LLMs with **full control** and **privacy**.
+- **Local models**: download and run open models (Llama, Gemma, Qwen and others) from Hugging Face, using a bundled [llama.cpp](https://github.com/ggml-org/llama.cpp) engine
+- **Cloud providers, if you want them**: connect to OpenAI, Anthropic, Mistral, Groq and others with your own API keys
+- **Assistants**: create assistants with their own instructions for writing, coding and other tasks
+- **OpenAI-compatible API**: a local server at `localhost:1337` for other tools
+- **Model Context Protocol**: MCP tools and an agent mode
 
-## Installation
+## What's different from Jan
 
-<p align="center">
-  <table>
-    <tr>
-      <!-- Microsoft Store Badge -->
-      <td align="center" valign="middle">
-        <a href="https://apps.microsoft.com/detail/xpdcnfn5cpzlqb">
-          <img height="60"
-            width="200"
-               alt="Get it from Microsoft Store"
-               src="https://get.microsoft.com/images/en-us%20dark.svg"/>
-        </a>
-      </td>
-      <!-- Spacer -->
-      <td width="20"></td>
-      <!-- Flathub Official Badge -->
-      <td align="center" valign="middle">
-        <a href="https://flathub.org/apps/ai.jan.Jan">
-          <img height="60"
-            width="200"
-               alt="Get it on Flathub"
-               src="https://flathub.org/assets/badges/flathub-badge-en.svg"/>
-        </a>
-      </td>
-    </tr>
-  </table>
-</p>
+July's first goals:
 
-The easiest way to get started is by downloading one of the following versions for your respective operating system:
+1. **Keep llama.cpp current**, so new open models load within days of llama.cpp supporting them. The first update brings Qwen4 support.
+2. **Nothing leaves your computer unless you start it or opt in.** Jan's builds contact some of Menlo's servers by default, such as a Hugging Face download proxy and an update check. Those defaults are being removed, and every network destination July uses will be listed in a `PRIVACY.md`.
+3. **Governance that survives people leaving.** At least three maintainers, reviewed changes, and an update-signing key held jointly. See the [project plan](#project).
 
-<table>
-  <tr>
-    <td><b>Platform</b></td>
-    <td><b>Download</b></td>
-  </tr>
-  <tr>
-    <td><b>Windows</b></td>
-    <td><a href='https://app.jan.ai/download/latest/win-x64'>jan.exe</a></td>
-  </tr>
-  <tr>
-    <td><b>macOS</b></td>
-    <td><a href='https://app.jan.ai/download/latest/mac-universal'>jan.dmg</a></td>
-  </tr>
-  <tr>
-    <td><b>Linux (deb)</b></td>
-    <td><a href='https://app.jan.ai/download/latest/linux-amd64-deb'>jan.deb</a></td>
-  </tr>
-  <tr>
-    <td><b>Linux (AppImage)</b></td>
-    <td><a href='https://app.jan.ai/download/latest/linux-amd64-appimage'>jan.AppImage</a></td>
-  </tr>
-  <tr>
-    <td><b>Linux (Arm64)</b></td>
-    <td><a href='https://github.com/janhq/jan/issues/4543#issuecomment-4142429792'>How-to</a></td>
-  </tr>
-</table>
+### July and Jan side by side
 
+July has its own app name, identifier (`io.github.julyhq.July`) and data folder, so it can be installed next to Jan, and it never reads or changes Jan's data on its own. A one-time "Import from Jan" step is planned for moving your threads, assistants and settings across.
 
-Download from [jan.ai](https://jan.ai/) or [GitHub Releases](https://github.com/janhq/jan/releases).
-
-## Features
-
-- **Local AI Models**: Download and run LLMs (Llama, Gemma, Qwen, GPT-oss etc.) from HuggingFace
-- **Cloud Integration**: Connect to GPT models via OpenAI, Claude models via Anthropic, Mistral, Groq, MiniMax, and others
-- **Custom Assistants**: Create specialized AI assistants for your tasks
-- **OpenAI-Compatible API**: Local server at `localhost:1337` for other applications
-- **Model Context Protocol**: MCP integration for agentic capabilities
-- **Privacy First**: Everything runs locally when you want it to
-
-## Build from Source
-
-For those who enjoy the scenic route:
+## Build from source
 
 ### Prerequisites
 
-- Node.js ≥ 20.0.0
-- Yarn ≥ 4.5.3
-- Make ≥ 3.81
-- Rust (for Tauri)
-- (macOS Apple Silicon only) MetalToolchain `xcodebuild -downloadComponent MetalToolchain`
+- Node.js 20 or later (for example via [nvm](https://github.com/nvm-sh/nvm))
+- Yarn 4.5.3, through Corepack: `corepack enable`
+- Rust via [rustup](https://rustup.rs/); the version is pinned in `rust-toolchain.toml` and installed automatically
+- Make, CMake and Ninja
+- macOS on Apple Silicon: Xcode command-line tools and the Metal toolchain (`xcodebuild -downloadComponent MetalToolchain`)
 
-### Run with Make
+### Build and run
 
 ```bash
-git clone https://github.com/janhq/jan
-cd jan
+git clone https://github.com/julyhq/july
+cd july
 make dev
 ```
 
-This handles everything: installs dependencies, builds core components, and launches the app.
+`make dev` installs dependencies, builds the core packages and the llama.cpp engine, and launches the app. The first engine build takes a while; later builds reuse its cache.
 
-**Available make targets:**
-- `make dev` - Full development setup and launch
-- `make build` - Production build
-- `make test` - Run tests and linting
-- `make clean` - Delete everything and start fresh
+Other targets:
 
-### Manual Commands
-
-```bash
-yarn install
-yarn build
-yarn dev
-```
+- `make build`: production build
+- `make test`: tests and linting
+- `make clean`: delete build output and start fresh
 
 ### Building on Windows
 
-Run `make dev` from **Git Bash** (installed with Git for Windows) — make dispatches its recipes through `sh`, so a plain `cmd.exe` won't work.
+Run `make dev` from **Git Bash** (installed with Git for Windows). Make runs its recipes through `sh`, so a plain `cmd.exe` won't work.
 
-You do **not** need a "Native Tools Command Prompt for VS 2022". The bundled llama.cpp engine builds with Ninja + `clang-cl`, and `clang-cl` locates the MSVC toolchain and Windows SDK on its own. What has to be installed (and on `PATH` for `ninja`/`clang-cl`/`cmake`):
+You need these installed and on `PATH`:
 
-- Visual Studio 2022 Build Tools (MSVC x64 workload + Windows SDK)
-- LLVM (provides `clang-cl`)
+- Visual Studio 2022 Build Tools (MSVC x64 workload and Windows SDK)
+- LLVM (for `clang-cl`)
 - Ninja
 - CMake
-- CUDA Toolkit — only for `JAN_ENGINE_VARIANT=cuda12`/`cuda13` builds
+- CUDA Toolkit, only for `JAN_ENGINE_VARIANT=cuda12` or `cuda13` builds
 
-Engine variants are picked with `JAN_ENGINE_VARIANT` (tokens: `cpu`, `vulkan`, `metal`, `cuda12`, `cuda13`, `hip`/`rocm`, joined by `-`), e.g.:
+Pick an engine variant with `JAN_ENGINE_VARIANT` (`cpu`, `vulkan`, `metal`, `cuda12`, `cuda13`, `hip`/`rocm`, joined by `-`), for example:
 
 ```bash
 make dev JAN_ENGINE_VARIANT=cuda13
 ```
 
-**"nvcc fatal : Could not open output file ...fattn-...cu.obj.d"** during `tauri-plugin-llamacpp(build)` means the build path crossed Windows' 260-character `MAX_PATH` limit — nvcc does not honor the long-path opt-in. The build script now detects this and automatically relocates the llama.cpp build tree to a short directory under `%LOCALAPPDATA%\jan-engine`. If you hit path-length errors anyway, set `JAN_ENGINE_BUILD_DIR` to a short path (e.g. `C:\jb`) or move the checkout closer to the drive root.
+If the CUDA build fails with `nvcc fatal : Could not open output file`, the build path has passed Windows' 260-character limit. Set `JAN_ENGINE_BUILD_DIR` to a short path such as `C:\jb`, or move the checkout closer to the drive root.
 
-## System Requirements
+## System requirements
 
-**Minimum specs for a decent experience:**
+- **macOS** 13.6 or later. About 8 GB of RAM for 3B models, 16 GB for 7B, 32 GB for 13B.
+- **Windows** 10 or later, with GPU support for NVIDIA, AMD and Intel Arc
+- **Linux**: most distributions, with GPU acceleration available
 
-- **macOS**: 13.6+ (8GB RAM for 3B models, 16GB for 7B, 32GB for 13B)
-- **Windows**: 10+ with GPU support for NVIDIA/AMD/Intel Arc
-- **Linux**: Most distributions work, GPU acceleration available
+## Project
 
-For detailed compatibility, check our [installation guides](https://jan.ai/docs/desktop/mac).
+- **Bugs and feature requests**: [GitHub Issues](https://github.com/julyhq/july/issues)
+- **Security issues**: please report them privately through [GitHub's private vulnerability reporting](https://github.com/julyhq/july/security/advisories/new), not in a public issue
+- **Contributing**: see [CONTRIBUTING.md](CONTRIBUTING.md). We're looking for maintainers, especially people who know Tauri, Rust, React/TypeScript, llama.cpp builds or release engineering, and people with an Apple Developer account or a Windows code-signing certificate who are willing to sign releases.
+- **Changes since Jan**: see [CHANGES.md](CHANGES.md)
 
-## Troubleshooting
+Much of [Jan's documentation](https://jan.ai/docs) still applies to July.
 
-If things go sideways:
+## License and attribution
 
-1. Check our [troubleshooting docs](https://jan.ai/docs/desktop/troubleshooting)
-2. Copy your error logs and system specs
-3. Ask for help in our [Discord](https://discord.gg/FTk2MvZwJH) `#🆘|jan-help` channel
+July is licensed under the [Apache License 2.0](LICENSE), the same licence as Jan.
 
+This product includes software developed by Menlo Research (https://menlo.ai). "Jan" is the name of Menlo Research's project; July uses it only to describe where it comes from.
 
-## Contributing
-
-Contributions welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full spiel.
-
-> **Note:** Please [sign your commits](CONTRIBUTING.md#signed-commits) so we can verify your contributions.
-
-## Links
-
-- [Documentation](https://jan.ai/docs) - The manual you should read
-- [API Reference](https://jan.ai/api-reference) - For the technically inclined
-- [Changelog](https://jan.ai/changelog) - What we broke and fixed
-- [Discord](https://discord.gg/FTk2MvZwJH) - Where the community lives
-
-## Contact
-
-- **Bugs**: [GitHub Issues](https://github.com/janhq/jan/issues)
-- **Business**: hello@jan.ai
-- **Jobs**: hr@jan.ai
-- **General Discussion**: [Discord](https://discord.gg/FTk2MvZwJH)
-
-## License
-
-Apache 2.0 - Because sharing is caring.
-
-## Acknowledgements
-
-Built on the shoulders of giants:
-
-- [Llama.cpp](https://github.com/ggerganov/llama.cpp)
-- [Tauri](https://tauri.app/)
-- [Scalar](https://github.com/scalar/scalar)
+Built on [llama.cpp](https://github.com/ggml-org/llama.cpp), [Tauri](https://tauri.app/) and [Scalar](https://github.com/scalar/scalar), among many other open-source projects.

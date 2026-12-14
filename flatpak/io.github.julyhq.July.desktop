@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Jan
+Name=July
 Comment=Run AI models locally or connect to cloud providers
-Exec=Jan %U
-Icon=ai.jan.Jan
+Exec=July %U
+Icon=io.github.julyhq.July
 Terminal=false
 Categories=Utility;Education;Chat;
-StartupWMClass=Jan
+StartupWMClass=July

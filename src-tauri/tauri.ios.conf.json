@@ -1,5 +1,5 @@
 {
-  "identifier": "jan.ai.app.ios",
+  "identifier": "io.github.julyhq.July.ios",
   "build": {
     "devUrl": null,
     "frontendDist": "../web-app/dist",

@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Jan",
+  "productName": "July",
   "mainBinaryName": "Jan-Desktop",
   "version": "0.8.8",
-  "identifier": "jan.ai.app",
+  "identifier": "io.github.julyhq.July",
   "build": {
     "frontendDist": "../web-app/dist",
     "devUrl": "http://localhost:1420",
@@ -53,10 +53,9 @@
       "resolve": true
     },
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJFNDEzMEVCMUEzNUFENDQKUldSRXJUVWE2ekJCTGc1Mm1BVXgrWmtES3huUlBFR0lCdG5qbWFvMzgyNDhGN3VTTko5Q1NtTW0K",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDcyREY1NjRDQjBDNkVFNTkKUldSWjdzYXdURmJmY3B1N0xqV2JWV1NHQmhORmtnSEhoYnhwOS80ZDl5Y25DNjR6aCtLMGNWdE0K",
       "endpoints": [
-        "https://apps.jan.ai/update-check",
-        "https://github.com/janhq/jan/releases/latest/download/latest.json"
+        "https://github.com/julyhq/july/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"
@@ -64,7 +63,7 @@
     }
   },
   "bundle": {
-    "publisher": "Menlo Research Pte. Ltd.",
+    "publisher": "July contributors",
     "active": true,
     "createUpdaterArtifacts": false,
     "icon": [

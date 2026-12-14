@@ -107,7 +107,7 @@ test('canonicalizes symlink prefixes and rejects redirected seed paths', (t) => 
 test('rejects existing desktop data_folder escape before changing settings', (t) => {
   const { root, realHome, context } = fixture(t)
   const profile = join(root, 'profile')
-  const dir = join(profile, '.local/share/Jan')
+  const dir = join(profile, '.local/share/July')
   mkdirSync(dir, { recursive: true })
   const file = join(dir, 'settings.json')
   const unsafe = JSON.stringify({ data_folder: realHome })
@@ -124,8 +124,8 @@ const migrationCases = (['linux', 'darwin', 'win32'] as const).flatMap(platform 
   const dataRoot = platform === 'win32' ? 'AppData/Roaming'
     : platform === 'darwin' ? 'Library/Application Support' : '.local/share'
   return [
-    ...['jan.ai.app', 'jan-nightly.ai.app', 'jan-beta.ai.app'].map(id => join(dataRoot, id, 'settings.json')),
-    ...(platform === 'linux' ? [join('.config/Jan/settings.json')] : []),
+    ...['io.github.julyhq.July', 'io.github.julyhq.July.nightly', 'io.github.julyhq.July.beta'].map(id => join(dataRoot, id, 'settings.json')),
+    ...(platform === 'linux' ? [join('.config/July/settings.json')] : []),
   ].map(suffix => ({ platform, suffix, dataRoot }))
 })
 
@@ -146,7 +146,7 @@ for (const { platform, suffix, dataRoot } of migrationCases) {
     }
     // Deliberately conservative: canonical config shadows this source in Rust,
     // but must not hide unsafe legacy settings from the launch guard.
-    const canonicalDir = join(profile, dataRoot, 'Jan')
+    const canonicalDir = join(profile, dataRoot, 'July')
     mkdirSync(canonicalDir, { recursive: true })
     writeFileSync(join(canonicalDir, 'settings.json'), '{}')
     assert.throws(launch, /data_folder/)

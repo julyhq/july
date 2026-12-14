@@ -10,10 +10,10 @@ import { join } from 'node:path'
  */
 export function janDataDir(testHome: string) {
   return process.platform === 'darwin'
-    ? join(testHome, 'Library/Application Support/Jan')
+    ? join(testHome, 'Library/Application Support/July')
     : process.platform === 'win32'
-      ? join(testHome, 'AppData/Roaming/Jan')
-      : join(testHome, '.local/share/Jan')
+      ? join(testHome, 'AppData/Roaming/July')
+      : join(testHome, '.local/share/July')
 }
 
 /**

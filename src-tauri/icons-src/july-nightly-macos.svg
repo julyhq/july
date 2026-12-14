@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 612 612">
+  <!-- July placeholder icon: a summer sun over water. Replace with final artwork. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3A3F47"/>
+      <stop offset="1" stop-color="#6B7280"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD166"/>
+      <stop offset="1" stop-color="#F4A23B"/>
+    </linearGradient>
+    <clipPath id="tile"><rect x="16" y="16" width="480" height="480" rx="108"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect x="16" y="16" width="480" height="480" fill="url(#sky)"/>
+    <circle cx="256" cy="262" r="118" fill="url(#sun)"/>
+    <rect x="16" y="300" width="480" height="196" fill="#2B2F36"/>
+    <rect x="148" y="332" width="216" height="18" rx="9" fill="#F4A23B" opacity="0.85"/>
+    <rect x="188" y="374" width="136" height="16" rx="8" fill="#F4A23B" opacity="0.6"/>
+    <rect x="222" y="412" width="68" height="14" rx="7" fill="#F4A23B" opacity="0.4"/>
+  </g>
+</svg>

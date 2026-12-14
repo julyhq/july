@@ -1,0 +1,23 @@
+# Changes from Jan
+
+July is a modified version of [Jan](https://github.com/janhq/jan), created by Menlo Research and licensed under the Apache License 2.0.
+
+July starts from Jan's `main` branch at commit [`49a84bd`](https://github.com/julyhq/july/commit/49a84bdeaebdfc0f36c00f252eb638f516a48432) (18 November 2026). The tag `fork-point-49a84bd` marks that commit. Every file changed after it has been modified by the July contributors; `git log fork-point-49a84bd..` lists each change, and `git diff fork-point-49a84bd -- <file>` shows how a file differs from Jan.
+
+This file summarises the changes. The git history is the complete record.
+
+## Unreleased
+
+### Continuous integration
+
+- Removed the workflows that published to Menlo's infrastructure, posted to Discord, injected analytics keys, signed with Menlo's Apple and Azure credentials, or ran on Menlo's self-hosted runners.
+- Unsigned test builds for macOS, Windows and Linux, uploaded as workflow artifacts only, with the in-app updater turned off.
+
+### Name and branding
+
+- Renamed the app to **July**, with the identifier `io.github.julyhq.July` (`io.github.julyhq.July.ios` on iOS), the URL scheme `july://` and the publisher "July contributors".
+- July stores its data and settings in its own folders, separate from Jan's, and no longer recovers configuration from Jan's folders.
+- New placeholder icons.
+- The About screen says July is a community fork of Jan and keeps the Menlo Research notice, and its links point to this repository.
+- The Flatpak manifest uses the ID `io.github.julyhq.July`.
+- The updater uses July's own signing key and checks this repository's releases only.
