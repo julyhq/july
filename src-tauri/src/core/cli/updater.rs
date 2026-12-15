@@ -495,10 +495,16 @@ mod tests {
         // No template built in (every July build today): nothing to contact.
         assert_eq!(manifest_url_from(None, "agent-nightly"), None);
         assert_eq!(
-            manifest_url_from(Some("https://example.com/{channel}/manifest.json"), "agent-nightly"),
+            manifest_url_from(
+                Some("https://example.com/{channel}/manifest.json"),
+                "agent-nightly"
+            ),
             Some("https://example.com/agent-nightly/manifest.json".to_string())
         );
-        assert_eq!(manifest_url_from(Some("http://example.com/m.json"), "x"), None);
+        assert_eq!(
+            manifest_url_from(Some("http://example.com/m.json"), "x"),
+            None
+        );
     }
     use std::io::Cursor;
 
