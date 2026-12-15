@@ -1,0 +1,167 @@
+name: Release updater bundles
+
+# Step 4 of the release flow in GOVERNANCE.md: after the signer has replaced
+# the macOS and Windows builds in the draft with signed ones, sign the update
+# bundles with the updater key and attach them, with latest.json, to the
+# draft. Platform signing comes first; the updater signature comes last.
+#
+# Only the platforms named are offered through the updater. An unsigned macOS
+# or Windows build must not be: the jobs check the platform signature and
+# fail rather than offer one. Linux needs no platform signature.
+#
+# The updater key is a secret of the `release` environment, which only runs
+# from master; only the `sign` job uses it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version of the draft release, e.g. 0.0.1.'
+        required: true
+        type: string
+      platforms:
+        description: 'Platforms to offer through the updater, comma-separated: linux, windows, macos.'
+        required: true
+        type: string
+        default: 'linux'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # The update bundle for macOS is the signed app, tarred. Making it needs a
+  # Mac to open the dmg, and checks that the app is signed and notarized.
+  macos-bundle:
+    if: contains(inputs.platforms, 'macos')
+    runs-on: macos-latest
+    permissions:
+      contents: write # reading a draft release needs it
+    steps:
+      - name: Make the macOS update bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern '*.dmg' --dir in
+          dmg=$(ls in/*.dmg)
+          mnt=$(mktemp -d)
+          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mnt"
+          app="$mnt/July.app"
+          if ! codesign --verify --deep --strict "$app" || ! spctl --assess --type execute -vv "$app"; then
+            echo "::error::July.app in the draft is not signed and notarized. Unsigned builds stay out of the updater."
+            exit 1
+          fi
+          mkdir -p out
+          COPYFILE_DISABLE=1 tar -czf out/July.app.tar.gz -C "$mnt" July.app
+          hdiutil detach "$mnt"
+
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: macos-update-bundle
+          path: out/July.app.tar.gz
+          retention-days: 1
+
+  sign:
+    needs: [macos-bundle]
+    # Runs when macos-bundle succeeded or was skipped, never after it failed.
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Releases are signed from master only
+        if: github.ref != 'refs/heads/master'
+        run: |
+          echo "::error::Run this workflow on master, not ${GITHUB_REF}."
+          exit 1
+
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Install the Tauri CLI
+        run: |
+          corepack enable
+          yarn install --immutable --mode=skip-build
+
+      - name: Collect the bundles
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          PLATFORMS: ${{ inputs.platforms }}
+        run: |
+          set -euo pipefail
+          mkdir -p bundles
+          case ",$PLATFORMS," in *,linux,*)
+            gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern '*.AppImage' --dir bundles ;;
+          esac
+          case ",$PLATFORMS," in *,windows,*)
+            gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern '*-setup.exe' --dir bundles
+            sudo apt-get install -y osslsigncode >/dev/null
+            for exe in bundles/*-setup.exe; do
+              if ! osslsigncode verify -in "$exe" >/dev/null 2>&1; then
+                echo "::error::$exe is not Authenticode-signed. Unsigned builds stay out of the updater."
+                exit 1
+              fi
+            done ;;
+          esac
+          case ",$PLATFORMS," in *,macos,*)
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name macos-update-bundle --dir bundles ;;
+          esac
+          ls -l bundles
+          [ -n "$(ls bundles)" ] || { echo "::error::No platforms to offer."; exit 1; }
+
+      - name: Sign the bundles with the updater key
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for f in bundles/*; do
+            yarn tauri signer sign "$f"
+          done
+          ls -l bundles
+
+      - name: Write latest.json
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION"
+          entry() { # platform-key file
+            local name; name=$(basename "$2")
+            jq -n --arg key "$1" --arg sig "$(cat "$2.sig")" --arg url "$base/$name" \
+              '{($key): {signature: $sig, url: $url}}'
+          }
+          platforms='{}'
+          for f in bundles/*.AppImage; do [ -e "$f" ] && platforms=$(jq -s '.[0] * .[1]' <(echo "$platforms") <(entry linux-x86_64 "$f")); done
+          for f in bundles/*-setup.exe; do [ -e "$f" ] && platforms=$(jq -s '.[0] * .[1]' <(echo "$platforms") <(entry windows-x86_64 "$f")); done
+          # The macOS build is universal: one bundle serves both architectures.
+          for f in bundles/*.app.tar.gz; do
+            [ -e "$f" ] || continue
+            platforms=$(jq -s '.[0] * .[1] * .[2]' <(echo "$platforms") <(entry darwin-aarch64 "$f") <(entry darwin-x86_64 "$f"))
+          done
+          jq -n --arg v "$VERSION" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson p "$platforms" \
+            --arg notes "See https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION" \
+            '{version: $v, notes: $notes, pub_date: $date, platforms: $p}' > bundles/latest.json
+          cat bundles/latest.json
+
+      - name: Attach to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          PLATFORMS: ${{ inputs.platforms }}
+        run: |
+          set -euo pipefail
+          # The AppImage and setup.exe are already in the draft; attach only
+          # what this job made.
+          gh release upload "v$VERSION" --repo "$GITHUB_REPOSITORY" --clobber \
+            bundles/*.sig bundles/latest.json $(ls bundles/*.app.tar.gz 2>/dev/null || true)
+          echo "Update bundles for '$PLATFORMS' attached to the draft v$VERSION." >> "$GITHUB_STEP_SUMMARY"

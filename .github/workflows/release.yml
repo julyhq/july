@@ -1,0 +1,162 @@
+name: Release (draft)
+
+# Step 1 of the release flow in GOVERNANCE.md: build a version from master,
+# unsigned, and attach the builds to a draft release. Nothing is published
+# and no tag is created: the tag appears when a maintainer publishes the
+# draft, at the commit this run built.
+#
+# Next: a signer signs the macOS and Windows builds on their own machine and
+# replaces them in the draft; then `release-updater.yml` adds the update
+# bundles; then a second maintainer checks everything and publishes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, e.g. 0.0.1. Must be the version committed in tauri.conf.json.'
+        required: true
+        type: string
+      prerelease:
+        description: 'Mark the release as a pre-release.'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - name: Releases are built from master only
+        if: github.ref != 'refs/heads/master'
+        run: |
+          echo "::error::Run this workflow on master, not ${GITHUB_REF}."
+          exit 1
+
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+
+      - id: check
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$VERSION' is not a plain X.Y.Z version."
+            exit 1
+          fi
+          bash .github/scripts/stamp-version.sh --check
+          committed=$(jq -r .version src-tauri/tauri.conf.json)
+          if [ "$committed" != "$VERSION" ]; then
+            echo "::error::master is at $committed, not $VERSION. Commit the version bump first."
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::Tag v$VERSION already exists."
+            exit 1
+          fi
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::A release v$VERSION already exists."
+            exit 1
+          fi
+          if ! grep -q "^## $VERSION\b" CHANGES.md; then
+            echo "::error::CHANGES.md has no '## $VERSION' section for the release notes."
+            exit 1
+          fi
+          echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
+  build-macos:
+    needs: [check]
+    uses: ./.github/workflows/template-tauri-build-macos-external.yml
+    with:
+      ref: ${{ needs.check.outputs.sha }}
+      new_version: ${{ inputs.version }}
+      channel: stable
+      release: true
+
+  build-windows-x64:
+    needs: [check]
+    uses: ./.github/workflows/template-tauri-build-windows-x64-external.yml
+    with:
+      ref: ${{ needs.check.outputs.sha }}
+      new_version: ${{ inputs.version }}
+      channel: stable
+      release: true
+
+  build-linux-x64:
+    needs: [check]
+    uses: ./.github/workflows/template-tauri-build-linux-x64-external.yml
+    with:
+      ref: ${{ needs.check.outputs.sha }}
+      new_version: ${{ inputs.version }}
+      channel: stable
+      release: true
+
+  draft:
+    needs: [check, build-macos, build-windows-x64, build-linux-x64]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          persist-credentials: false
+
+      - name: Collect the builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts dist
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --dir artifacts
+          find artifacts -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.deb' -o -name '*.AppImage' \) \
+            -exec cp {} dist/ \;
+          ls -l dist
+          for want in '*.dmg' '*-setup.exe' '*.deb' '*.AppImage'; do
+            compgen -G "dist/$want" >/dev/null || { echo "::error::No $want build."; exit 1; }
+          done
+          (cd dist && sha256sum * > SHA256SUMS)
+          cat dist/SHA256SUMS
+
+      - name: Write the release notes
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          {
+            echo "> **Unsigned build.** The macOS and Windows builds are not signed yet."
+            echo "> macOS will refuse to open July until you allow it in System Settings > Privacy & Security,"
+            echo "> and Windows SmartScreen will warn before installing. Check downloads against \`SHA256SUMS\`."
+            echo
+            awk -v v="$VERSION" '
+              $0 ~ "^## " v "([^0-9.]|$)" { on = 1; next }
+              on && /^## / { exit }
+              on { print }
+            ' CHANGES.md
+          } > notes.md
+          cat notes.md
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          PRERELEASE: ${{ inputs.prerelease }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          set -euo pipefail
+          flags=(--draft --target "$SHA" --title "July $VERSION" --notes-file notes.md)
+          [ "$PRERELEASE" = "true" ] && flags+=(--prerelease)
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" "${flags[@]}" dist/*
+          echo "Draft release v$VERSION created at $SHA. It is not published." >> "$GITHUB_STEP_SUMMARY"

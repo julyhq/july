@@ -1,6 +1,6 @@
 [package]
 name = "July"
-version = "0.8.8"
+version = "0.0.1"
 description = "July, a community fork of Jan: run open models locally, with your own data."
 authors = ["July contributors"]
 license = "Apache-2.0"

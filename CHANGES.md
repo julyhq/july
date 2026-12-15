@@ -6,7 +6,9 @@ July starts from Jan's `main` branch at commit [`49a84bd`](https://github.com/ju
 
 This file summarises the changes. The git history is the complete record.
 
-## Unreleased
+## 0.0.1
+
+July's first release: a pre-release, unsigned on macOS and Windows. On macOS, local models run on Apple Silicon only.
 
 ### Continuous integration
 

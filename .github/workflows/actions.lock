@@ -25,6 +25,11 @@ workflows:
         - 'actions/checkout@v6.1.0'
         - 'actions/setup-node@v4.4.0'
         - 'swatinem/rust-cache@v2.9.3'
+    '.github/workflows/release-updater.yml':
+        - 'actions/checkout@v6.1.0'
+        - 'actions/upload-artifact@v4.6.2'
+    '.github/workflows/release.yml':
+        - 'actions/checkout@v6.1.0'
     '.github/workflows/rust-check.yml':
         - 'actions/checkout@v6.1.0'
         - 'actions/setup-node@v4.4.0'

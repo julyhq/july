@@ -69,7 +69,7 @@ The rules above assume at least three maintainers. While the fork was being set 
 
 - The bootstrap maintainer could merge their own pull requests without another review (required approvals set to 0).
 - Decisions this document gives to the maintainers, such as the name, the platforms and the CI setup, were the bootstrap maintainer's.
-- There were no releases.
+- Releases were pre-releases only. The bootstrap maintainer could publish a release marked as a pre-release, following the release flow above with two exceptions: no second maintainer checked it before publishing (step 5), and macOS and Windows builds could ship unsigned, labelled as unsigned in the release notes and kept out of the updater.
 
 Everything else applied: pull requests for every change, no force pushes to `master`, and the policies in this repository.
 
