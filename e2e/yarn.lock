@@ -479,7 +479,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@janhq/e2e@workspace:."
   dependencies:
-    "@types/node": "npm:^20.11.30"
+    "@types/node": "npm:^26.6.12"
     "@wdio/cli": "npm:^9.30.0"
     "@wdio/globals": "npm:^9.30.0"
     "@wdio/local-runner": "npm:^9.30.0"
@@ -678,6 +678,15 @@ __metadata:
   dependencies:
     undici-types: "npm:~6.21.0"
   checksum: 10c0/9bcec3b5295bdd77ff0b44a528a69f7e22028c347507ba2c69be47ec84e30299f45043b222e9c86c510e138c9c53b2419dd5cd34920602a4a5a381c288075318
+  languageName: node
+  linkType: hard
+
+"@types/node@npm:^26.6.12":
+  version: 26.6.12
+  resolution: "@types/node@npm:26.6.12"
+  dependencies:
+    undici-types: "npm:~8.9.0"
+  checksum: 10c0/b14bf7f9c70115e5fb5d908e59546ec1573a3f04b3df49d49f35e1f439871361e52f585c7e4cb1c4d49e4246aa06f6909bce2570b63803eee13ccfa555786d31
   languageName: node
   linkType: hard
 
