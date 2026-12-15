@@ -117,7 +117,7 @@ modules:
       # this replaces the network clone in fetch-engine-source.sh
       - type: archive
         url: https://github.com/ggml-org/llama.cpp/archive/refs/tags/b13264.tar.gz
-        sha256: 9d701f5321fe7f3821dd9f91fdfb61e8043c5239cc0336c85f51133bed4d6ad8
+        sha256: 4df6fa950363ee15fc133a49ec281d2767ce8248d33c89130613ecfb0dd45c69
         dest: src-tauri/plugins/tauri-plugin-llamacpp/vendor/llama.cpp
       - type: file
         url: https://repo.yarnpkg.com/4.5.3/packages/yarnpkg-cli/bin/yarn.js
