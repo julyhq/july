@@ -20,4 +20,5 @@ This file summarises the changes. The git history is the complete record.
 - New placeholder icons.
 - The About screen says July is a community fork of Jan and keeps the Menlo Research notice, and its links point to this repository.
 - The Flatpak manifest uses the ID `io.github.julyhq.July`.
+- The app's executable is `July` (`July.exe` on Windows), so the Dock, Activity Monitor and Task Manager name it July. Jan's was `Jan-Desktop`.
 - The updater uses July's own signing key and checks this repository's releases only.

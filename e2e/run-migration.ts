@@ -74,7 +74,7 @@ try {
           mkdirSync(join(home, 'AppData', 'Local'), { recursive: true })
         }
         const app = spawn(resolve(import.meta.dirname, '../src-tauri/target/debug',
-          process.platform === 'win32' ? 'Jan-Desktop.exe' : 'Jan-Desktop'), [], {
+          process.platform === 'win32' ? 'July.exe' : 'July'), [], {
           env: { ...process.env, ...isolationEnv(home), TAURI_WEBDRIVER_PORT: String(port), WDIO_EMBEDDED_SERVER: 'true' },
           stdio: ['ignore', output, output],
         })

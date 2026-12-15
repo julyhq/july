@@ -39,7 +39,7 @@ Read [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md) and [GOVERNANCE.md](GO
 - **Required checks report from gate jobs.** Branch rules require `Rust Check passed` and `Linter & Test passed`. Those workflows have no path filters on pull requests; a `changes` job skips the expensive jobs instead. A workflow skipped by a path filter never reports, which would block merges, so don't add path filters to them.
 - **Seven separate `Cargo.lock` files**: `src-tauri`, `src-tauri/jan-cli`, `src-tauri/utils`, and the `extensions`, `hardware`, `llamacpp` and `rag` plugins. Renaming a crate or bumping a shared dependency usually means updating several. Check with `cargo metadata --locked` against each.
 - **Locale strings** in `web-app/src/locales/*/settings.json` repeat some keys at the top level and under `general`. Change both.
-- **Upstream names remain** in places that are internal identifiers: the `@janhq/*` package scope, the `jan` CLI, the `Jan-Desktop` binary, `JAN_*` environment variables. They're being renamed step by step; don't rename them as a side effect of other work. User-visible text should say July.
+- **Upstream names remain** in places that are internal identifiers: the `@janhq/*` package scope, the `jan` CLI, `JAN_*` environment variables. They're being renamed step by step; don't rename them as a side effect of other work. User-visible text should say July.
 - **No analytics.** Don't add telemetry, crash reporting or any connection that runs without the user starting it. Any new network destination must be added to `PRIVACY.md` in the same pull request.
 
 ## Updating llama.cpp

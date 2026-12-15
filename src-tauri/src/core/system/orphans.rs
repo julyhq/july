@@ -124,9 +124,12 @@ fn is_jan_mlx_server(proc: &ProcInfo) -> bool {
     is_mlx_binary(&proc.name) && proc.jan_launched
 }
 
-/// A Jan process, judged by name: `Jan`, `jan`, `Jan.exe`, `Jan-Desktop.exe`.
+/// An app process, judged by name: July's own executable (`July`, `July.exe`,
+/// `July-<channel>`), the `jan` CLI, and the names older builds used (`Jan`,
+/// `jan`, `Jan.exe`, `Jan-Desktop.exe`).
 fn is_jan(name: &str) -> bool {
-    name.to_ascii_lowercase().contains("jan")
+    let name = name.to_ascii_lowercase();
+    name.contains("jan") || name.contains("july")
 }
 
 /// Whether `parent` could really be the parent of `child`: a parent cannot have
@@ -384,7 +387,16 @@ mod tests {
     fn a_router_whose_jan_is_still_running_is_left_alone() {
         // `jan-cli` is the 0.8.4 CLI: `jan serve --detach` keeps its router as
         // a live child, so a detached server is not an orphan.
-        for jan in ["Jan", "jan", "Jan.exe", "Jan-Desktop.exe", "jan-cli"] {
+        for jan in [
+            "July",
+            "July.exe",
+            "July-nightly",
+            "Jan",
+            "jan",
+            "Jan.exe",
+            "Jan-Desktop.exe",
+            "jan-cli",
+        ] {
             let procs = [proc(50, Some(1), jan, &[jan]), router(200, Some(50))];
             assert!(sweep(&procs).is_empty(), "{jan} still owns its engine");
         }
@@ -634,7 +646,7 @@ mod tests {
     #[test]
     fn an_mlx_server_whose_jan_is_still_running_is_left_alone() {
         let procs = [
-            proc(100, Some(1), "Jan-Desktop", &["Jan"]),
+            proc(100, Some(1), "July", &["July"]),
             mlx_server(200, Some(100)),
         ];
         assert!(sweep(&procs).is_empty());

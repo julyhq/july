@@ -26,7 +26,7 @@ fi
 jq --arg channel "$CHANNEL" --arg updater "$UPDATER" '
     .productName = "July-\($channel)" |
     .identifier = "io.github.julyhq.July.\($channel)" |
-    .mainBinaryName = "Jan-Desktop-\($channel)"
+    .mainBinaryName = "July-\($channel)"
 ' "$INPUT_JSON_FILE" > ./tauri.conf.json.tmp
 
 cat ./tauri.conf.json.tmp
@@ -39,11 +39,11 @@ mv ./tauri.conf.json.tmp $INPUT_JSON_FILE
 CARGO_TOML_PATH="$(dirname "$INPUT_JSON_FILE")/Cargo.toml"
 if [ -f "$CARGO_TOML_PATH" ]; then
     echo "Renaming the desktop bin target in $CARGO_TOML_PATH..."
-    sed -e "s|^name = \"Jan-Desktop\"$|name = \"Jan-Desktop-${CHANNEL}\"|" \
-        -e "s|^default-run = \"Jan-Desktop\"$|default-run = \"Jan-Desktop-${CHANNEL}\"|" \
+    sed -e "s|^name = \"July\"$|name = \"July-${CHANNEL}\"|" \
+        -e "s|^default-run = \"July\"$|default-run = \"July-${CHANNEL}\"|" \
         "$CARGO_TOML_PATH" > ./Cargo.toml.tmp
     mv ./Cargo.toml.tmp "$CARGO_TOML_PATH"
-    grep -c "Jan-Desktop-${CHANNEL}" "$CARGO_TOML_PATH"
+    grep -c "July-${CHANNEL}" "$CARGO_TOML_PATH"
 fi
 
 # Update Info.plist if it exists

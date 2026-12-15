@@ -174,7 +174,7 @@ modules:
       - node .yarn/releases/yarn-4.5.3.cjs tauri build --no-bundle
       # Install app: binary, sidecars, resources (tauri resource_dir =
       # <exe>/../lib/<productName>, i.e. /app/lib/July)
-      - install -Dm755 src-tauri/target/release/Jan-Desktop /app/bin/July
+      - install -Dm755 src-tauri/target/release/July /app/bin/July
       - install -Dm755 src-tauri/resources/bin/bun /app/bin/bun
       - install -Dm755 src-tauri/resources/bin/uv /app/bin/uv
       - install -Dm644 src-tauri/resources/LICENSE /app/lib/July/resources/LICENSE
