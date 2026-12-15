@@ -269,7 +269,8 @@ runs:
     # configuration: Ninja plus its own clang toolchain file. No developer
     # environment is set up for it -- clang locates the MSVC headers and
     # libraries itself, which an earlier run demonstrated by compiling all of
-    # ggml without one. The image carries LLVM; ninja is not dependable.
+    # ggml without one. The image carries LLVM, though not always one new
+    # enough for its own MSVC STL; ninja is not dependable.
     - name: Provision the Windows engine toolchain
       if: runner.os == 'Windows'
       shell: bash
@@ -280,14 +281,41 @@ runs:
           choco install ninja -y --no-progress
           echo "C:\ProgramData\chocolatey\bin" >> "$GITHUB_PATH"
         fi
-        if command -v clang >/dev/null 2>&1; then
-          echo "engine toolchain: clang already on the image"
-        elif [ -x "/c/Program Files/LLVM/bin/clang.exe" ]; then
-          echo "C:\Program Files\LLVM\bin" >> "$GITHUB_PATH"
-        else
-          choco install llvm -y --no-progress
-          echo "C:\Program Files\LLVM\bin" >> "$GITHUB_PATH"
+        # The VS 2026 image (windows-latest and windows-2025) ships MSVC STL
+        # 14.52, whose yvals_core.h fails with STL1000 under clang older than
+        # 22, and the image's LLVM is older. Upgrade rather than define
+        # _ALLOW_COMPILER_AND_STL_VERSION_MISMATCH. Pinned like the Vulkan SDK;
+        # raise it when a newer STL raises its floor.
+        llvm_min=22
+        llvm_pin='22.1.8'
+        llvm_bin='/c/Program Files/LLVM/bin'
+        clang_major() {
+          { "$1" --version 2>/dev/null || true; } \
+            | sed -n 's/.*clang version \([0-9][0-9]*\)\..*/\1/p' | head -n 1
+        }
+        clang=$(command -v clang || true)
+        if [ -z "$clang" ] && [ -x "$llvm_bin/clang.exe" ]; then
+          clang="$llvm_bin/clang.exe"
         fi
+        major=''
+        if [ -n "$clang" ]; then major=$(clang_major "$clang"); fi
+        if [ -n "$major" ] && [ "$major" -ge "$llvm_min" ]; then
+          echo "engine toolchain: clang $major already on the image ($clang)"
+        else
+          echo "engine toolchain: clang ${major:-not found} is older than $llvm_min; installing LLVM $llvm_pin"
+          choco upgrade llvm --version "$llvm_pin" -y --no-progress
+          clang="$llvm_bin/clang.exe"
+          major=$(clang_major "$clang")
+          if [ -z "$major" ] || [ "$major" -lt "$llvm_min" ]; then
+            echo "error: $clang is clang ${major:-?}, need $llvm_min or newer" >&2
+            exit 1
+          fi
+          echo "engine toolchain: installed clang $major"
+        fi
+        # First on PATH for later steps, ahead of any older clang elsewhere.
+        case "$clang" in
+        "$llvm_bin"/*) echo 'C:\Program Files\LLVM\bin' >> "$GITHUB_PATH" ;;
+        esac
 
 
     # nvcc on Windows accepts only cl as its host compiler and finds it on PATH.
