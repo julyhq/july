@@ -770,6 +770,9 @@ mod tests {
     fn scratch_project(tag: &str) -> PathBuf {
         let n = COUNTER.fetch_add(1, Ordering::SeqCst);
         let root = std::env::temp_dir().join(format!("jan_ctx_test_{tag}_{n}"));
+        // A run that panicked leaves its project behind under the same name
+        // (a git repo on another branch, say); start from an empty one.
+        let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(crate::core::agent::project::store_root(&root));
         std::fs::create_dir_all(&root).unwrap();
         root
@@ -1440,7 +1443,7 @@ mod tests {
                 .unwrap()
         };
         git(&["init", "-q", "-b", "first"]);
-        git(&["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "i"]);
+        git(&["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "--no-gpg-sign", "-m", "i"]);
         let start = SessionStart::capture(Some(&root));
         git(&["checkout", "-q", "-b", "second"]);
         let compose = || {

@@ -53594,6 +53594,7 @@ fn a() {}
                 "-C",
                 repo.to_str().unwrap(),
                 "commit",
+                "--no-gpg-sign",
                 "-m",
                 "init",
                 "--author=Jan Test <test@jan.ai>",

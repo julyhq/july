@@ -3194,7 +3194,7 @@ mod git_tests {
     #[test]
     fn a_sandboxed_writer_can_run_any_git_operation_in_its_checkout() {
         let Some(root) = repo("anyop") else { return };
-        assert!(git(&root, &["tag", "v1"]));
+        assert!(git(&root, &["-c", "tag.gpgSign=false", "tag", "v1"]));
         let ledger = Arc::new(Ledger::default());
         let (ws, _lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         let id = "-c user.name=t -c user.email=t@t -c commit.gpgSign=false -c tag.gpgSign=false";

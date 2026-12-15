@@ -1510,7 +1510,7 @@ mod tests {
                 .unwrap_or(false)
         };
         if !run(&["init", "-q", "."])
-            || !run(&["commit", "--allow-empty", "-q", "-m", "init"])
+            || !run(&["commit", "--allow-empty", "--no-gpg-sign", "-q", "-m", "init"])
         {
             return None;
         }

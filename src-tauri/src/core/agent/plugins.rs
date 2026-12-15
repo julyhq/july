@@ -1306,6 +1306,7 @@ mod tests {
             "-C",
             repo.to_str().unwrap(),
             "commit",
+            "--no-gpg-sign",
             "-m",
             "init",
             "--author=Jan Test <test@jan.ai>",
@@ -1479,6 +1480,7 @@ mod tests {
             repo.to_str().unwrap(),
             "commit",
             "--allow-empty",
+            "--no-gpg-sign",
             "-m",
             "empty",
         ])
@@ -1588,6 +1590,7 @@ mod tests {
             "-C",
             repo.to_str().unwrap(),
             "commit",
+            "--no-gpg-sign",
             "-m",
             "collection",
         ])
@@ -1633,6 +1636,7 @@ mod tests {
             "-C",
             repo.to_str().unwrap(),
             "commit",
+            "--no-gpg-sign",
             "-m",
             "singleton",
         ])
@@ -1682,6 +1686,7 @@ mod tests {
             "-C",
             repo.to_str().unwrap(),
             "commit",
+            "--no-gpg-sign",
             "-m",
             "nested collection",
         ])
@@ -1728,7 +1733,7 @@ mod tests {
         .unwrap();
         git(&["init", repo.to_str().unwrap()]).unwrap();
         git(&["-C", repo.to_str().unwrap(), "add", "-A"]).unwrap();
-        git(&["-C", repo.to_str().unwrap(), "commit", "-m", "nested singleton"]).unwrap();
+        git(&["-C", repo.to_str().unwrap(), "commit", "--no-gpg-sign", "-m", "nested singleton"]).unwrap();
 
         let root = unique_root("nestedsingleton1");
         let p = install(&root, &format!("file://{}", repo.display()))
@@ -1880,7 +1885,7 @@ mod tests {
         }
         git(&["init", repo.to_str().unwrap()]).unwrap();
         git(&["-C", repo.to_str().unwrap(), "add", "-A"]).unwrap();
-        git(&["-C", repo.to_str().unwrap(), "commit", "-m", "collection"]).unwrap();
+        git(&["-C", repo.to_str().unwrap(), "commit", "--no-gpg-sign", "-m", "collection"]).unwrap();
         repo
     }
 
