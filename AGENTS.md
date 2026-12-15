@@ -1,0 +1,75 @@
+# Notes for coding agents
+
+July is a community fork of Jan: a local-first LLM desktop app. These notes are for AI coding agents and for people new to the codebase. They cover what isn't obvious from the code. [CONTRIBUTING.md](CONTRIBUTING.md) and the per-directory `CONTRIBUTING.md` files explain the architecture.
+
+Read [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md) and [GOVERNANCE.md](GOVERNANCE.md) before changing anything that touches the network, credentials, the updater or releases.
+
+## Stack
+
+- **Desktop shell**: Tauri v2, Rust backend in `src-tauri/`. Rust version pinned in `rust-toolchain.toml`.
+- **UI**: React and TypeScript in `web-app/` (Vite, Zustand, TanStack Router, Vitest).
+- **Core SDK and extensions**: `core/` and `extensions/`, TypeScript. Yarn 4 workspaces (`corepack enable`).
+- **Tauri plugins**: `src-tauri/plugins/`, each its own crate. Several have their own `Cargo.lock`.
+- **Inference**: llama.cpp is compiled in through a C++ shim in `src-tauri/plugins/tauri-plugin-llamacpp/`; it runs in a separate worker process (`jan-llama-worker`), not as a downloaded binary. MLX on Apple Silicon lives in `tauri-plugin-mlx` and `mlx-server/`.
+- **CLI**: the `jan` command, built from `src-tauri/jan-cli/` (same code as the app, `cli` feature).
+- **E2E harness**: `e2e/`, its own Yarn project.
+
+## Commands
+
+| What | Command |
+|---|---|
+| Install dependencies | `yarn install --immutable` |
+| Run the app in development | `make dev` |
+| Lint plus all TypeScript tests | `make test-ts` |
+| Rust tests (as CI runs them) | `make test-ci-rust` |
+| CLI tests and lint | `make check-cli`, `make lint-cli` |
+| Type check the web app | `cd web-app && yarn tsc -b` |
+| E2E harness unit tests | `cd e2e && yarn test:unit && yarn typecheck` |
+| Regenerate icons | `yarn build:icon` |
+| Full production build | `make build` |
+
+- Rust tests need `--test-threads=1`: several tests change environment variables and the working directory.
+- Running a single web-app test file directly with `vitest` fails to resolve `@janhq/core` until it has been built; `make test-ts` builds it first.
+- `make build` and the first `make dev` compile llama.cpp, which takes a long time (tens of minutes on a laptop). Later builds reuse the cache.
+
+## Pitfalls
+
+- **Data folders and legacy config recovery.** The canonical config and data folder is `<OS data dir>/<Cargo package name>`, so the `name` in `src-tauri/Cargo.toml` decides where user data lives. Separately, on startup the app looks for a `settings.json` in a folder named after `TAURI_BUNDLE_IDENTIFIER` (`src-tauri/src/core/app/constants.rs`), copies it, and then **deletes the original**. If either value were Jan's, July would read Jan's data or take Jan's settings away from it. Never point these at Jan's names (`Jan`, `jan.ai.app`). The e2e launch guard (`e2e/launch-guard.ts`) refuses to run against real July or Jan folders.
+- **`actions.lock` pins every action to a commit.** The runner refuses an action whose ref doesn't resolve to the pinned commit. Don't use actions whose version refs are moving branches (for example `dtolnay/rust-toolchain@1.x`); install Rust with `rustup toolchain install`, which reads `rust-toolchain.toml`. After changing `uses:` lines, regenerate the lock and check that the Verify Lockfile workflow passes.
+- **Required checks report from gate jobs.** Branch rules require `Rust Check passed` and `Linter & Test passed`. Those workflows have no path filters on pull requests; a `changes` job skips the expensive jobs instead. A workflow skipped by a path filter never reports, which would block merges, so don't add path filters to them.
+- **Seven separate `Cargo.lock` files**: `src-tauri`, `src-tauri/jan-cli`, `src-tauri/utils`, and the `extensions`, `hardware`, `llamacpp` and `rag` plugins. Renaming a crate or bumping a shared dependency usually means updating several. Check with `cargo metadata --locked` against each.
+- **Locale strings** in `web-app/src/locales/*/settings.json` repeat some keys at the top level and under `general`. Change both.
+- **Upstream names remain** in places that are internal identifiers: the `@janhq/*` package scope, the `jan` CLI, the `Jan-Desktop` binary, `JAN_*` environment variables. They're being renamed step by step; don't rename them as a side effect of other work. User-visible text should say July.
+- **No analytics.** Don't add telemetry, crash reporting or any connection that runs without the user starting it. Any new network destination must be added to `PRIVACY.md` in the same pull request.
+
+## Updating llama.cpp
+
+The pin lives in `src-tauri/plugins/tauri-plugin-llamacpp/build.rs`:
+
+```rust
+pub const LLAMA_CPP_TAG: &str = "b12359";
+pub const LLAMA_CPP_BUILD_NUMBER: u32 = 12359;
+pub const LLAMA_CPP_COMMIT: &str = "<full commit sha of the tag>";
+```
+
+1. Pick a tag from [ggml-org/llama.cpp releases](https://github.com/ggml-org/llama.cpp/releases). Get its commit with `git ls-remote https://github.com/ggml-org/llama.cpp refs/tags/<tag>`. The build checks out the tag and verifies it against the commit, because tags can move.
+2. Update the three constants together.
+3. Update the Flatpak manifest (`flatpak/*.yml`): the llama.cpp archive URL and its `sha256` (`curl -L <url> | shasum -a 256`).
+4. Fix the shim (`shim/jan_llama_*.cpp` and `.h` in the plugin) for any llama.cpp API changes. Upstream Jan's unmerged branch `chore/llamacpp-b12649` (commit `9dbca80`) has two fixes the move past b12359 needs: a `must_run` argument in `jan_llama_diag.cpp`, and CUDA architecture `103-real` in the build's architecture list.
+5. Build the engine (`make build-engine-dev`) and run `make check-engine-tests`.
+6. Load a model the new version is meant to support in the built app, on at least Metal (macOS) or Vulkan, and chat with it. Say in the pull request which model and backend you tested.
+
+The Engine Build workflow builds the worker on pull requests that touch the pin, the shim or the engine code.
+
+## Dependencies that move together
+
+Some dependencies must be updated in step. Dependabot ignores their major versions; update them by hand in one pull request:
+
+- the llama.cpp pin (see above) and the Flatpak archive hash
+- the Tauri crates (`tauri`, `tauri-build`, `tauri-plugin-*`) and their `@tauri-apps/*` npm packages
+
+## Pull requests
+
+- Keep them focused and reviewable. Comments explain why, not what.
+- Squash merges only. Changes to `master` need passing checks and, after the bootstrap period, a maintainer's approval.
+- Agents never merge, release, or change repository settings on their own; a maintainer approves each of those.

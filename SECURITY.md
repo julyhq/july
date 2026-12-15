@@ -1,32 +1,35 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+## Supported versions
 
-| Version        | Supported          |
-| -------------- | ------------------ |
-| latest release | :white_check_mark: |
+July has no releases yet. Until it does, security fixes go to `master`. After the first release, only the latest release receives security fixes, so please check that the issue still happens on it before reporting.
 
-Only the latest release receives security fixes, so please confirm the issue reproduces on it before reporting.
+Issues in Jan itself that also affect July are welcome here too. Jan is a separate project; please report to its maintainers as well.
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
-**Do not** open a public issue, discussion, or pull request for a security vulnerability.
+**Please don't open a public issue, discussion or pull request for a security vulnerability.**
 
-Report it privately through [GitHub Security Advisories](https://github.com/janhq/jan/security/advisories/new) (the **Report a vulnerability** button on the [Security tab](https://github.com/janhq/jan/security)). This keeps the report, the discussion, and the fix in one private place, and lets us request a CVE and credit you when the advisory is published.
-
-If you can't use GitHub, email [security@jan.ai](mailto:security@jan.ai) instead. We will open the advisory for you, so you are still credited; include your GitHub username if you want the credit linked to it.
+Report it privately through [GitHub's private vulnerability reporting](https://github.com/julyhq/july/security/advisories/new) (the **Report a vulnerability** button on the [Security tab](https://github.com/julyhq/july/security)). The report, the discussion and the fix stay in one private place, and we can request a CVE and credit you when the advisory is published.
 
 Please include:
 
-- The affected version and platform
-- Steps to reproduce, or a proof of concept
-- The impact as you understand it
+- the affected version or commit, and your platform
+- steps to reproduce, or a proof of concept
+- the impact as you understand it
 
-Allow us reasonable time to fix the issue before any public disclosure.
+## What to expect
 
-## What to Expect
+July is maintained by volunteers, so these are aims, not guarantees:
 
-- We will acknowledge your report within 3 business days
-- We will give you an estimated timeline for a fix
-- We will notify you when the vulnerability is fixed
-- We credit researchers who report valid vulnerabilities, unless you prefer to stay anonymous
+- We acknowledge your report within 7 days.
+- We tell you whether we can reproduce it, and give you an idea of when a fix might land.
+- We tell you when it's fixed, and credit you in the advisory unless you'd rather stay anonymous.
+
+Please give us reasonable time to fix the issue before disclosing it publicly. If we haven't responded within 30 days, feel free to remind us in a comment on the advisory.
+
+## Scope
+
+In scope: the July desktop app, its `jan` CLI, the local API server, the bundled llama.cpp engine integration, the extensions and plugins in this repository, the updater and our CI workflows.
+
+Out of scope: vulnerabilities in models themselves (such as jailbreaks or prompt injection that doesn't cross a security boundary), in third-party model providers, and in llama.cpp, Tauri or other upstream projects. Please report those upstream, though we'd like to hear about them if July needs to change because of them.
