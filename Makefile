@@ -46,11 +46,11 @@ endif
 	yarn build:core
 	yarn build:extensions
 
-# Install required Rust targets for macOS universal builds
+# Install the Rust target for macOS builds. July on macOS is Apple Silicon only:
+# the engine, mlx-server, bun and uv have no Intel builds.
 install-rust-targets:
 ifeq ($(DETECTED_OS),Darwin)
-	@echo "Detected macOS, installing universal build targets..."
-	rustup target add x86_64-apple-darwin
+	@echo "Detected macOS, installing the Apple Silicon build target..."
 	rustup target add aarch64-apple-darwin
 	@echo "Rust targets installed successfully!"
 else
@@ -317,13 +317,8 @@ endif
 build-cli:
 ifeq ($(DETECTED_OS),Darwin)
 	cd src-tauri/jan-cli && cargo build --release --no-default-features --features cli --target aarch64-apple-darwin
-	cd src-tauri/jan-cli && cargo build --release --no-default-features --features cli --target x86_64-apple-darwin
-	lipo -create \
-		src-tauri/target/aarch64-apple-darwin/release/july \
-		src-tauri/target/x86_64-apple-darwin/release/july \
-		-output src-tauri/resources/bin/july
+	cp src-tauri/target/aarch64-apple-darwin/release/july src-tauri/resources/bin/july
 	chmod +x src-tauri/resources/bin/july
-	$(call MKDIR,'src-tauri/target/universal-apple-darwin/release')
 
 	echo "Checking for code signing identity..."; \
 	SIGNING_IDENTITY=$$(security find-identity -v -p codesigning | grep "Developer ID Application" | head -1 | sed 's/.*"\(.*\)".*/\1/'); \
@@ -335,7 +330,6 @@ ifeq ($(DETECTED_OS),Darwin)
 		echo "Warning: No Developer ID Application identity found. Skipping code signing (notarization will fail)."; \
 	fi
 
-	cp src-tauri/resources/bin/july src-tauri/target/universal-apple-darwin/release/july
 else ifeq ($(DETECTED_OS),Windows)
 	cd src-tauri/jan-cli && cargo build --release --no-default-features --features cli
 	cp src-tauri/target/release/july.exe src-tauri/resources/bin/july.exe

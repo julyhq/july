@@ -6,6 +6,10 @@ July starts from Jan's `main` branch at commit [`49a84bd`](https://github.com/ju
 
 This file summarises the changes. The git history is the complete record.
 
+## Unreleased
+
+- July on macOS is built for Apple Silicon only. The Intel half of the old universal build opened without local models or tools, since the engine, `mlx-server`, `bun` and `uv` were Apple Silicon only, and building it doubled the macOS build time. The download is now `July_<version>_aarch64.dmg`, and Intel Macs are not offered updates.
+
 ## 0.0.1
 
 July's first release: a pre-release, unsigned on macOS and Windows. On macOS, local models run on Apple Silicon only.

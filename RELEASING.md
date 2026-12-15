@@ -11,4 +11,4 @@ The rules are in [GOVERNANCE.md](GOVERNANCE.md#releases). This file is the check
 ## Notes
 
 - **Pre-releases and the updater:** the app's update feed is `releases/latest/download/latest.json`. GitHub's "latest" skips pre-releases, so a pre-release is never offered as an update. Installs pick up updates from the first full release on.
-- **Intel Macs:** the macOS build is universal, but the llama.cpp worker is built for the runner's architecture only. The build job warns when a slice is missing.
+- **Apple Silicon only:** the macOS build is for Apple Silicon. The llama.cpp worker, `mlx-server`, `bun` and `uv` have no Intel builds, so an Intel slice would open July without local models or tools. The build job fails if anything in the app has no arm64 slice, and `latest.json` lists only `darwin-aarch64`.

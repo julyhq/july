@@ -74,7 +74,7 @@ If the CUDA build fails with `nvcc fatal : Could not open output file`, the buil
 
 ## System requirements
 
-- **macOS** 13.6 or later. About 8 GB of RAM for 3B models, 16 GB for 7B, 32 GB for 13B.
+- **macOS** 13.6 or later, on Apple Silicon (M1 or later). About 8 GB of RAM for 3B models, 16 GB for 7B, 32 GB for 13B.
 - **Windows** 10 or later, with GPU support for NVIDIA, AMD and Intel Arc
 - **Linux**: most distributions, with GPU acceleration available
 

@@ -143,11 +143,9 @@ jobs:
           platforms='{}'
           for f in bundles/*.AppImage; do [ -e "$f" ] && platforms=$(jq -s '.[0] * .[1]' <(echo "$platforms") <(entry linux-x86_64 "$f")); done
           for f in bundles/*-setup.exe; do [ -e "$f" ] && platforms=$(jq -s '.[0] * .[1]' <(echo "$platforms") <(entry windows-x86_64 "$f")); done
-          # The macOS build is universal: one bundle serves both architectures.
-          for f in bundles/*.app.tar.gz; do
-            [ -e "$f" ] || continue
-            platforms=$(jq -s '.[0] * .[1] * .[2]' <(echo "$platforms") <(entry darwin-aarch64 "$f") <(entry darwin-x86_64 "$f"))
-          done
+          # The macOS build is Apple Silicon only. Leaving darwin-x86_64 out
+          # means an Intel Mac is never offered an update it can't run.
+          for f in bundles/*.app.tar.gz; do [ -e "$f" ] && platforms=$(jq -s '.[0] * .[1]' <(echo "$platforms") <(entry darwin-aarch64 "$f")); done
           jq -n --arg v "$VERSION" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson p "$platforms" \
             --arg notes "See https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION" \
             '{version: $v, notes: $notes, pub_date: $date, platforms: $p}' > bundles/latest.json

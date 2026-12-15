@@ -119,23 +119,24 @@ jobs:
           NODE_OPTIONS: "--max-old-space-size=4196"
           APP_PATH: '.'
 
-      # The bundle is universal but the engine build is host-arch, so name the
-      # slice that is actually covered instead of shipping the gap silently.
-      - name: Report the engine's architecture coverage
+      # July on macOS is Apple Silicon only. Fail if anything in the bundle
+      # can't run there, for example a helper built on an Intel runner.
+      - name: Check the app runs on Apple Silicon
         shell: bash
         run: |
-          archs=$(lipo -archs src-tauri/resources/bin/jan-llama-worker)
-          echo "jan-llama-worker: $archs"
-          for want in x86_64 arm64; do
-            case " $archs " in
-              *" $want "*) ;;
-              *) echo "::warning::jan-llama-worker has no $want slice, so local inference will not start on $want Macs" ;;
-            esac
-          done
+          app=$(ls -d src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.app)
+          bad=0
+          while IFS= read -r -d '' f; do
+            file -b "$f" | grep -q Mach-O || continue
+            archs=$(lipo -archs "$f")
+            echo "$archs  ${f#$app/}"
+            case " $archs " in *" arm64 "*) ;; *) echo "::error::${f#$app/} has no arm64 slice"; bad=1 ;; esac
+          done < <(find "$app/Contents" -type f -print0)
+          exit $bad
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4.6.2
         with:
-          name: jan-${{ inputs.channel }}-mac-universal-${{ inputs.new_version }}.dmg
+          name: jan-${{ inputs.channel }}-mac-aarch64-${{ inputs.new_version }}.dmg
           path: |
-            ./src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            ./src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
