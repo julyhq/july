@@ -1,5 +1,6 @@
-# Runs the desktop e2e suite against a real Jan build on all four supported
-# platforms. e2e-check.yml is the per-PR gate and only type-checks the harness;
+# Runs the desktop e2e suite against a real July build. The schedule runs Linux
+# and macOS; the two Windows legs run on demand (dispatch with `all` or a
+# single platform), since they are the slowest builds. e2e-check.yml is the per-PR gate and only type-checks the harness;
 # this is the one that launches the app and drives it.
 #
 # Nightly rather than per-PR because the cost is the build, not the tests: the
@@ -20,8 +21,9 @@ on:
       platforms:
         description: Which platforms to run
         type: choice
-        default: all
+        default: linux+macos
         options:
+          - linux+macos
           - all
           - linux
           - macos
@@ -60,7 +62,10 @@ jobs:
             {"name":"windows-arm64","runs-on":"windows-11-arm"}
           ]'
           pick='${{ inputs.platforms }}'
-          if [ -z "$pick" ] || [ "$pick" = all ]; then
+          # A scheduled run has no input: it gets the default, linux+macos.
+          if [ -z "$pick" ] || [ "$pick" = linux+macos ]; then
+            echo "include=$(echo "$all" | jq -c '[.[] | select(.name == "linux" or .name == "macos")]')" >> "$GITHUB_OUTPUT"
+          elif [ "$pick" = all ]; then
             echo "include=$(echo "$all" | jq -c .)" >> "$GITHUB_OUTPUT"
           else
             echo "include=$(echo "$all" | jq -c --arg n "$pick" '[.[] | select(.name == $n)]')" >> "$GITHUB_OUTPUT"
