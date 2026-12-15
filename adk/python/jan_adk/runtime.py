@@ -1,4 +1,4 @@
-"""The runtime process: one long-lived ``jan cli agent rpc``, spawned and owned.
+"""The runtime process: one long-lived ``july cli agent rpc``, spawned and owned.
 
 Everything a client does goes through the JSON-RPC channel this object holds:
 the handshake, one request at a time with an answer, and the notifications a
@@ -81,7 +81,7 @@ class JanRuntime:
         max_buffered_events: int = 100_000,
         on_stderr: Optional[Callable[[str], None]] = None,
     ) -> None:
-        self.binary = bin or os.environ.get("JAN_BIN") or "jan"
+        self.binary = bin or os.environ.get("JAN_BIN") or "july"
         self.cwd = str(cwd) if cwd is not None else None
         self.max_buffered_events = max_buffered_events
         self._client_info = client_info or {"name": CLIENT_NAME, "version": CLIENT_VERSION}
@@ -429,7 +429,7 @@ class JanRuntime:
         code = self._process.wait()
         self._fail(
             JanRuntimeError(
-                f"the jan runtime exited with code {code}" + (f": {self.stderr.strip()}" if self.stderr else ""),
+                f"the july runtime exited with code {code}" + (f": {self.stderr.strip()}" if self.stderr else ""),
                 exit_code=code,
                 stderr=self.stderr,
             ),

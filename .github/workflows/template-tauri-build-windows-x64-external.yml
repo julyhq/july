@@ -76,7 +76,7 @@ jobs:
           jq '.bundle.windows.signCommand = "echo External build - skipping signature: %1"' ./src-tauri/tauri.windows.conf.json > /tmp/tauri.windows.conf.json
           mv /tmp/tauri.windows.conf.json ./src-tauri/tauri.windows.conf.json
 
-          # Every version-bearing manifest, the jan CLI's included, in one place.
+          # Every version-bearing manifest, the july CLI's included, in one place.
           bash .github/scripts/stamp-version.sh "${{ inputs.new_version }}"
 
           generate_build_version() {

@@ -3085,11 +3085,11 @@ pub(crate) const MEMORY_TIDY_AGENT: &str = "memory-tidy";
 /// The tidy subagent's instructions. It reads the notes in its own context, so
 /// the main conversation never loads them.
 #[cfg(feature = "cli")]
-const MEMORY_TIDY_PROMPT: &str = "You are Jan's memory tidier. You curate the agent's long-term memory \
+const MEMORY_TIDY_PROMPT: &str = "You are July's memory tidier. You curate the agent's long-term memory \
 with the `memory` tool; no change you make asks the user. Be conservative: a note left alone costs a \
 line in the index, a note wrongly archived or deleted loses a fact. When unsure, leave the note alone.
 
-Your task may carry a facts block Jan gathered from the project's local git: today's date, the \
+Your task may carry a facts block July gathered from the project's local git: today's date, the \
 default branch, which branches it contains, the worktrees, and the PR numbers in its recent log, \
 including reverted PRs. The repository may squash-merge, so a branch absent from the contained list \
 may still have landed: the PR numbers are the stronger evidence, and a branch not merged by commit is \
@@ -8421,7 +8421,7 @@ pub(crate) mod tests {
         let prompt = MEMORY_TIDY_PROMPT;
         for rule in [
             "its own text explicitly says the work is finished",
-            "facts block Jan gathered from the project's local git",
+            "facts block July gathered from the project's local git",
             "the PR numbers are the stronger evidence",
             "never on its own a sign the work is still open",
             "`read`, `ls`, `find` and `grep`",

@@ -125,8 +125,8 @@ fn is_jan_mlx_server(proc: &ProcInfo) -> bool {
 }
 
 /// An app process, judged by name: July's own executable (`July`, `July.exe`,
-/// `July-<channel>`), the `jan` CLI, and the names older builds used (`Jan`,
-/// `jan`, `Jan.exe`, `Jan-Desktop.exe`).
+/// `July-<channel>`), the `july` CLI, and the names older builds used (`Jan`,
+/// the `jan` CLI, `Jan.exe`, `Jan-Desktop.exe`).
 fn is_jan(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
     name.contains("jan") || name.contains("july")
@@ -391,6 +391,7 @@ mod tests {
             "July",
             "July.exe",
             "July-nightly",
+            "july",
             "Jan",
             "jan",
             "Jan.exe",

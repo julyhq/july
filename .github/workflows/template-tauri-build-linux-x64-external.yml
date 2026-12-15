@@ -103,7 +103,7 @@ jobs:
             mv /tmp/tauri.linux.conf.json ./src-tauri/tauri.linux.conf.json
           fi
 
-          # Every version-bearing manifest, the jan CLI's included, in one place.
+          # Every version-bearing manifest, the july CLI's included, in one place.
           bash .github/scripts/stamp-version.sh "${{ inputs.new_version }}"
 
           ctoml ./src-tauri/Cargo.toml dependencies.tauri.features[] "devtools"

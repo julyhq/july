@@ -17,6 +17,7 @@ import test from 'node:test'
 
 import {
   JanInstallError,
+  MANIFEST_URL,
   PLATFORM_KEYS,
   binName,
   findRuntime,
@@ -27,7 +28,7 @@ import {
 
 const VERSION = '0.0.0-test'
 
-// A tarball holding a `jan` that is executable and does nothing. The installer
+// A tarball holding a `july` that is executable and does nothing. The installer
 // only has to put a binary there; whether it runs is the runtime's business.
 async function makeArchive(dir, content = VERSION) {
   const staged = join(dir, 'staged')
@@ -84,7 +85,29 @@ test('a platform maps to the artifact the manifest publishes for it', () => {
     assert.match(error.message, /darwin-universal/)
     return true
   })
-  for (const key of PLATFORM_KEYS) assert.match(binName(key), /^jan(\.exe)?$/)
+  for (const key of PLATFORM_KEYS) assert.match(binName(key), /^july(\.exe)?$/)
+})
+
+test('with no manifest named there is nothing to download', async () => {
+  const saved = process.env.JAN_AGENT_MANIFEST
+  delete process.env.JAN_AGENT_MANIFEST
+  const root = await mkdtemp(join(tmpdir(), 'jan-install-'))
+  let fetched = false
+  try {
+    assert.equal(MANIFEST_URL, null)
+    await assert.rejects(
+      installRuntime({ root, fetch: async () => { fetched = true; throw new Error('no network') } }),
+      (error) => {
+        assert.ok(error instanceof JanInstallError)
+        assert.match(error.message, /publishes no runtime yet/)
+        return true
+      },
+    )
+    assert.equal(fetched, false, 'nothing is fetched without a manifest')
+  } finally {
+    if (saved !== undefined) process.env.JAN_AGENT_MANIFEST = saved
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test('an install lands a verified, executable binary and is cached after that', async () => {
@@ -273,7 +296,7 @@ test('the runtime root follows JAN_AGENT_HOME, and a marker without a binary is 
   try {
     assert.equal(runtimeRoot({ JAN_AGENT_HOME: root }), root)
     assert.notEqual(runtimeRoot({}), root)
-    assert.match(runtimeRoot({}), /jan-agent[\\/]runtimes$/)
+    assert.match(runtimeRoot({}), /july-agent[\\/]runtimes$/)
 
     // A directory that looks installed but holds no binary answers `null`: a
     // half-removed install must not be reported as usable.

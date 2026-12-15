@@ -7,7 +7,7 @@ When enabled, Jan lists this skill's name and purpose. The model loads its body 
 only when the task needs it.
 
 
-Run `jan` in a folder. That CWD is the project root; `--project DIR` selects another root.
+Run `july` in a folder. That CWD is the project root; `--project DIR` selects another root.
 
 ## Project files
 
@@ -50,7 +50,7 @@ the cheap model with `/settings > smol_model`.
 A simple skill can be `skills/<name>.md`. Skill precedence is project > user (`~/.jan/skills`) >
 built-in `jan`. Plugin skills are always named `<plugin>:<name>`. `/skills` lists each skill's scope
 and marks shadowed ones, and `skill_write` with `scope: "user"` writes a user skill. Symlinked
-skill folders are followed. Run `jan cli agent status --project .` to scaffold
+skill folders are followed. Run `july cli agent status --project .` to scaffold
 the store. A project that still has a `.jan/` folder from an older Jan is moved into
 `~/.jan/projects/` automatically the next time Jan starts in it.
 `memory_cross_project = false` in `config.toml` hides other projects' memory from the agent.

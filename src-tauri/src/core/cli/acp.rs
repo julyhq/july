@@ -1,4 +1,4 @@
-//! `jan acp` (experimental): the agent served over the Agent Client Protocol
+//! `july acp` (experimental): the agent served over the Agent Client Protocol
 //! (ACP, <https://agentclientprotocol.com>) on stdio, so editors such as Zed and
 //! JetBrains can drive it.
 //!
@@ -56,11 +56,11 @@ use crate::core::agent::todo::{TodoList, TodoStatus};
 /// wins over `[experimental].acp` in `~/.jan/config.toml`, so `=0` turns it off.
 pub const ENABLE_ENV: &str = "JAN_EXPERIMENTAL_ACP";
 
-/// Printed (to stderr) when `jan acp` runs without the opt-in.
-pub const DISABLED_MESSAGE: &str = "`jan acp` is experimental and off by default. Enable it with \
+/// Printed (to stderr) when `july acp` runs without the opt-in.
+pub const DISABLED_MESSAGE: &str = "`july acp` is experimental and off by default. Enable it with \
      JAN_EXPERIMENTAL_ACP=1, or set `acp = true` under `[experimental]` in ~/.jan/config.toml.";
 
-/// Whether `jan acp` may run: the env var, then the global config, then off.
+/// Whether `july acp` may run: the env var, then the global config, then off.
 pub fn enabled() -> bool {
     enabled_from(
         std::env::var(ENABLE_ENV).ok().as_deref(),
@@ -74,8 +74,8 @@ fn enabled_from(env: Option<&str>, config: Option<bool>) -> bool {
         .unwrap_or(false)
 }
 
-/// The argument a terminal-auth client appends to the configured `jan acp`
-/// invocation to sign in (`jan acp --login`).
+/// The argument a terminal-auth client appends to the configured `july acp`
+/// invocation to sign in (`july acp --login`).
 pub const LOGIN_ARG: &str = "--login";
 
 const ALLOW_ONCE: &str = "allow_once";
@@ -118,7 +118,7 @@ pub async fn serve() -> Result<(), String> {
     // `session/cancel` and permission replies it is waiting on.
     Agent
         .builder()
-        .name("jan")
+        .name("july")
         .on_receive_request(
             async move |req: InitializeRequest, responder: Responder<InitializeResponse>, _cx| {
                 responder.respond(initialize_response(&req))
@@ -192,12 +192,12 @@ fn initialize_response(req: &InitializeRequest) -> InitializeResponse {
     // cannot speak it disconnects, as the spec prescribes.
     let version = req.protocol_version.min(ProtocolVersion::LATEST);
     // A terminal method may only be offered to a client that said it can run
-    // one. It relaunches `jan acp --login`, the interactive sign-in.
+    // one. It relaunches `july acp --login`, the interactive sign-in.
     let auth_methods = if req.client_capabilities.auth.terminal {
         vec![AuthMethod::Terminal(
-            AuthMethodTerminal::new("jan-login", "Sign in to Jan")
+            AuthMethodTerminal::new("jan-login", "Sign in to July")
                 .description(
-                    "Opens `jan login` to sign in to Tokamak and save an API key".to_string(),
+                    "Opens `july login` to sign in to Tokamak and save an API key".to_string(),
                 )
                 .args(vec![LOGIN_ARG.to_string()]),
         )]
@@ -211,11 +211,11 @@ fn initialize_response(req: &InitializeRequest) -> InitializeResponse {
                 .prompt_capabilities(PromptCapabilities::new().image(true).embedded_context(true)),
         )
         .auth_methods(auth_methods)
-        .agent_info(Implementation::new("jan", env!("CARGO_PKG_VERSION")))
+        .agent_info(Implementation::new("july", env!("CARGO_PKG_VERSION")))
 }
 
-/// Jan's credentials live in `~/.jan/config.toml`, filled by `jan login` or
-/// `jan config set`, so authenticating is checking that one is usable.
+/// Jan's credentials live in `~/.jan/config.toml`, filled by `july login` or
+/// `july config set`, so authenticating is checking that one is usable.
 async fn authenticate() -> Result<AuthenticateResponse, Error> {
     if super::providers::has_usable_provider(None) {
         Ok(AuthenticateResponse::new())
@@ -226,7 +226,7 @@ async fn authenticate() -> Result<AuthenticateResponse, Error> {
 
 fn auth_required(detail: &str) -> Error {
     Error::auth_required().data(json!({
-        "message": format!("{detail}: run `jan login`, or `jan config set --provider <name> --api-key <key> --base-url <url> --model <id>`"),
+        "message": format!("{detail}: run `july login`, or `july config set --provider <name> --api-key <key> --base-url <url> --model <id>`"),
     }))
 }
 

@@ -1,7 +1,7 @@
 //! Ctrl-Z in the TUI (and an external SIGTSTP) must hand a real terminal back
 //! clean before the process stops, and take it back on SIGCONT: raw mode,
 //! alternate screen, mouse tracking and the Kitty keyboard protocol off while
-//! stopped, all back on after. Spawns the real `jan` binary under a PTY the
+//! stopped, all back on after. Spawns the real `july` binary under a PTY the
 //! same way `tui_panic.rs` does, and watches the stop with `waitpid`.
 //!
 //! unix-only: job control is a POSIX concept, and the suspend is compiled out
@@ -143,7 +143,7 @@ fn spawn() -> Session {
     spawn_with(false)
 }
 
-/// `new_session` runs `jan` through `setsid --ctty`, so it leads a session of
+/// `new_session` runs `july` through `setsid --ctty`, so it leads a session of
 /// its own and its parent (this runner) is in another one: an orphaned process
 /// group, like `ssh -t host jan` or `docker exec -it`.
 fn spawn_with(new_session: bool) -> Session {
@@ -170,10 +170,10 @@ fn spawn_with(new_session: bool) -> Session {
         // util-linux `setsid --ctty`, since a session leader cannot be made
         // without `unsafe`; the caller checks it exists.
         let mut c = Command::new("setsid");
-        c.arg("--ctty").arg(env!("CARGO_BIN_EXE_jan"));
+        c.arg("--ctty").arg(env!("CARGO_BIN_EXE_july"));
         c
     } else {
-        Command::new(env!("CARGO_BIN_EXE_jan"))
+        Command::new(env!("CARGO_BIN_EXE_july"))
     };
     if !new_session {
         // The suspend stops jan's whole process group; without a group of its
@@ -230,7 +230,7 @@ fn ctrl_z_and_sigtstp_suspend_and_resume_cleanly() {
     );
     assert!(
         session.alive(),
-        "jan exited after resuming: {:?}",
+        "july exited after resuming: {:?}",
         session.text()
     );
 }
@@ -261,7 +261,7 @@ fn sigttin_restores_the_modes_and_resume_re_arms_them() {
     }
     assert!(
         session.alive(),
-        "jan exited after resuming: {:?}",
+        "july exited after resuming: {:?}",
         session.text()
     );
 }

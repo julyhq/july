@@ -1,8 +1,8 @@
 # @janhq/adk
 
-JavaScript and TypeScript client for the Jan agent runtime: sessions, streamed
+JavaScript and TypeScript client for the July agent runtime: sessions, streamed
 turns, and the host tools your own process runs. It speaks the JSON-RPC channel
-of `jan cli agent rpc`, so an embedding application gets one long-lived runtime
+of `july cli agent rpc`, so an embedding application gets one long-lived runtime
 process serving many addressable sessions.
 
 - No build step, no runtime dependencies, Node 20+.
@@ -13,29 +13,43 @@ process serving many addressable sessions.
 
 ## Install
 
-It is a preview and not on npm yet. Install the latest nightly build; no
-repository clone is required:
+It is a preview and not on npm. July publishes no builds of it yet, so install
+it from a checkout of this repository:
 
 ```bash
-npm install "$(node -e "fetch('https://delta.jan.ai/adk-nightly/manifest.json').then(r => r.json()).then(m => console.log(m.packages.javascript.url))")"
+npm install /path/to/july/packages/adk
 ```
 
-The URL is versioned, so `package.json` pins that exact build. That build's
-manifest also pins its matching runtime:
-`installRuntime({ manifestUrl: manifest.runtime.manifestUrl, version: manifest.runtime.version })`.
-See [nightly installation](https://jan.ai/docs/agent/adk-nightly) for PowerShell
-and the source-install fallback.
+The runtime binary is separate. Build it from the same checkout, which needs a
+Rust toolchain:
 
-The runtime binary is separate, and there are three ways to have one: on `PATH`,
-named by `process.env.JAN_BIN` (the `bin` option overrides both), or installed by
-this package from the channel Jan publishes. That channel is a manifest naming,
-per platform, the artifact and its SHA-256, so an install is reproducible rather
-than whatever the URL serves today:
+```bash
+scripts/install-july-agent.sh        # builds `july` and installs it to ~/.local/bin
+```
+
+On Windows, run `scripts\install-july-agent.ps1` instead. `make agent` builds the
+binary without installing it.
+
+The ADK finds the runtime on `PATH` as `july`, or at the path in
+`process.env.JAN_BIN` (the `bin` option overrides both):
+
+```js
+import { JanRuntime } from '@janhq/adk'
+
+const jan = await JanRuntime.start({ bin: '/path/to/july' })
+```
+
+### Installing from a manifest
+
+`installRuntime()` installs a runtime from a channel you name: a manifest that
+lists, per platform, the artifact and its SHA-256. There is no default channel,
+because July publishes none; without `manifestUrl` (or `JAN_AGENT_MANIFEST`) it
+throws before touching the network.
 
 ```js
 import { JanRuntime, installRuntime } from '@janhq/adk'
 
-const runtime = await installRuntime()            // downloaded once, then cached
+const runtime = await installRuntime({ manifestUrl: 'https://example.com/manifest.json' })
 const jan = await JanRuntime.start({ bin: runtime.bin })
 ```
 
@@ -54,23 +68,12 @@ are using it. Relative cache roots are resolved to absolute paths.
 
 `version` and `sha256` pin. A matching cached install is returned without network
 access; otherwise both are checked against the manifest. A mismatch is an error
-rather than a substitution. `manifestUrl` names another channel;
-the default is the nightly one. The macOS artifact is notarized, and getting a
-runtime this way needs no Rust toolchain and no Jan Desktop.
+rather than a substitution.
 
 ```js
-const pinned = await installRuntime({ version: '0.8.4-50' })   // must be what the manifest publishes
-const found = await findRuntime({ version: '0.8.4-50' })       // reads the cache, no network
+const pinned = await installRuntime({ manifestUrl, version: '0.8.8-1' })   // must be what the manifest publishes
+const found = await findRuntime({ version: '0.8.8-1' })                    // reads the cache, no network
 ```
-
-The nightly channel also publishes a shell installer, which is what the
-[jan.ai ADK pages](https://jan.ai/docs/agent/adk) use:
-
-```bash
-curl -fsSL https://delta.jan.ai/jan-cli/install-jan-agent.sh | bash
-```
-
-To build your own instead, `make agent` in the Jan repository.
 
 ## Quickstart
 
@@ -188,7 +191,7 @@ for, in either mode.
 
 With `builtins: false`, `subagents: true` still lets the model delegate: each
 subagent is held to these host tools, and its calls arrive here with its
-`run_id`. `systemPrompt` replaces Jan's whole system prompt with yours.
+`run_id`. `systemPrompt` replaces July's whole system prompt with yours.
 
 ## Process ownership
 
@@ -241,7 +244,7 @@ The suite drives a real runtime against a stub provider on loopback - no
 credentials, no network:
 
 ```bash
-JAN_BIN=/path/to/jan yarn workspace @janhq/adk test
+JAN_BIN=/path/to/july yarn workspace @janhq/adk test
 ```
 
 It is skipped, not failed, when `JAN_BIN` is unset.

@@ -1,10 +1,10 @@
-//! Startup update check and self-update for the headless `jan` CLI.
+//! Startup update check and self-update for the headless `july` CLI.
 //!
 //! Only active when the binary was built by the nightly CI templates, which
 //! embed `JAN_CLI_UPDATE_CHANNEL` (e.g. `agent-nightly`) and
 //! `JAN_CLI_BUILD_VERSION` (the actual nightly version, since `Cargo.toml`'s
 //! `version` stays pinned). A local `cargo build --features cli` has neither,
-//! so both the check and `jan update` are no-ops there.
+//! so both the check and `july update` are no-ops there.
 //!
 //! The manifest is read from `JAN_CLI_UPDATE_MANIFEST_URL`, also embedded at
 //! build time, with `{channel}` replaced by the channel. Jan's builds read
@@ -23,10 +23,10 @@ use sha2::{Digest, Sha256};
 
 /// Silent startup check: must never hold up the CLI.
 const CHECK_TIMEOUT: Duration = Duration::from_millis(1500);
-/// Explicit `jan update`: the user is waiting on it, so be patient.
+/// Explicit `july update`: the user is waiting on it, so be patient.
 pub const MANUAL_CHECK_TIMEOUT: Duration = Duration::from_secs(15);
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(300);
-const BINARY_NAME: &str = if cfg!(windows) { "jan.exe" } else { "jan" };
+const BINARY_NAME: &str = if cfg!(windows) { "july.exe" } else { "july" };
 
 #[derive(Debug, Deserialize)]
 struct UpdateManifest {
@@ -185,7 +185,7 @@ impl AvailableUpdate {
     }
 
     /// One-line "what is newer", shared by the stderr notice, the TUI note and
-    /// `jan update --check`.
+    /// `july update --check`.
     pub fn summary(&self) -> String {
         format!(
             "A new {} build is available: {} -> {}",
@@ -211,14 +211,14 @@ pub async fn available_update() -> Option<AvailableUpdate> {
 /// since anything written here is lost to the alternate screen.
 pub async fn print_update_notice_if_available() {
     if let Some(update) = available_update().await {
-        eprintln!("{}. Run `jan update` to install it.", update.summary());
+        eprintln!("{}. Run `july update` to install it.", update.summary());
     }
 }
 
 // ── Self-update ────────────────────────────────────────────────────────────
 
 /// Path of the binary to replace, with symlinks resolved so that updating a
-/// `~/.local/bin/jan` symlink rewrites the real file rather than clobbering
+/// `~/.local/bin/july` symlink rewrites the real file rather than clobbering
 /// the link.
 fn target_binary_path() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| format!("cannot locate this binary: {e}"))?;
@@ -280,7 +280,7 @@ async fn download_to(url: &str, dest: &Path) -> Result<String, String> {
     Ok(hex::encode(hasher.finalize()))
 }
 
-/// Extract the `jan` binary out of a release archive. Today every platform's
+/// Extract the `july` binary out of a release archive. Today every platform's
 /// archive stores it at the root, but the packaging step differs per platform
 /// (tar vs 7z), so match on the file name rather than the full path.
 fn extract_binary(archive: &Path, dest: &Path) -> Result<(), String> {

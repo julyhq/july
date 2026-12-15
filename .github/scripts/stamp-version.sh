@@ -4,7 +4,7 @@
 #   stamp-version.sh VERSION   write VERSION into every manifest a release
 #                              build reads it from, then verify the result
 #   stamp-version.sh --check   fail if the committed manifests the app and the
-#                              `jan` CLI report their version from disagree;
+#                              `july` CLI report their version from disagree;
 #                              warn if they are older than the latest release
 #                              tag
 #   stamp-version.sh --check --base REV
@@ -15,7 +15,7 @@
 # Every desktop build template calls this instead of carrying its own list.
 #
 # A release stamp only lives in that build's workspace and is never committed,
-# so a `jan` built from a v0.8.6+ tag or release branch reported the last
+# so a `july` built from a v0.8.6+ tag or release branch reported the last
 # committed version, 0.8.5 (janhq/jan-internal#454). --check keeps the
 # committed manifests in step with each other and with the latest release;
 # bumping them is still a commit (see `chore(release): bump app version to
@@ -37,7 +37,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
-# `jan --version` falls back to env!("CARGO_PKG_VERSION") inside app_lib, which
+# `july --version` falls back to env!("CARGO_PKG_VERSION") inside app_lib, which
 # is src-tauri/Cargo.toml's version, not jan-cli's; the CLI crate's own version
 # only reaches Cargo.lock and `cargo install`. Both, plus the desktop's
 # tauri.conf.json, must agree, so these are the files --check compares. The

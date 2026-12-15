@@ -814,7 +814,7 @@ fn tui_owns_terminal() -> bool {
 }
 
 fn git(args: &[&str]) -> Result<String, String> {
-    // A plain `jan plugin install` in a shell may let git ask for credentials
+    // A plain `july plugin install` in a shell may let git ask for credentials
     // (a private https repo, a first-seen ssh host). Under the TUI -- raw mode
     // on -- that prompt would sit hidden behind the screen, so there git gets
     // no terminal and fails with its own error instead.

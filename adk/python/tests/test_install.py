@@ -41,7 +41,7 @@ VERSION = "0.0.0-test"
 
 
 def make_archive(directory: Path, *, member: Optional[str] = None, content: str = VERSION) -> Path:
-    """A tarball holding a ``jan`` that is executable and does nothing.
+    """A tarball holding a ``july`` that is executable and does nothing.
 
     The installer only has to put a binary there; whether it runs is the
     runtime's business. ``member`` overrides the name inside the archive, which
@@ -148,14 +148,24 @@ class InstallTests(unittest.TestCase):
         self.assertIn("sunos/sparc", str(caught.exception))
         self.assertIn("darwin-universal", str(caught.exception))
         for key in PLATFORM_KEYS:
-            self.assertIn(bin_name(key), ("jan", "jan.exe"))
+            self.assertIn(bin_name(key), ("july", "july.exe"))
 
     def test_the_runtime_root_follows_jan_agent_home(self) -> None:
         self.assertEqual(runtime_root({"JAN_AGENT_HOME": str(self.root)}), str(self.root))
         default = runtime_root({})
         self.assertNotEqual(default, str(self.root))
-        self.assertTrue(default.endswith(os.path.join("jan-agent", "runtimes")), default)
-        self.assertEqual(MANIFEST_URL, "https://delta.jan.ai/agent-nightly/manifest.json")
+        self.assertTrue(default.endswith(os.path.join("july-agent", "runtimes")), default)
+        self.assertIsNone(MANIFEST_URL)
+
+    def test_with_no_manifest_named_there_is_nothing_to_download(self) -> None:
+        saved = os.environ.pop("JAN_AGENT_MANIFEST", None)
+        try:
+            with self.assertRaises(JanInstallError) as caught:
+                install_runtime(root=str(self.root))
+            self.assertIn("publishes no runtime yet", str(caught.exception))
+        finally:
+            if saved is not None:
+                os.environ["JAN_AGENT_MANIFEST"] = saved
 
     # -- install, cache, verify ---------------------------------------------
 

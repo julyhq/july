@@ -280,7 +280,7 @@ impl JanToolServer {
                 return (
                     tauri_plugin_agent_tools::tools::hidden_home_refusal(
                         name,
-                        "was refused: the Jan home",
+                        "was refused: the July home",
                         &offered,
                     ),
                     Vec::new(),
@@ -341,7 +341,7 @@ fn image_block(data_url: &str) -> Option<ContentBlock> {
 impl ServerHandler for JanToolServer {
     fn get_info(&self) -> ServerInfo {
         ServerInfo::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(Implementation::new("jan", env!("CARGO_PKG_VERSION")))
+            .with_server_info(Implementation::new("july", env!("CARGO_PKG_VERSION")))
             .with_instructions(
                 "Jan's built-in agent tools, confined to one project root. Filesystem paths \
                  are resolved against that root and a path escaping it is refused. Tools that \

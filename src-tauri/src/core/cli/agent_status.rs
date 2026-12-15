@@ -103,14 +103,14 @@ const SPINNER_FRAMES: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "�
 
 /// Title shown while a turn is running (spinner frame + agent name).
 fn working_title(frame: usize) -> String {
-    format!("{} Jan", SPINNER_FRAMES[frame % SPINNER_FRAMES.len()])
+    format!("{} July", SPINNER_FRAMES[frame % SPINNER_FRAMES.len()])
 }
 
 /// Title shown when waiting for input or idle.
 fn settled_title(state: AgentStatusState) -> &'static str {
     match state {
-        AgentStatusState::Blocked | AgentStatusState::Waiting => "Jan - action required",
-        AgentStatusState::Working | AgentStatusState::Done => "Jan ready",
+        AgentStatusState::Blocked | AgentStatusState::Waiting => "July - action required",
+        AgentStatusState::Working | AgentStatusState::Done => "July ready",
     }
 }
 
@@ -370,25 +370,25 @@ mod tests {
 
     #[test]
     fn titles_describe_agent_state() {
-        // Working: animated indicator + "Jan".
-        assert!(title_sequence(AgentStatusState::Working, 0).contains(" Jan\x07"));
+        // Working: animated indicator + "July".
+        assert!(title_sequence(AgentStatusState::Working, 0).contains(" July\x07"));
         assert_eq!(
             title_sequence(AgentStatusState::Working, 0),
-            "\x1b]2;⠋ Jan\x07"
+            "\x1b]2;⠋ July\x07"
         );
         // Both kinds of input wait require user attention.
         assert_eq!(
             title_sequence(AgentStatusState::Blocked, 3),
-            "\x1b]2;Jan - action required\x07"
+            "\x1b]2;July - action required\x07"
         );
         assert_eq!(
             title_sequence(AgentStatusState::Waiting, 3),
-            "\x1b]2;Jan - action required\x07"
+            "\x1b]2;July - action required\x07"
         );
         // Idle: ready for another message.
         assert_eq!(
             title_sequence(AgentStatusState::Done, 3),
-            "\x1b]2;Jan ready\x07"
+            "\x1b]2;July ready\x07"
         );
     }
 
@@ -411,7 +411,7 @@ mod tests {
         reporter.animate();
         assert_eq!(
             title_sequence(AgentStatusState::Working, reporter.spinner_frame),
-            "\x1b]2;⠙ Jan\x07"
+            "\x1b]2;⠙ July\x07"
         );
         assert!(reporter
             .transition(AgentStatusState::Done, None, off)

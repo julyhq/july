@@ -1,18 +1,18 @@
-//! The `jan` wordmark, shared by `jan --help` and the TUI splash so the two
+//! The `july` wordmark, shared by `july --help` and the TUI splash so the two
 //! can't drift.
 
-/// "JAN" in ANSI Shadow block letters. Each glyph cell is one terminal column,
+/// "JULY" in ANSI Shadow block letters. Each glyph cell is one terminal column,
 /// so `LOGO_WIDTH` is the rendered width.
 pub const LOGO: [&str; 6] = [
-    r"     ██╗ █████╗ ███╗  ██╗",
-    r"     ██║██╔══██╗████╗ ██║",
-    r"     ██║███████║██╔██╗██║",
-    r"██   ██║██╔══██║██║╚████║",
-    r"╚█████╔╝██║  ██║██║ ╚███║",
-    r" ╚════╝ ╚═╝  ╚═╝╚═╝  ╚══╝",
+    r"     ██╗ ██╗   ██╗ ██╗      ██╗   ██╗",
+    r"     ██║ ██║   ██║ ██║      ╚██╗ ██╔╝",
+    r"     ██║ ██║   ██║ ██║       ╚████╔╝ ",
+    r"██   ██║ ██║   ██║ ██║        ╚██╔╝  ",
+    r"╚█████╔╝ ╚██████╔╝ ███████╗    ██║   ",
+    r" ╚════╝   ╚═════╝  ╚══════╝    ╚═╝   ",
 ];
 
-pub const LOGO_WIDTH: u16 = 25;
+pub const LOGO_WIDTH: u16 = 37;
 
 /// Brand yellow `#FEC928` for the wordmark. Hard-coded truecolor rather than
 /// the terminal's palette yellow, whose shade varies by theme.

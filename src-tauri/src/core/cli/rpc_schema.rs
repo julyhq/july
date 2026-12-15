@@ -1,11 +1,11 @@
 //! The typed request shapes accepted by the JSON-RPC dispatcher. Schemas are
 //! derived from the same types that deserialize incoming params.
 //!
-//! `jan cli agent rpc-schema` prints the document, and `--out` writes the copy
+//! `july cli agent rpc-schema` prints the document, and `--out` writes the copy
 //! committed at `protocol/rpc-schema.json`, which CI regenerates and diffs: an
 //! envelope change cannot land without the artifact moving with it. It is the
 //! RPC counterpart of `protocol/schema.json`, and covers this surface only -
-//! the stream-json records are in that file, and ACP (`jan acp`)
+//! the stream-json records are in that file, and ACP (`july acp`)
 //! uses the upstream ACP schema rather than one of its own.
 //!
 //! Like that one, the document has to regenerate byte-identically: keys are

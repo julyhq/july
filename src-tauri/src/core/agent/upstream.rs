@@ -2864,7 +2864,7 @@ mod tests {
         let extras = crate::core::agent::request_headers::extras(
             &custom,
             crate::core::agent::request_headers::owned(
-                Some("Jan-Agent/0.0.0 (test; test)"),
+                Some("July-Agent/0.0.0 (test; test)"),
                 Some("jan-s-1"),
             ),
         );
@@ -2894,7 +2894,7 @@ mod tests {
         assert!(request.contains("\r\nx-session-id: s-1\r\n"), "{request}");
         assert!(!request.contains("spoofed"), "{request}");
         assert!(
-            request.contains("\r\nuser-agent: jan-agent/0.0.0 (test; test)\r\n"),
+            request.contains("\r\nuser-agent: july-agent/0.0.0 (test; test)\r\n"),
             "{request}"
         );
     }

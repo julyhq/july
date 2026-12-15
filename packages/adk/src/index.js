@@ -1,6 +1,6 @@
-// JavaScript/TypeScript client for the Jan agent runtime.
+// JavaScript/TypeScript client for the July agent runtime.
 //
-// One long-lived `jan cli agent rpc` process serves many addressable sessions
+// One long-lived `july cli agent rpc` process serves many addressable sessions
 // over LF-delimited JSON-RPC; this module is the client half of that channel -
 // the handshake, the session and turn lifecycle, streamed events, and the host
 // tools the caller's own process runs.
@@ -563,7 +563,7 @@ export class JanRuntime {
 
   constructor(options = {}) {
     const {
-      bin = process.env.JAN_BIN ?? 'jan',
+      bin = process.env.JAN_BIN ?? 'july',
       args = ['cli', 'agent', 'rpc'],
       cwd,
       env,
@@ -614,7 +614,7 @@ export class JanRuntime {
       child.once('exit', (code, signal) => {
         this.#fail(
           new JanRuntimeError(
-            `the jan runtime exited with ${signal ? `signal ${signal}` : `code ${code}`}${this.#stderr ? `: ${this.#stderr.trim()}` : ''}`,
+            `the july runtime exited with ${signal ? `signal ${signal}` : `code ${code}`}${this.#stderr ? `: ${this.#stderr.trim()}` : ''}`,
             { exitCode: code, signal, stderr: this.#stderr },
           ),
         )

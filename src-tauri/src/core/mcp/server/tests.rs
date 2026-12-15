@@ -248,7 +248,7 @@ async fn the_jan_home_is_refused_even_unsandboxed() {
         ),
     ] {
         let (content, _) = server.dispatch(tool, &args).await;
-        assert!(content.contains("Jan home"), "{tool}: {content}");
+        assert!(content.contains("July home"), "{tool}: {content}");
         assert!(!content.contains("classified"), "{tool}: {content}");
     }
     assert_eq!(
@@ -303,7 +303,7 @@ fn initialize_advertises_tools() {
     let server = JanToolServer::new(options(&PathBuf::from(".")));
     let info = server.get_info();
     assert!(info.capabilities.tools.is_some());
-    assert_eq!(info.server_info.name, "jan");
+    assert_eq!(info.server_info.name, "july");
 }
 
 #[test]

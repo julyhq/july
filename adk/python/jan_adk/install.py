@@ -1,9 +1,10 @@
-"""Installing a pinned Jan runtime, without a Rust toolchain and without Jan Desktop.
+"""Installing a pinned July runtime, without a Rust toolchain and without July Desktop.
 
-:class:`JanRuntime` spawns and owns a ``jan`` process, and where that process
+:class:`JanRuntime` spawns and owns a ``july`` process, and where that process
 comes from is the caller's business: a PATH install, a build of their own, or
-this - the runtime Jan publishes, downloaded for this platform and checked
-against the digest the manifest carries.
+this - a published runtime, downloaded for this platform and checked against
+the digest the manifest carries. July publishes no runtime yet, so there is no
+default manifest: the caller names one.
 
 The manifest is the only source of truth, deliberately. It names, per platform,
 the artifact and its SHA-256; an install therefore reproduces the bytes that were
@@ -37,10 +38,10 @@ from typing import Callable, Dict, Optional, Tuple
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-# The channel the runtime is published on today. A release channel is the same
-# shape at another URL, which is why the URL is an argument and this is only a
-# default.
-MANIFEST_URL = "https://delta.jan.ai/agent-nightly/manifest.json"
+# The default manifest, used when neither ``manifest_url`` nor
+# ``JAN_AGENT_MANIFEST`` names one. July publishes no runtime yet, so there is
+# none: build ``july`` from source, or pass the manifest of a channel you trust.
+MANIFEST_URL: Optional[str] = None
 
 # Every platform key the current manifest publishes. macOS is one universal
 # artifact, so both of its architectures map to ``darwin-universal``.
@@ -119,7 +120,7 @@ def platform_key(system: Optional[str] = None, machine: Optional[str] = None) ->
     if system == "windows" and machine in ("x86_64", "aarch64"):
         return f"windows-{machine}"
     raise JanInstallError(
-        f"the Jan runtime publishes no artifact for {system}/{raw_machine or 'unknown'}; "
+        f"the July runtime publishes no artifact for {system}/{raw_machine or 'unknown'}; "
         f"it publishes {', '.join(PLATFORM_KEYS)}",
         platform=f"{system}/{raw_machine or 'unknown'}",
     )
@@ -127,7 +128,7 @@ def platform_key(system: Optional[str] = None, machine: Optional[str] = None) ->
 
 def bin_name(platform: Optional[str] = None) -> str:
     """The binary's name inside an installed runtime."""
-    return "jan.exe" if (platform or platform_key()).startswith("windows-") else "jan"
+    return "july.exe" if (platform or platform_key()).startswith("windows-") else "july"
 
 
 def runtime_root(env: Optional[Dict[str, str]] = None) -> str:
@@ -142,10 +143,10 @@ def runtime_root(env: Optional[Dict[str, str]] = None) -> str:
     home = Path.home()
     if os.name == "nt":
         base = Path(env.get("LOCALAPPDATA") or home / "AppData" / "Local")
-        return str(base / "jan-agent" / "runtimes")
+        return str(base / "july-agent" / "runtimes")
     if _platform.system().lower() == "darwin":
-        return str(home / "Library" / "Caches" / "jan-agent" / "runtimes")
-    return str(Path(env.get("XDG_CACHE_HOME") or home / ".cache") / "jan-agent" / "runtimes")
+        return str(home / "Library" / "Caches" / "july-agent" / "runtimes")
+    return str(Path(env.get("XDG_CACHE_HOME") or home / ".cache") / "july-agent" / "runtimes")
 
 
 def _valid_version(version: object) -> bool:
@@ -213,7 +214,7 @@ def install_runtime(
 ) -> InstalledRuntime:
     """Install the runtime for this platform and return it.
 
-    ``manifest_url`` names the channel (default: the one above). ``version`` and
+    ``manifest_url`` names the channel; there is no default (see ``MANIFEST_URL``). ``version`` and
     ``sha256`` pin: either is checked against the manifest and a mismatch is an
     error, never a silent fallback. ``on_progress(received, total)`` reports the
     download; ``total`` is 0 when the server sends no length.
@@ -229,6 +230,12 @@ def install_runtime(
         if hit is not None and (not sha256 or hit.sha256 == sha256):
             return hit
 
+    if not manifest_url:
+        raise JanInstallError(
+            "July publishes no runtime yet, so there is nothing to download by default: "
+            "build `july` from source and pass its path as `bin` (or set JAN_BIN), "
+            "or pass `manifest_url` (or set JAN_AGENT_MANIFEST) to install from a channel you trust"
+        )
     manifest = _read_manifest(manifest_url, timeout)
     published = manifest.get("version")
     if version and published != version:
@@ -269,7 +276,7 @@ def install_runtime(
     installed_directory = directory.parent / generation
     marker_temp = directory / f".{uuid.uuid4()}.json"
     try:
-        archive = stage / (Path(urlparse(entry["url"]).path).name or "jan-runtime")
+        archive = stage / (Path(urlparse(entry["url"]).path).name or "july-runtime")
         actual = _download(entry["url"], archive, on_progress, timeout)
         if actual != expected:
             raise JanInstallError(

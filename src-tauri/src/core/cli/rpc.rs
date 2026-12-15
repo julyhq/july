@@ -564,7 +564,7 @@ pub async fn serve() -> Result<(), String> {
                             // rather than by having a message rejected.
                             response(&id, json!({
                                 "protocolVersion": PROTOCOL_VERSION,
-                                "serverInfo": {"name":"jan","version":env!("CARGO_PKG_VERSION")},
+                                "serverInfo": {"name":"july","version":env!("CARGO_PKG_VERSION")},
                                 "capabilities": {"session":true,"turn":true},
                                 "input_content_parts": super::run_report::InputContentParts::current(),
                             }))
@@ -590,7 +590,7 @@ pub async fn serve() -> Result<(), String> {
                             // A blank prompt is almost certainly a host bug (an unset
                             // template), and sending it would run a model with no
                             // instructions at all rather than with Jan's.
-                            Ok(start) if start.system_prompt.as_deref().is_some_and(|p| p.trim().is_empty()) => error(&id, -32602, "systemPrompt must not be blank; omit it to use Jan's"),
+                            Ok(start) if start.system_prompt.as_deref().is_some_and(|p| p.trim().is_empty()) => error(&id, -32602, "systemPrompt must not be blank; omit it to use July's"),
                             // Declared before the session is built: a tool set the
                             // host got wrong is refused before anything is spent.
                             Ok(start) => match declare_tools(start.tools) {

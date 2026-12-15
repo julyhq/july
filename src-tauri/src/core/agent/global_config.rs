@@ -104,12 +104,12 @@ const GLOBAL_CONFIG_TEMPLATE: &str = r#"# July Agent global provider config.
 #                                     # "tavily" (needs a key), "searxng"
 #                                     # (needs endpoint) or "you". Keys are
 #                                     # kept in the secret store: set them
-#                                     # with /settings or `jan config
+#                                     # with /settings or `july config
 #                                     # web-search --api-key`, not here
 # endpoint = "https://searx.example.com"
 #
 # [experimental]                      # features that may change or go away
-# acp = true                          # allow `jan acp`, the Agent Client
+# acp = true                          # allow `july acp`, the Agent Client
 #                                     # Protocol server editors such as Zed
 #                                     # and JetBrains drive. Off by default;
 #                                     # JAN_EXPERIMENTAL_ACP wins over this
@@ -289,7 +289,7 @@ impl TuiSection {
 /// which means off.
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
 struct ExperimentalSection {
-    /// `jan acp`, the Agent Client Protocol server.
+    /// `july acp`, the Agent Client Protocol server.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     acp: Option<bool>,
 }
@@ -1019,8 +1019,8 @@ pub(crate) fn adopt_default_model(model: &str) -> Result<Option<DefaultModelChan
 }
 
 /// Server-assigned metadata for a provider's stored key, when a v5 device-flow
-/// login recorded any. Used by `jan auth status` / the expiry warning and by
-/// `jan auth logout` to revoke the exact key.
+/// login recorded any. Used by `july auth status` / the expiry warning and by
+/// `july auth logout` to revoke the exact key.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct StoredKeyMeta {
     pub key_id: Option<String>,

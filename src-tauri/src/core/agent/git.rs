@@ -48,7 +48,7 @@ pub(crate) fn git_command() -> Result<Command, String> {
 
 /// A plain `git` that shares Jan's terminal, so it can ask for credentials
 /// there. Only for a caller that knows nothing else is using the terminal --
-/// a plain `jan plugin install`, never the TUI.
+/// a plain `july plugin install`, never the TUI.
 pub(crate) fn git_command_on_terminal() -> Result<Command, String> {
     jan_utils::git_program()
         .map(Command::new)
@@ -726,7 +726,7 @@ pub(crate) fn tidy_facts(repo: &Path, today: &str) -> Option<String> {
     let prs = pr_numbers(&subjects);
 
     let mut out = vec![
-        "Facts Jan gathered from the project's local git (no fetch, so remote branches are as of \
+        "Facts July gathered from the project's local git (no fetch, so remote branches are as of \
          the last fetch):"
             .to_string(),
         format!("Today: {today}"),
@@ -1152,7 +1152,7 @@ impl Checkout {
                 ));
             }
             if key == "core.repositoryformatversion" && value != "0" {
-                return Err("its repository format is not the one Jan made".to_string());
+                return Err("its repository format is not the one July made".to_string());
             }
             if inert_config(key) {
                 continue;

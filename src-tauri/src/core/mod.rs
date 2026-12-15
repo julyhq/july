@@ -15,7 +15,7 @@ pub mod navigation;
 pub mod openai_schema;
 pub mod server;
 // Desktop-only app setup (tray, theme, window wiring); pulls in Tauri GUI types
-// (Wry/AppHandle) the headless `jan` CLI build does not link.
+// (Wry/AppHandle) the headless `july` CLI build does not link.
 #[cfg(not(feature = "cli"))]
 pub mod setup;
 pub mod state;

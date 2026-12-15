@@ -12,7 +12,7 @@ links = "tauri-plugin-websearch"
 
 [features]
 default = ["tauri"]
-# The Tauri command/plugin surface. Disabled by the headless `jan` CLI, which
+# The Tauri command/plugin surface. Disabled by the headless `july` CLI, which
 # consumes `provider` directly and must not link any GUI crate.
 tauri = ["dep:tauri"]
 

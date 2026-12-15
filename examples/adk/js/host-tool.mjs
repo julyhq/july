@@ -1,14 +1,14 @@
-// Give Jan Agent a tool that your Node.js code executes.
+// Give July Agent a tool that your Node.js code executes.
 //
 // Declares `get_weather` with `--host-tools`, checks the run advertised it,
 // approves the permission prompt for it (the run is started with `--safe`, so
 // your code decides every side effect), runs it when the model calls it, and
 // sends the result back. Everything travels over the stream-json channel of
-// `jan cli agent run`. No dependencies.
+// `july cli agent run`. No dependencies.
 //
 //     node host-tool.mjs "What's the weather in Hanoi?"
 //
-// Set JAN_BIN to use a jan binary that is not on PATH, and JAN_MODEL to pick a model.
+// Set JAN_BIN to use a july binary that is not on PATH, and JAN_MODEL to pick a model.
 
 import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -16,10 +16,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 
-const jan = process.env.JAN_BIN ?? 'jan'
+const jan = process.env.JAN_BIN ?? 'july'
 const task = process.argv[2] ?? "What's the weather in Hanoi? Use the get_weather tool."
 
-// What the model sees, as `host__get_weather`. Jan validates the declaration
+// What the model sees, as `host__get_weather`. July validates the declaration
 // before the run starts; the arguments are validated by your code, below.
 const tools = [
   {
@@ -114,7 +114,7 @@ rmSync(scratch, { recursive: true, force: true })
 
 console.log()
 if (result === null) {
-  console.error(`jan exited with ${code} before printing a result`)
+  console.error(`july exited with ${code} before printing a result`)
   process.exit(1)
 }
 if (result.is_error) {

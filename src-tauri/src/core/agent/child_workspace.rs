@@ -722,7 +722,7 @@ pub(crate) enum CheckoutState {
     /// not carry. `build_output` names the ignored build output a forced
     /// removal deletes with it, relative to the checkout; it is measured
     /// only where a number is shown (see [`sizes`]), not by every classify.
-    /// In `jan cli worktrees list --json` it is therefore an array of those
+    /// In `july cli worktrees list --json` it is therefore an array of those
     /// paths (it used to be a byte count); the bytes are `build_output_bytes`.
     ///
     /// [`Checkout::uncommitted`]: crate::core::agent::git::Checkout::uncommitted
@@ -1208,7 +1208,7 @@ fn create(
         },
     };
     let dir = project_worktrees_dir(parent_root)
-        .ok_or_else(|| "could not resolve the Jan home for worktrees".to_string())?;
+        .ok_or_else(|| "could not resolve the July home for worktrees".to_string())?;
     let mut last = String::new();
     for _ in 0..4 {
         let hex: String = uuid::Uuid::new_v4().simple().to_string()[..4].to_string();
@@ -1978,7 +1978,7 @@ pub(crate) fn human_bytes(bytes: u64) -> String {
 
 /// The live session asking `/worktrees` what it may prune, so its own
 /// checkouts do not read as another session's and its running subagents
-/// keep their checkouts and the build cache. `None` for `jan cli worktrees`,
+/// keep their checkouts and the build cache. `None` for `july cli worktrees`,
 /// which owns nothing.
 #[cfg(feature = "cli")]
 pub(crate) struct Session<'a> {
@@ -2050,7 +2050,7 @@ impl CheckoutInfo {
         ))
     }
 
-    /// The row `jan cli worktrees list` prints.
+    /// The row `july cli worktrees list` prints.
     pub(crate) fn line(&self) -> String {
         format!(
             "{}  {}  {}",
@@ -2086,11 +2086,11 @@ impl WorktreesReport {
         ones.fold((0, 0), |(n, bytes), c| (n + 1, bytes + c.bytes))
     }
 
-    /// The report as `jan cli worktrees list` prints it.
+    /// The report as `july cli worktrees list` prints it.
     pub(crate) fn lines(&self) -> Vec<String> {
         let mut lines: Vec<String> = match &self.dir {
             Some(dir) => vec![format!("subagent worktrees in {}", display(dir))],
-            None => return vec!["no Jan home: there are no subagent worktrees".to_string()],
+            None => return vec!["no July home: there are no subagent worktrees".to_string()],
         };
         if self.checkouts.is_empty() {
             lines.push("  no subagent checkouts".to_string());

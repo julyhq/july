@@ -79,7 +79,7 @@ pub struct PluginTool {
     pub parameters: serde_json::Value,
     pub command: String,
     pub timeout_secs: u64,
-    /// The plugin root the command runs relative to, for `jan cli agent status`.
+    /// The plugin root the command runs relative to, for `july cli agent status`.
     pub source: PathBuf,
 }
 

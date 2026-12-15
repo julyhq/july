@@ -1,4 +1,4 @@
-//! Opt-in OTLP export, through the real `jan` binary: a scripted provider, a
+//! Opt-in OTLP export, through the real `july` binary: a scripted provider, a
 //! stand-in collector, and a one-shot stream-json run.
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
@@ -75,7 +75,7 @@ impl Scratch {
     }
 
     fn command(&self) -> Command {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_jan"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_july"));
         cmd.env("HOME", self.0.join("home"))
             .env("JAN_DATA_FOLDER", self.0.join("jan-data"))
             .env("JAN_CLI_NO_UPDATE_CHECK", "1");

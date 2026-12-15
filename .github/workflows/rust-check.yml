@@ -146,7 +146,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: src-tauri
-          # One cache for the three jobs that build the jan binary in the cli
+          # One cache for the three jobs that build the july binary in the cli
           # feature set (this one, schema, adk): their target dirs are the same
           # debug build, so separate keys stored it three times. Only this job,
           # which builds the most of it, saves.
@@ -186,7 +186,7 @@ jobs:
       - name: cargo test (jan-cli)
         run: make check-cli
 
-  # `jan --version` on a build without JAN_CLI_BUILD_VERSION reports the
+  # `july --version` on a build without JAN_CLI_BUILD_VERSION reports the
   # committed app version, so a bump that skips jan-cli or tauri.conf.json
   # ships a CLI naming the wrong release (janhq/jan-internal#454), and so does
   # a tree whose manifests agree but lag the last tag (0.8.5 through v0.8.8).
@@ -266,7 +266,7 @@ jobs:
         run: |
           cd src-tauri/jan-cli
           cargo run --quiet --locked --no-default-features --features cli \
-            --bin jan -- cli agent schema --out ../../protocol/schema.json
+            --bin july -- cli agent schema --out ../../protocol/schema.json
 
       # The RPC artifact is the same kind of file for the other surface, and its
       # guard lives in this job rather than its own: one build, one cache, and
@@ -275,7 +275,7 @@ jobs:
         run: |
           cd src-tauri/jan-cli
           cargo run --quiet --locked --no-default-features --features cli \
-            --bin jan -- cli agent rpc-schema --out ../../protocol/rpc-schema.json
+            --bin july -- cli agent rpc-schema --out ../../protocol/rpc-schema.json
 
       - name: Fail on drift
         run: |
@@ -382,11 +382,11 @@ jobs:
           node-version: '20.x'
 
       # The runtime the ADKs drive, built the way a user builds it.
-      - name: Build the jan runtime
+      - name: Build the july runtime
         run: |
           cargo build --locked --manifest-path src-tauri/jan-cli/Cargo.toml \
-            --no-default-features --features cli --bin jan
-          echo "JAN_BIN=$PWD/src-tauri/jan-cli/target/debug/jan" >> "$GITHUB_ENV"
+            --no-default-features --features cli --bin july
+          echo "JAN_BIN=$PWD/src-tauri/jan-cli/target/debug/july" >> "$GITHUB_ENV"
 
       # For the ADK's own type-check. The suite itself needs no dependency: the
       # package has none, and `node --test` is in the runtime.

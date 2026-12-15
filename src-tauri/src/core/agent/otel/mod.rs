@@ -61,7 +61,7 @@ const RETRY_DELAY: Duration = Duration::from_secs(1);
 /// The longest `Retry-After` honoured; a longer one counts as a failed export.
 const MAX_RETRY_DELAY: Duration = Duration::from_secs(10);
 
-/// Telemetry capabilities this build reports in `jan cli agent status`.
+/// Telemetry capabilities this build reports in `july cli agent status`.
 /// `otlp-delta`: `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta` is
 /// honoured and every metric point carries `session.id`, so a backend that
 /// sums delta points per session can fold them.

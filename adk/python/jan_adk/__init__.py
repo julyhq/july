@@ -1,6 +1,6 @@
 """The Jan ADK for Python.
 
-One long-lived ``jan cli agent rpc`` runtime, many addressable sessions, and the
+One long-lived ``july cli agent rpc`` runtime, many addressable sessions, and the
 host tools your own process runs - with no Node and no third-party packages.
 
     from jan_adk import JanRuntime

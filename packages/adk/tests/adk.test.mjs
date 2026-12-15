@@ -4,7 +4,7 @@
 // it - the handshake, a turn's events, a host tool's answer becoming the tool
 // message the model sees on the next request, an interrupt settling a parked
 // call exactly once. A unit test with a fake runtime would assert the client
-// agrees with itself; this asserts it agrees with `jan`.
+// agrees with itself; this asserts it agrees with `july`.
 //
 // The provider is a stub on loopback, so the suite needs no credentials and no
 // network. Set `JAN_BIN` to the runtime binary to run it (the ADK's CI job
@@ -23,7 +23,7 @@ import { JanRuntime, JanRuntimeError, PROTOCOL_VERSION } from '../src/index.js'
 
 const run = promisify(execFile)
 const bin = process.env.JAN_BIN
-const missingRuntime = bin ? false : 'set JAN_BIN to the jan binary to run the ADK suite'
+const missingRuntime = bin ? false : 'set JAN_BIN to the july binary to run the ADK suite'
 
 // A chunk the model asks for the host tool with. `host__` is the advertised
 // name; the host is told the bare one.
@@ -231,7 +231,7 @@ async function collect(turn) {
 test('a runtime handshakes and reports its caps', { skip: missingRuntime }, async (t) => {
   const { runtime } = await connect(t, { replies: [PROSE('unused')] })
   assert.equal(runtime.protocolVersion, PROTOCOL_VERSION)
-  assert.equal(runtime.serverInfo.name, 'jan')
+  assert.equal(runtime.serverInfo.name, 'july')
   assert.equal(runtime.capabilities.session, true)
   // The caps are the handshake's business: a client that sends an image learns
   // the limits here rather than from a rejection.

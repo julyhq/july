@@ -72,7 +72,7 @@ jobs:
           jq '.plugins.updater.endpoints = []' ./src-tauri/tauri.conf.json > /tmp/tauri.conf.json
           mv /tmp/tauri.conf.json ./src-tauri/tauri.conf.json
 
-          # Every version-bearing manifest, the jan CLI's included, in one place.
+          # Every version-bearing manifest, the july CLI's included, in one place.
           bash .github/scripts/stamp-version.sh "${{ inputs.new_version }}"
 
           ctoml ./src-tauri/Cargo.toml dependencies.tauri.features[] "devtools"

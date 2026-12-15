@@ -13,17 +13,17 @@ pub mod device_auth;
 pub mod housekeeping;
 pub mod login;
 pub mod mcp;
-/// `jan mcp serve`: the other direction, Jan's toolset served over MCP.
+/// `july mcp serve`: the other direction, Jan's toolset served over MCP.
 pub mod mcp_serve;
 pub(crate) mod model_capabilities;
 pub mod model_catalog;
 mod path_refs;
-/// `jan cli agent schema`: the protocol's JSON Schema, generated from the types.
+/// `july cli agent schema`: the protocol's JSON Schema, generated from the types.
 pub mod protocol_schema;
 pub mod providers;
-/// `jan cli agent rpc`: persistent, session-scoped JSON-RPC transport.
+/// `july cli agent rpc`: persistent, session-scoped JSON-RPC transport.
 pub mod rpc;
-/// `jan cli agent rpc-schema`: the RPC request and event schemas.
+/// `july cli agent rpc-schema`: the RPC request and event schemas.
 pub mod rpc_schema;
 pub mod run_report;
 mod secret_input;
@@ -207,7 +207,7 @@ pub fn find_resume_thread(
         }) {
             let full = t.get("id").and_then(|v| v.as_str()).unwrap_or(id);
             return Err(format!(
-                "thread '{full}' is a Cowork conversation and can only be resumed in the Jan desktop app"
+                "thread '{full}' is a Cowork conversation and can only be resumed in the July desktop app"
             ));
         }
     }
@@ -1137,7 +1137,7 @@ pub(crate) fn take_migration_notice() -> Option<String> {
 }
 
 /// What this build supports that a caller (a launcher) must be able to check
-/// before relying on it, as `jan cli agent status` reports it. Only features
+/// before relying on it, as `july cli agent status` reports it. Only features
 /// this build implements; telemetry's own follow in
 /// [`crate::core::agent::otel::CAPABILITIES`].
 ///
@@ -1146,7 +1146,7 @@ pub(crate) fn take_migration_notice() -> Option<String> {
 /// - `session-overrides`: those overrides survive the whole session (reloads,
 ///   the `/model` probe) -- the TUI, `run` and `step`; RPC takes none.
 /// - `custom-headers`: `JAN_CUSTOM_HEADERS` and `[providers.<id>].headers`.
-/// - `user-agent`: inference sends `User-Agent: Jan-Agent/<version> (<os>; <arch>)`.
+/// - `user-agent`: inference sends `User-Agent: July-Agent/<version> (<os>; <arch>)`.
 /// - `session-header`: inference sends `X-Session-Id`.
 /// - `session-scoped-providers`: a session-scoped provider's models and prices
 ///   stay in memory, and its sign-in cannot be changed from inside the session.
@@ -1171,7 +1171,7 @@ fn capabilities() -> Vec<&'static str> {
     all
 }
 
-/// Resolved-config + provider snapshot for `jan cli agent status`.
+/// Resolved-config + provider snapshot for `july cli agent status`.
 pub fn cli_agent_status(
     project: &str,
     overrides: &ProviderOverrides,
@@ -1347,7 +1347,7 @@ pub fn cli_agent_config_unset(provider: &str) -> Result<bool, String> {
 }
 
 /// The global config file path, scaffolding a commented template if it doesn't
-/// exist yet so `jan config path` always points at a real file.
+/// exist yet so `july config path` always points at a real file.
 pub fn cli_agent_config_path() -> Result<PathBuf, String> {
     crate::core::agent::global_config::ensure_global_config()
 }
@@ -1486,7 +1486,7 @@ pub fn cli_web_search_status() -> serde_json::Value {
     })
 }
 
-/// `jan cli worktrees list`: `project`'s subagent checkouts, each with its
+/// `july cli worktrees list`: `project`'s subagent checkouts, each with its
 /// branch, size and state, then the build cache and trash; JSON with `json`.
 /// This process owns no checkout, so one a live session holds reads as in use.
 pub fn cli_worktrees_list(project: &str, json: bool) -> String {
@@ -1498,7 +1498,7 @@ pub fn cli_worktrees_list(project: &str, json: bool) -> String {
     }
 }
 
-/// `jan cli worktrees prune`: move `project`'s subagent checkouts that are
+/// `july cli worktrees prune`: move `project`'s subagent checkouts that are
 /// safe to remove (the session-end rule) to the trash, or with `all` delete
 /// every one no live session holds, work included; with `build_cache`, then
 /// clear the shared build cache. What happened, for the user; `Err` only when the cache was
@@ -2003,7 +2003,14 @@ fn fork_base(source: Option<&serde_json::Value>) -> Option<String> {
         .into_iter()
         .map(PathBuf::from)
         .collect();
-    let sha = git::snapshot(&workspace.path, None, "jan agent fork base", &key, &changed).ok();
+    let sha = git::snapshot(
+        &workspace.path,
+        None,
+        "july agent fork base",
+        &key,
+        &changed,
+    )
+    .ok();
     git::cleanup_snapshot_index(&key);
     sha
 }
@@ -2134,7 +2141,7 @@ fn prepare_agent_session(
     };
     if model.is_empty() && flags.require_model {
         return Err(
-            "no model specified: run `jan login` to sign in to Tokamak, or pass --model, set [agent].model in agent.toml, set default_model in ~/.jan/config.toml, or select a model in the desktop app"
+            "no model specified: run `july login` to sign in to Tokamak, or pass --model, set [agent].model in agent.toml, set default_model in ~/.jan/config.toml, or select a model in the desktop app"
                 .to_string(),
         );
     }
@@ -2156,11 +2163,11 @@ fn prepare_agent_session(
         crate::core::cli::providers::unreachable_local_provider(&provider_configs, &model)
     {
         return Err(format!(
-            "model '{model}' is only offered by '{local}', a local engine the Jan CLI cannot \
+            "model '{model}' is only offered by '{local}', a local engine the July CLI cannot \
              start itself. To use it, run the model in the Jan desktop app with its API server \
              enabled and point a provider at it:\n  \
-             jan config set --provider jan --base-url http://localhost:1337/v1 --model {model}\n\
-             Or pick a model from `jan cli models list`."
+             july config set --provider july --base-url http://localhost:1337/v1 --model {model}\n\
+             Or pick a model from `july cli models list`."
         ));
     }
 
@@ -2624,7 +2631,7 @@ async fn run_agent_loop(
                 // exists here, so the fix is named rather than attempted.
                 if !outcome.needs_auth.is_empty() {
                     log::warn!(
-                        "MCP: {} need authentication - run `jan` and use /mcp to sign in",
+                        "MCP: {} need authentication - run `july` and use /mcp to sign in",
                         outcome.needs_auth.join(", ")
                     );
                 }
@@ -2801,7 +2808,7 @@ async fn run_agent_loop(
             Ok(id) => {
                 if !format.is_machine() {
                     eprintln!(
-                        "\x1b[2m[session {} - resume with `jan --resume={}`]\x1b[0m",
+                        "\x1b[2m[session {} - resume with `july --resume={}`]\x1b[0m",
                         short_id(&id),
                         short_id(&id)
                     );
@@ -3405,7 +3412,7 @@ fn completion_text(completion: &serde_json::Value) -> Option<String> {
     (!text.is_empty()).then(|| text.to_string())
 }
 
-/// Launch the interactive chat console (bare `jan`). An optional `task`
+/// Launch the interactive chat console (bare `july`). An optional `task`
 /// seeds the first turn; otherwise the user types the first message. Shares the
 /// engine with `run_agent_loop` via `AgentSession` — only presentation differs.
 #[allow(clippy::too_many_arguments)]
@@ -3453,7 +3460,7 @@ pub async fn cli_agent_ui(
     }
     // Fresh install with a terminal attached: launch with no model rather than
     // forcing sign-in here. The TUI shows a one-line notice and `/login` (or
-    // `jan login`) picks a model up once the user is ready.
+    // `july login`) picks a model up once the user is ready.
     let session = prepare_agent_session(
         project,
         model,
@@ -3672,7 +3679,7 @@ async fn print_event(ev: StreamEvent, registry: &PermissionRegistry, duplex: boo
             eprintln!("\n\x1b[31m[error] {code}: {message}\x1b[0m")
         }
         StreamEvent::AskRequest { .. } => {
-            eprintln!("\n\x1b[31m[error] interactive ask requires `jan agent ui`\x1b[0m")
+            eprintln!("\n\x1b[31m[error] interactive ask requires `july agent ui`\x1b[0m")
         }
         // Headless never renders an ask prompt, so there is nothing to dismiss.
         StreamEvent::AskResolved { .. } => {}
@@ -4422,7 +4429,7 @@ mod tests {
             .unwrap();
     }
 
-    /// `jan cli threads messages` reads a thread saved as a session file, in
+    /// `july cli threads messages` reads a thread saved as a session file, in
     /// the `thread.message` shape it always printed, tool fields included; a
     /// thread still on `messages.jsonl` reads as before.
     #[test]
@@ -5784,7 +5791,7 @@ mod tests {
         assert_eq!(note, None);
     }
 
-    /// `jan cli worktrees list` names what a crashed session left, and
+    /// `july cli worktrees list` names what a crashed session left, and
     /// `prune` removes it while `--build-cache` clears the cache; a checkout
     /// a live session holds is listed as in use and survives `--all`.
     #[test]

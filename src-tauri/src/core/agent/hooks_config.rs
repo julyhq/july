@@ -56,7 +56,7 @@ pub(crate) fn resolve_hooks(project_root: &Path) -> HookSet {
     }
     // Not gated on `cli`: `~/.jan/config.toml` is the user's own layer and has
     // to mean the same thing in the desktop app and the API server, or a hook
-    // `jan cli agent status` lists would silently not run elsewhere.
+    // `july cli agent status` lists would silently not run elsewhere.
     if let Ok(path) = crate::core::agent::global_config::global_config_path() {
         set.extend_from(crate::core::agent::global_config::hook_entries(), &path);
     }

@@ -1,4 +1,4 @@
-//! Exercise the persistent RPC process through the real `jan` binary.
+//! Exercise the persistent RPC process through the real `july` binary.
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
@@ -72,7 +72,7 @@ fn scratch(name: &str) -> PathBuf {
 
 /// Point the CLI at the stub provider, so a session can resolve a model.
 fn configure(home: &Path, base_url: &str) {
-    let configured = Command::new(env!("CARGO_BIN_EXE_jan"))
+    let configured = Command::new(env!("CARGO_BIN_EXE_july"))
         .args([
             "config",
             "set",
@@ -105,7 +105,7 @@ struct Rpc {
 
 impl Rpc {
     fn open(home: &Path) -> Self {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_jan"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_july"))
             .args(["cli", "agent", "rpc"])
             .env("JAN_CLI_NO_UPDATE_CHECK", "1")
             .env("HOME", home)

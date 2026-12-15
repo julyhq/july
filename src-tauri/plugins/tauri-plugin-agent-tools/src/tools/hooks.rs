@@ -156,7 +156,7 @@ pub struct Hook {
     pub command: String,
     /// Seconds before the hook is killed. Defaults to [`DEFAULT_TIMEOUT_SECS`].
     pub timeout_secs: u64,
-    /// The file this hook was read from, for `jan cli agent status`. A user
+    /// The file this hook was read from, for `july cli agent status`. A user
     /// looking at surprising behavior needs to know which of the three layers
     /// put it there.
     pub source: PathBuf,

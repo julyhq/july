@@ -1034,7 +1034,9 @@ async fn execute_tool_inner(
         }
         // No held shell cwd here, so `HiddenShellCwd` never comes up.
         Decision::HardDeny(gate::DenyReason::Hidden | gate::DenyReason::HiddenShellCwd) => {
-            return Err(format!("tool '{name}' is denied: the Jan home (~/.jan) is hidden").into());
+            return Err(
+                format!("tool '{name}' is denied: the July home (~/.jan) is hidden").into(),
+            );
         }
         Decision::HardDeny(gate::DenyReason::TooComplex) => {
             return Err(format!(

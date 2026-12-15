@@ -1589,7 +1589,7 @@ fn unholdable_shell_cwd(
     let root = ctx.project_root;
     (sandbox::in_hidden_root_from(root, root, hidden, &raw)
         && !sandbox::shell_reads_attached_from(root, root, ctx.read_roots, ctx.write_roots, &raw))
-    .then_some("is in the Jan home, which the shell may not work in")
+    .then_some("is in the July home, which the shell may not work in")
 }
 
 /// Why an escalated command may not start in the held shell directory, with
@@ -4997,7 +4997,7 @@ mod tests {
         let cd = |dir: &Path| format!("cd {}", shell_quote(&dir.to_string_lossy()));
         for dir in [&other, &jan, &jan.join("worktrees/proj")] {
             let out = run_in(&ctx, &cd(dir)).await;
-            assert!(out.contains("Jan home"), "{out}");
+            assert!(out.contains("July home"), "{out}");
             assert!(out.contains("back in the project root"), "{out}");
             assert_eq!(*cwd.lock().unwrap(), None, "{}", dir.display());
         }
@@ -5006,7 +5006,7 @@ mod tests {
         assert_eq!(*cwd.lock().unwrap(), Some(roots[0].clone()));
         // From the child's worktree, `dirname "$PWD"` lands in the home.
         let out = run_in(&ctx, "cd \"$(dirname \"$PWD\")\"").await;
-        assert!(out.contains("Jan home"), "{out}");
+        assert!(out.contains("July home"), "{out}");
         assert_eq!(*cwd.lock().unwrap(), None);
         // A worktree under the home as the project keeps its own tree.
         let wt = std::fs::canonicalize(&other).unwrap();

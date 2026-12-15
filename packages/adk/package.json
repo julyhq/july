@@ -1,7 +1,7 @@
 {
   "name": "@janhq/adk",
   "version": "0.1.0",
-  "description": "JavaScript and TypeScript client for the Jan agent runtime: sessions, streamed turns, and host tools over `jan cli agent rpc`",
+  "description": "JavaScript and TypeScript client for the July agent runtime: sessions, streamed turns, and host tools over `july cli agent rpc`",
   "keywords": [
     "jan",
     "agent",

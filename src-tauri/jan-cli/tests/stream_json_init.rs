@@ -133,7 +133,7 @@ impl Scratch {
                 "stub-model",
             ])
             .output()
-            .expect("run `jan config set`");
+            .expect("run `july config set`");
         assert!(
             out.status.success(),
             "config set failed: {}",
@@ -141,7 +141,7 @@ impl Scratch {
         );
     }
 
-    /// Run `jan cli agent run` to completion, machine-readable, with stdin
+    /// Run `july cli agent run` to completion, machine-readable, with stdin
     /// closed. A `stream-json` reader that hits end of input is the ordinary
     /// case: the run keeps going, it just has no client left to talk to.
     fn run(&self) -> Output {
@@ -168,13 +168,13 @@ impl Scratch {
         ])
         .stdin(Stdio::null())
         .output()
-        .expect("run the jan CLI")
+        .expect("run the july CLI")
     }
 
     fn command(&self, args: &[&str]) -> Command {
         std::fs::create_dir_all(self.home()).expect("home dir");
         std::fs::create_dir_all(self.project()).expect("project dir");
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_jan"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_july"));
         cmd.args(args)
             .env("HOME", self.home())
             .env("JAN_DATA_FOLDER", self.root.join("jan-data"))
@@ -343,7 +343,7 @@ fn a_setup_failure_reports_the_envelope_without_a_handshake() {
         ])
         .stdin(Stdio::null())
         .output()
-        .expect("run the jan CLI");
+        .expect("run the july CLI");
 
     let records = records(&out);
     assert_eq!(

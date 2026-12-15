@@ -3,7 +3,7 @@
 //! alternate screen, no mouse tracking, no Kitty keyboard protocol, cursor
 //! visible. An in-memory `TestBackend` cannot show this -- there is no real
 //! terminal underneath it, so nothing proves the escape sequences the panic
-//! hook emits ever reach a tty. This spawns the real `jan` binary under a
+//! hook emits ever reach a tty. This spawns the real `july` binary under a
 //! real PTY (`nix::pty::openpty`) and reads back the raw bytes the binary wrote.
 //!
 //! unix-only: the panic hook and its terminal-mode sequences are written for
@@ -52,7 +52,7 @@ fn panic_after_raw_mode_leaves_the_terminal_clean() {
     let termios_probe = master.try_clone().expect("clone PTY master");
 
     let home = scratch_home();
-    let child = Command::new(env!("CARGO_BIN_EXE_jan"))
+    let child = Command::new(env!("CARGO_BIN_EXE_july"))
         .env("HOME", &home)
         .env("JAN_CLI_NO_UPDATE_CHECK", "1")
         .env("JAN_TUI_PANIC_AFTER_RAW_MODE", "1")
@@ -88,7 +88,7 @@ fn panic_after_raw_mode_leaves_the_terminal_clean() {
     let mut child = child;
     let deadline = Instant::now() + EXIT_DEADLINE;
     let status = loop {
-        if let Some(status) = child.try_wait().expect("poll the jan process") {
+        if let Some(status) = child.try_wait().expect("poll the july process") {
             break Some(status);
         }
         if Instant::now() >= deadline {

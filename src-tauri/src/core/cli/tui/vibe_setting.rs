@@ -134,7 +134,7 @@ fn kind_text(def: &AgentSettingDef) -> (String, String) {
     }
 }
 
-const SYSTEM_PROMPT: &str = "You map a user's plain-language request onto Jan agent settings. \
+const SYSTEM_PROMPT: &str = "You map a user's plain-language request onto July agent settings. \
 You may only use the settings listed below. Reply with one JSON object and nothing else:\n\
 {\"changes\": [{\"key\": \"<key>\", \"scope\": \"project\" or \"global\", \"new_value\": <value, or null to reset it to its default>, \"reason\": \"<a few words>\"}], \"question\": null, \"note\": null}\n\n\
 Rules:\n\

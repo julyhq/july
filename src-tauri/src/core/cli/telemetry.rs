@@ -1,4 +1,4 @@
-//! The `Jan-Agent/...` user agent the headless `jan` CLI sends with its
+//! The `July-Agent/...` user agent the headless `july` CLI sends with its
 //! requests (inference, and the update manifest when an update channel is
 //! built in). Nothing here identifies the install: Jan's version kept a
 //! persistent install id in `~/.jan/cli_telemetry.json` for its analytics
@@ -18,6 +18,6 @@ mod tests {
     #[test]
     fn user_agent_names_the_agent_not_the_desktop() {
         let ua = user_agent("0.8.4-37");
-        assert!(ua.starts_with("Jan-Agent/0.8.4-37 ("), "{ua}");
+        assert!(ua.starts_with("July-Agent/0.8.4-37 ("), "{ua}");
     }
 }

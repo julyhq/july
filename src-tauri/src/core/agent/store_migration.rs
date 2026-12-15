@@ -54,7 +54,7 @@ impl Outcome {
                 from.display()
             )),
             Outcome::Tracked { from, to } => Some(format!(
-                "{} is tracked by git, so it was not moved; Jan now reads {}. Copy what you \
+                "{} is tracked by git, so it was not moved; July now reads {}. Copy what you \
                  need there, then remove {} from the repo",
                 from.display(),
                 to.display(),

@@ -1,5 +1,5 @@
 //! The built-in agent toolset, shared by the Jan desktop app and the headless
-//! `jan` CLI.
+//! `july` CLI.
 //!
 //! The toolset is Tauri-free: executing a tool needs nothing but
 //! `(&BuiltinTool, &serde_json::Value, &ToolContext)`, never an `AppHandle`.

@@ -10,7 +10,7 @@ use crate::core::agent::prompt::{Placement, PromptPolicy};
 use tauri_plugin_agent_tools::permissions::{PermissionDefault, ToolPermissions};
 
 /// `[tools]`/`[skills]` are always modeled. `[agent]` and `[budget]` are only
-/// compiled for the CLI (their sole consumer, via `jan cli agent run/step/status`).
+/// compiled for the CLI (their sole consumer, via `july cli agent run/step/status`).
 #[derive(Debug, Clone, Default, Deserialize)]
 pub(crate) struct AgentToml {
     #[cfg(feature = "cli")]
@@ -422,7 +422,7 @@ enabled = []
 # Where each contributor to the system prompt may sit, deny-wins like [tools].
 # Above the cache line ("prefix") a contributor must be constant for the whole
 # session: a provider only reuses a prefix whose bytes are identical to the
-# previous request, so per-turn content belongs in the tail. `jan cli agent
+# previous request, so per-turn content belongs in the tail. `july cli agent
 # status` prints the resolved placement of every contributor.
 [prompt]
 # Unset keeps each composer's own placement. Setting it narrows the prefix to

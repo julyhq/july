@@ -1,4 +1,4 @@
-//! Interactive chat console over the agent loop (bare `jan`). A thin
+//! Interactive chat console over the agent loop (bare `july`). A thin
 //! renderer: the engine is shared with the plain CLI path, only the
 //! presentation differs. Maintains a running conversation — the user types
 //! messages into an input box, each submit spawns an agent run over the shared
@@ -216,7 +216,7 @@ fn is_suspend_key(key: &KeyEvent) -> bool {
 /// an external `kill -TSTP` restores the terminal first, and a caught signal no
 /// longer stops anything. A self-sent stop takes effect before `kill` returns,
 /// so the line after it runs on resume. It goes to the whole process group
-/// (pid 0), as the terminal's own Ctrl-Z would, so a wrapper `jan` was
+/// (pid 0), as the terminal's own Ctrl-Z would, so a wrapper `july` was
 /// launched through stops with it and the shell sees the job stop.
 /// `enable_raw_mode` re-reads the termios rather than reusing the pre-suspend
 /// one: the shell owned the terminal in between. The caller owes a full
@@ -1318,7 +1318,7 @@ impl Picker {
             PickerKind::ForkMessage => " ↑/↓ select   Enter fork   Esc cancel",
             PickerKind::ThreadTree => " ↑/↓ select   Enter resume   Esc cancel",
             PickerKind::RewindScope => " ↑/↓ select   Enter restore   Esc cancel",
-            PickerKind::ViewConfig => " set via: jan config set --provider <id> ...   Esc close",
+            PickerKind::ViewConfig => " set via: july config set --provider <id> ...   Esc close",
             PickerKind::AgentSettings => " ↑/↓ select   Enter edit   x unset   Esc close",
             PickerKind::SubagentModels => {
                 " ↑/↓ select   Enter choose model   x clear override   Esc back"
@@ -2350,7 +2350,7 @@ struct PendingToolRow {
     done: String,
 }
 
-/// What the session opens with: the `jan` wordmark plus the facts a first-time
+/// What the session opens with: the `july` wordmark plus the facts a first-time
 /// reader needs (which project, how tool calls are approved) and the commands to
 /// go on with. Held as data rather than rendered lines so the row re-lays out at
 /// the draw width like every other width-dependent row.
@@ -2362,7 +2362,7 @@ struct Banner {
     tools: String,
     /// The dedicated checkout the tools work in, when the session has one. The
     /// splash names it because with a worktree the edits do *not* land in the
-    /// directory the user started `jan` in, which is the one thing about this
+    /// directory the user started `july` in, which is the one thing about this
     /// mode that must never be a surprise.
     workspace: Option<String>,
     /// False when `--task` already seeded the first message, so the splash does
@@ -2370,7 +2370,7 @@ struct Banner {
     awaiting_first_message: bool,
 }
 
-/// Indent shared by every splash row, matching `jan --help`.
+/// Indent shared by every splash row, matching `july --help`.
 const BANNER_INDENT: u16 = 2;
 
 /// Commands worth putting in front of a first-time reader. The full list is
@@ -2406,7 +2406,7 @@ fn banner_lines(banner: &Banner, width: u16) -> Vec<Line<'static>> {
         ));
     } else {
         out.push(Line::from(vec![
-            Span::styled(format!("{indent}jan"), accent),
+            Span::styled(format!("{indent}july"), accent),
             Span::styled(format!(" v{}", banner.version), dim),
         ]));
     }
@@ -2421,7 +2421,7 @@ fn banner_lines(banner: &Banner, width: u16) -> Vec<Line<'static>> {
     };
     // No `model` row: the header leads with it, bold, two rows above. The
     // location is a different case -- the dock's copy is dim and easy to miss,
-    // and the tools act on that directory, so a `jan` started in the wrong one
+    // and the tools act on that directory, so a `july` started in the wrong one
     // is the mistake worth catching before the first message.
     let location = match &banner.branch {
         Some(branch) => format!("{} ⎇ {branch}", banner.project),
@@ -8882,7 +8882,7 @@ impl App {
         let repo = self.repo_root.clone()?;
         let id = self.thread_id.clone()?;
         match job {
-            SnapshotJob::Base => Some((repo, None, "jan agent base".to_string(), id, Vec::new())),
+            SnapshotJob::Base => Some((repo, None, "july agent base".to_string(), id, Vec::new())),
             SnapshotJob::Checkpoint { changed, .. } => {
                 let parent = self
                     .checkpoints
@@ -8894,7 +8894,7 @@ impl App {
                     .iter()
                     .filter_map(|p| p.strip_prefix(&repo).ok().map(|p| p.to_path_buf()))
                     .collect();
-                Some((repo, parent, format!("jan agent turn {n}"), id, changed))
+                Some((repo, parent, format!("july agent turn {n}"), id, changed))
             }
         }
     }
@@ -8934,7 +8934,7 @@ impl App {
         self.sync_think_tags();
         // A model the session-scoped provider serves is this session's choice
         // only: its id names the session's endpoint, and saving it would start
-        // the next native `jan` in this project on a model nothing it has
+        // the next native `july` in this project on a model nothing it has
         // configured may serve.
         let session_only = self
             .serving_provider()
@@ -14693,7 +14693,7 @@ pub async fn run(
     // fires, but only a genuine panic on a genuine terminal, with every mode
     // above already turned on, proves the terminal is actually left clean.
     // Gated on an env var rather than `#[cfg(test)]`: the test spawns the real
-    // `jan` binary (`CARGO_BIN_EXE_jan`), which is never built with cfg(test),
+    // `july` binary (`CARGO_BIN_EXE_july`), which is never built with cfg(test),
     // so the trigger ships in every build. Setting it only crashes the caller's
     // own session.
     if std::env::var_os("JAN_TUI_PANIC_AFTER_RAW_MODE").is_some() {
@@ -14866,7 +14866,9 @@ pub async fn run(
     // say so on the real terminal now that the alternate screen is gone -- a
     // transcript note would vanish with it.
     if app.update_installing {
-        eprintln!("the update was still installing when jan exited; run `jan update` to finish it");
+        eprintln!(
+            "the update was still installing when july exited; run `july update` to finish it"
+        );
     }
     // The interactive session is over. Children still running are stopped
     // first: they may still be writing into the scratch, and a live writer
@@ -16015,7 +16017,7 @@ fn set_system_clipboard(text: String) {
 
 /// Put a selection on the system clipboard by both routes available to a TUI:
 /// the OS clipboard, which serves it for as long as this process runs, and
-/// OSC 52, which hands it to the terminal emulator so it survives `jan`
+/// OSC 52, which hands it to the terminal emulator so it survives `july`
 /// exiting and crosses an ssh/tmux session. OSC 52 goes second so that where it
 /// is supported the terminal ends up owning the selection.
 fn copy_to_clipboard(text: &str) {
@@ -16909,7 +16911,7 @@ async fn handle_model_picker_key(app: &mut App, key: KeyEvent, ctrl: bool) {
 /// persists to rather than a separately minted one.
 fn resume_hint(thread_id: &str) -> String {
     let id: String = thread_id.chars().take(8).collect();
-    format!("\x1b[2m[session {id} - resume with `jan --resume={id}`]\x1b[0m")
+    format!("\x1b[2m[session {id} - resume with `july --resume={id}`]\x1b[0m")
 }
 async fn handle_key(
     app: &mut App,
@@ -19024,7 +19026,7 @@ fn init_command(app: &mut App) {
 
 /// The `/init` addendum for a project whose own file is the legacy `JAN.md`:
 /// keep editing it in place, and leave the rename to the user.
-const INIT_LEGACY_PARAGRAPH: &str = "`JAN.md` is Jan's legacy instructions file; new projects use \
+const INIT_LEGACY_PARAGRAPH: &str = "`JAN.md` is the legacy instructions file; new projects use \
 `AGENTS.md`, which other coding agents read too. Keep editing `JAN.md` in place -- it wins over an \
 `AGENTS.md` in the same folder -- and do not rename it yourself. In your report, mention that the \
 user can rename it to `AGENTS.md` if they want one file shared by every agent.";
@@ -20279,7 +20281,7 @@ impl ProviderPrompt {
 /// Docked form for `/settings > web search`, the TUI twin of the desktop's Web
 /// Search page: pick the backend, then give it what it needs -- an API key
 /// (optional for keyless backends) or an instance URL (SearXNG). Saved through
-/// `cli_web_search_set`, the same path as `jan config web-search`.
+/// `cli_web_search_set`, the same path as `july config web-search`.
 struct WebSearchPrompt {
     /// Index into `tauri_plugin_websearch::provider::PROVIDERS`.
     provider: usize,
@@ -22229,7 +22231,7 @@ fn open_settings_model_picker(app: &mut App, target: ModelTarget, current: Optio
             app.model_picker = Some(ModelPicker { target, ..picker });
         }
         None => app.note(
-            "no models available (add a provider with `jan config set`, or configure one in the desktop app)",
+            "no models available (add a provider with `july config set`, or configure one in the desktop app)",
         ),
     }
 }
@@ -22243,7 +22245,7 @@ fn show_model_picker(app: &mut App) {
             app.model_picker = Some(picker);
         }
         None => app.note(
-            "no models available (add a provider with `jan config set`, or configure one in the desktop app)",
+            "no models available (add a provider with `july config set`, or configure one in the desktop app)",
         ),
     }
 }
@@ -23446,7 +23448,7 @@ fn warn_on_claude_login(app: &mut App, provider: &str) {
     if provider == "anthropic" {
         app.system(
             Level::Warn,
-            "Claude sign-in: Jan is a third-party client. Using the Claude Code \
+            "Claude sign-in: July is a third-party client. Using the Claude Code \
              quota through Jan may not be sanctioned by Anthropic; proceed at \
              your own risk and review Anthropic's Terms of Service.",
         );
@@ -23519,7 +23521,7 @@ fn adopt_login_model(app: &mut App, login: &crate::core::cli::auth::LoginResult)
 
 /// Re-read `~/.jan/config.toml` (plus desktop and project layers) into the
 /// session's in-memory `args.provider_configs` map. Must be called after any
-/// mid-session credential write (`/login`, `jan config set`) because
+/// mid-session credential write (`/login`, `july config set`) because
 /// `prepare_agent_session` snapshots the provider map once at startup and
 /// never re-reads it. Without this, the first turn after sign-in fails
 /// upstream resolution (`"No upstream session found for model ..."`) and
@@ -23587,7 +23589,7 @@ fn terminal_setup_command(app: &mut App) {
 
 /// Open the `/config` screen: a read-only view of the providers configured in
 /// `~/.jan/config.toml` (the standalone-agent credential store), with API keys
-/// redacted. Editing is headless via `jan config set/unset` (shown in the
+/// redacted. Editing is headless via `july config set/unset` (shown in the
 /// footer), since a TUI is not the safe place to type secrets.
 fn open_config_screen(app: &mut App) {
     let configs = match crate::core::agent::global_config::load_global_config() {
@@ -23599,7 +23601,7 @@ fn open_config_screen(app: &mut App) {
 
     let items: Vec<PickerItem> = if providers.is_empty() {
         vec![PickerItem {
-            label: "no providers configured - run: jan config set --provider <id> --api-key <key>"
+            label: "no providers configured - run: july config set --provider <id> --api-key <key>"
                 .to_string(),
             value: String::new(),
             hint: None,
@@ -24327,7 +24329,7 @@ fn worktrees_picker_items(
     use crate::core::agent::child_workspace::{human_bytes, CheckoutState};
     if report.dir.is_none() {
         return vec![watermark_item(
-            "no Jan home: there are no subagent worktrees",
+            "no July home: there are no subagent worktrees",
         )];
     }
     let dim = Style::new().fg(theme::muted());
@@ -27889,7 +27891,7 @@ fn detail_input_line(app: &App, width: u16) -> Vec<Line<'static>> {
         ));
     }
     if panel.internal {
-        return note(format!("{name} is Jan's own agent and takes no messages"));
+        return note(format!("{name} is July's own agent and takes no messages"));
     }
     if !app.input.is_empty() {
         return composer_lines(app);
@@ -36164,7 +36166,7 @@ fn a() {}
         app.thread_id = Some("t1".into());
         let (_, parent, msg, id, changed) = app.resolve_snapshot(&SnapshotJob::Base).unwrap();
         assert!(parent.is_none());
-        assert_eq!(msg, "jan agent base");
+        assert_eq!(msg, "july agent base");
         assert_eq!(id, "t1");
         assert!(changed.is_empty());
 
@@ -36180,7 +36182,7 @@ fn a() {}
             Some("basesha"),
             "first checkpoint parents the base"
         );
-        assert_eq!(msg, "jan agent turn 1");
+        assert_eq!(msg, "july agent turn 1");
         assert_eq!(changed, vec![std::path::PathBuf::from("src/a.rs")]);
 
         // Disabled (no repo) -> job dropped.
@@ -36936,7 +36938,7 @@ fn a() {}
     fn the_resume_hint_offers_a_copyable_continuation_command() {
         assert_eq!(
             resume_hint("0123456789abcdef"),
-            "\x1b[2m[session 01234567 - resume with `jan --resume=01234567`]\x1b[0m"
+            "\x1b[2m[session 01234567 - resume with `july --resume=01234567`]\x1b[0m"
         );
     }
 
@@ -37627,7 +37629,7 @@ fn a() {}
     }
 
     /// `/login --paste-token` skips straight to the legacy field, the same
-    /// escape hatch `jan login --paste-token` gives, and never asks the loop for
+    /// escape hatch `july login --paste-token` gives, and never asks the loop for
     /// a browser session.
     #[tokio::test]
     async fn login_paste_token_forces_the_legacy_field() {
@@ -38438,7 +38440,7 @@ fn a() {}
         });
     }
 
-    /// A headless run (`jan cli agent run`, rpc, acp) never builds an `App`, yet
+    /// A headless run (`july cli agent run`, rpc, acp) never builds an `App`, yet
     /// its result strips reasoning by the serving provider's setting, so session
     /// setup has to resolve it from the provider that serves the model.
     #[test]
@@ -56991,7 +56993,7 @@ fn a() {}
         let narrow = banner_text(&app, 24);
         let joined = narrow.join("\n");
         assert!(!joined.contains('█'), "{joined}");
-        assert!(joined.contains("jan"), "{joined}");
+        assert!(joined.contains("july"), "{joined}");
     }
 
     /// `/init` is the first thing a new project wants and is invisible unless
@@ -57211,7 +57213,7 @@ fn a() {}
         let narrow = banner_text(&app, 24);
         let joined = narrow.join("\n");
         assert!(!joined.contains('█'), "{joined}");
-        assert!(joined.contains("jan"), "{joined}");
+        assert!(joined.contains("july"), "{joined}");
         for line in &narrow {
             assert!(
                 line.chars().count() <= 24,

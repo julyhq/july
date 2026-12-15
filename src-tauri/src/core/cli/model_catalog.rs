@@ -299,7 +299,7 @@ impl Catalog {
 }
 
 /// Serializes catalog writers: a thread lock for this process, and an
-/// advisory lock on a sibling `model_catalog.json.lock` for other `jan`
+/// advisory lock on a sibling `model_catalog.json.lock` for other `july`
 /// processes. Held from the re-read to the rename, so no writer saves a
 /// snapshot another has already moved past.
 struct WriteLock {

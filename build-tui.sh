@@ -15,9 +15,9 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_DIR="$SCRIPT_DIR/src-tauri"        # the app_lib library crate (check/test)
-CLI_DIR="$SCRIPT_DIR/src-tauri/jan-cli" # the standalone `jan` CLI crate (build)
+CLI_DIR="$SCRIPT_DIR/src-tauri/jan-cli" # the standalone `july` CLI crate (build)
 INSTALL_DIR="${HOME}/.local/bin"
-BIN_NAME="jan"
+BIN_NAME="july"
 
 # Ensure install dir exists
 mkdir -p "$INSTALL_DIR"
@@ -36,7 +36,7 @@ build() {
     (cd "$CLI_DIR" && cargo build $flag --no-default-features --features cli)
 
     # jan-cli's .cargo/config.toml redirects output into the app's target dir.
-    local artifact="$APP_DIR/target/$target_dir/jan"
+    local artifact="$APP_DIR/target/$target_dir/july"
     if [ ! -f "$artifact" ]; then
         echo "ERROR: build artifact not found at $artifact"
         exit 1

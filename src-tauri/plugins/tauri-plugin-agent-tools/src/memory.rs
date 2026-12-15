@@ -446,7 +446,7 @@ pub struct ChangeGuard {
 /// delete, move) holds for its whole read-modify-write. `memory` calls run in
 /// parallel (the tool is classed `Read`), a tidy subagent changes the store
 /// beside the main agent, the desktop changes it over IPC, and the desktop and
-/// a `jan` process share the same stores: without one lock two edits of a note
+/// a `july` process share the same stores: without one lock two edits of a note
 /// would both read the old text and the later write would silently drop the
 /// earlier edit. Async, because it is held across the file I/O; reads never
 /// take it.
@@ -2186,7 +2186,7 @@ mod tests {
     }
 
     /// Hold `name`'s file lock through a handle of its own, the way another
-    /// process (the desktop beside a `jan`) would: flock and LockFileEx locks
+    /// process (the desktop beside a `july`) would: flock and LockFileEx locks
     /// belong to an open file, so this one excludes the store's own.
     fn hold_as_another_process(root: &Path, name: &str) -> std::fs::File {
         std::fs::create_dir_all(memory_dir(root)).unwrap();

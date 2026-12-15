@@ -1088,7 +1088,7 @@ fn resolve_escalation(sandbox: bool, allow: bool) -> Escalation {
 }
 
 /// Whether `bash` would be confined in `project_root` with no `--sandbox` flag
-/// passed: the answer `jan cli agent status` reports and the TUI notices on.
+/// passed: the answer `july cli agent status` reports and the TUI notices on.
 pub fn effective_sandbox(project_root: &std::path::Path) -> bool {
     resolve_sandbox(
         None,
@@ -2236,7 +2236,7 @@ impl CompositeToolInvoker {
 /// from the same constants the messages are built from.
 pub(crate) const DENIED_BY_USER: &str = "denied by user";
 pub(crate) const DENIED_BY_POLICY: &str = "denied by project policy";
-pub(crate) const HIDDEN_PATH_REFUSED: &str = "refused: the Jan home";
+pub(crate) const HIDDEN_PATH_REFUSED: &str = "refused: the July home";
 pub(crate) const TOO_COMPLEX_REFUSED: &str =
     "refused: the command or path is too large or deeply nested";
 pub(crate) const PLAN_MODE_UNAVAILABLE: &str = "unavailable in plan_mode_read_only";
@@ -2353,13 +2353,13 @@ impl CompositeToolInvoker {
                      and the shell cwd {held} is in it or above it, where an escalated command \
                      would start outside the sandbox that masks it. The command was not run. The \
                      shell is back in the project root {}: re-run it from there, or `cd` \
-                     somewhere outside the Jan home first",
+                     somewhere outside the July home first",
                     self.project_root.display()
                 )
             }
             DenyReason::TooComplex => format!(
                 "ERROR: tool '{name}' was {TOO_COMPLEX_REFUSED} to check that it stays out of \
-                 the Jan home (~/.jan). It was not run. Split it into smaller calls or \
+                 the July home (~/.jan). It was not run. Split it into smaller calls or \
                  shorten the path, or write a long script to a file and run that"
             ),
         }
@@ -4102,7 +4102,7 @@ async fn orchestrate_inner(
     // top-level run from a subagent's isolated context.
     // `/goal` is a per-request flag like `run_mode`: the TUI sets it while a
     // goal is active, and nothing else does, so every other surface (a plain
-    // turn, `jan cli agent run`, a subagent) leaves the model free to reach for
+    // turn, `july cli agent run`, a subagent) leaves the model free to reach for
     // `todo` on its own.
     let goal_mode = json_body
         .get("goal_mode")
@@ -5045,7 +5045,7 @@ async fn open_todo_summary(
 
 /// Turn cap for a request body. No cap by default: the agent runs as long as
 /// the task needs, guarded by the session token budget and cancellation.
-/// `max_turns` survives only for callers that have neither guard (`jan cli
+/// `max_turns` survives only for callers that have neither guard (`july cli
 /// agent step`, the API-server proxy); `0` and absent both mean unbounded.
 fn body_turn_cap(json_body: &serde_json::Value) -> usize {
     json_body
@@ -6820,7 +6820,7 @@ mod tests {
         );
         assert!(
             !seen.contains("\r\nuser-agent:"),
-            "a library build sets no User-Agent; only the jan binary does: {seen}"
+            "a library build sets no User-Agent; only the july binary does: {seen}"
         );
     }
 

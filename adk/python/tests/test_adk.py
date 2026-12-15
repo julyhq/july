@@ -29,7 +29,7 @@ from tests.harness import Provider, Scratch, holding, prose, settle, streamed, t
 BIN = os.environ.get("JAN_BIN")
 
 
-@unittest.skipUnless(BIN, "set JAN_BIN to the jan binary to run the ADK suite")
+@unittest.skipUnless(BIN, "set JAN_BIN to the july binary to run the ADK suite")
 class AdkTest(unittest.TestCase):
     def setUp(self) -> None:
         self.provider: Provider | None = None
@@ -56,7 +56,7 @@ class AdkTest(unittest.TestCase):
         scratch = self.prepare([prose("unused")])
         with scratch.start() as runtime:
             self.assertEqual(runtime.protocol_version, PROTOCOL_VERSION)
-            self.assertEqual(runtime.server_info["name"], "jan")
+            self.assertEqual(runtime.server_info["name"], "july")
             self.assertTrue(runtime.capabilities["session"])
             # The caps are the handshake's business: a client that sends an
             # image learns the limits here rather than from a rejection.

@@ -27,6 +27,7 @@ This file summarises the changes. The git history is the complete record.
 
 ### Name and branding
 
+- The CLI is now `july` instead of `jan`: the binary, its help, its logo, its sign-in page and the names it reports over ACP, MCP and the ADK's RPC channel. Its User-Agent is `July-Agent/<version>`. The install scripts are `scripts/install-july-agent.sh` and `.ps1`, and `jan-agent.sh` is `july-agent.sh`. It still reads its config from `~/.jan`.
 - Renamed the app to **July**, with the identifier `io.github.julyhq.July` (`io.github.julyhq.July.ios` on iOS), the URL scheme `july://` and the publisher "July contributors".
 - July stores its data and settings in its own folders, separate from Jan's, and no longer recovers configuration from Jan's folders.
 - New placeholder icons.
@@ -41,6 +42,7 @@ This file summarises the changes. The git history is the complete record.
 
 ### Privacy
 
+- The CLI install scripts and the ADKs' runtime installers no longer download Jan's builds from `delta.jan.ai`. The scripts build `july` from source, and the installers download only from a manifest you name.
 - Model downloads go straight to Hugging Face. Jan routed them through its own mirror (`apps.jan.ai`), with a session ID and your Hugging Face token.
 - Update checks carry no install or session ID, and are no longer signed with a key built into the app.
 - The `jan` CLI no longer contacts Jan's servers (`apps-nightly.jan.ai`, `delta.jan.ai`) and no longer keeps an install ID in `~/.jan/cli_telemetry.json`. It checks for its own updates only if a build sets an update manifest URL, and July's builds don't yet.

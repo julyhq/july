@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# End-to-end OTel check: a real `jan` binary, a real OpenTelemetry Collector
+# End-to-end OTel check: a real `july` binary, a real OpenTelemetry Collector
 # (Docker), and a fake OpenAI-compatible model, so it needs no provider key.
 #
-#   scripts/otel-e2e.sh [path/to/jan]
+#   scripts/otel-e2e.sh [path/to/july]
 #
 # JAN_E2E_REAL_MODEL=1   use your own ~/.jan config and default model instead
 # LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY / LANGFUSE_BASE_URL
 #                        also forward traces to Langfuse (keys never logged)
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-jan="${1:-$here/../src-tauri/target/debug/jan}"
-[ -x "$jan" ] || { echo "no jan binary at $jan (build src-tauri/jan-cli first)"; exit 2; }
+jan="${1:-$here/../src-tauri/target/debug/july}"
+[ -x "$jan" ] || { echo "no july binary at $jan (build src-tauri/jan-cli first)"; exit 2; }
 command -v docker >/dev/null || { echo "docker required"; exit 2; }
 
 work="$(mktemp -d)"

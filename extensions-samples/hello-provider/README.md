@@ -101,7 +101,7 @@ themselves (`vitest.global-setup.mjs`).
 
 Once the dev loader (P2-4) is in: in a development build of Jan
 (`yarn dev:tauri`), open Settings > Extensions, choose **Load unpacked** and
-pick this folder (the one holding `package.json`). Jan validates the `jan`
+pick this folder (the one holding `package.json`). July validates the `jan`
 manifest, lists the permissions it requests, and starts `dist/index.js` in a
 worker. A dev-loaded extension is labelled "Development" and is not kept
 across restarts.

@@ -1,4 +1,4 @@
-// The headless `jan` CLI and the desktop app are mutually exclusive builds: the
+// The headless `july` CLI and the desktop app are mutually exclusive builds: the
 // `cli` feature gates off every Tauri-dependent module, so pairing it with the
 // Tauri stack leaves the desktop entry points without their subsystems. Note
 // that `--features cli` alone still implies `default` (and therefore

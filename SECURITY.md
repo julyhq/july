@@ -30,6 +30,6 @@ Please give us reasonable time to fix the issue before disclosing it publicly. I
 
 ## Scope
 
-In scope: the July desktop app, its `jan` CLI, the local API server, the bundled llama.cpp engine integration, the extensions and plugins in this repository, the updater and our CI workflows.
+In scope: the July desktop app, its `july` CLI, the local API server, the bundled llama.cpp engine integration, the extensions and plugins in this repository, the updater and our CI workflows.
 
 Out of scope: vulnerabilities in models themselves (such as jailbreaks or prompt injection that doesn't cross a security boundary), in third-party model providers, and in llama.cpp, Tauri or other upstream projects. Please report those upstream, though we'd like to hear about them if July needs to change because of them.

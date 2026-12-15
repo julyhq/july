@@ -13,7 +13,7 @@
 /// or a field is not a bump -- the contract requires a consumer to ignore what
 /// it does not know, which is what lets a provider-neutral field land without
 /// breaking anyone. The full rule is documented next to the channel it governs,
-/// in `docs/src/pages/docs/agent/cli.mdx` under `jan cli agent run`.
+/// in `docs/src/pages/docs/agent/cli.mdx` under `july cli agent run`.
 pub const PROTOCOL_VERSION: u32 = 1;
 
 /// How [`StreamEvent::AgentMessage`] names the main agent: the one agent that
@@ -21,7 +21,7 @@ pub const PROTOCOL_VERSION: u32 = 1;
 pub const MAIN_AGENT: &str = "main";
 
 /// `Deserialize` as well as `Serialize`: a consumer validates what it received
-/// against these shapes, and `JsonSchema` is what `jan cli agent schema`
+/// against these shapes, and `JsonSchema` is what `july cli agent schema`
 /// publishes them as -- a consumer generates its own types from
 /// `protocol/schema.json` rather than copying this declaration. The wire has to
 /// survive a round trip, not just a write, so `#[serde(tag = "type")]` keeps the

@@ -1,14 +1,14 @@
-"""Give Jan Agent a tool that your Python code executes.
+"""Give July Agent a tool that your Python code executes.
 
 Declares `get_weather` with `--host-tools`, checks the run advertised it,
 approves the permission prompt for it (the run is started with `--safe`, so
 your code decides every side effect), runs it when the model calls it, and
 sends the result back. Everything travels over the stream-json channel of
-`jan cli agent run`. Standard library only.
+`july cli agent run`. Standard library only.
 
     python3 host_tool.py "What's the weather in Hanoi?"
 
-Set JAN_BIN to use a jan binary that is not on PATH, and JAN_MODEL to pick a model.
+Set JAN_BIN to use a july binary that is not on PATH, and JAN_MODEL to pick a model.
 """
 
 import json
@@ -17,9 +17,9 @@ import subprocess
 import sys
 import tempfile
 
-JAN = os.environ.get("JAN_BIN", "jan")
+JAN = os.environ.get("JAN_BIN", "july")
 
-# What the model sees, as `host__get_weather`. Jan validates the declaration
+# What the model sees, as `host__get_weather`. July validates the declaration
 # before the run starts; the arguments are validated by your code, below.
 TOOLS = [
     {
@@ -116,7 +116,7 @@ def main() -> int:
 
     print()
     if result is None:
-        print(f"jan exited with {run.returncode} before printing a result", file=sys.stderr)
+        print(f"july exited with {run.returncode} before printing a result", file=sys.stderr)
         return 1
     if result["is_error"]:
         print(f"run failed: {result['error']['code']}: {result['error']['message']}", file=sys.stderr)

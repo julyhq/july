@@ -1,6 +1,6 @@
-//! jan — headless CLI for Jan.
+//! july — headless CLI for July.
 //!
-//! Shares the Tauri-free core logic with the Jan desktop app; talks only to
+//! Shares the Tauri-free core logic with the July desktop app; talks only to
 //! remote providers (no local inference, no GUI dependencies).
 //! Build with: cd src-tauri/jan-cli && cargo build --no-default-features --features cli
 
@@ -27,32 +27,32 @@ use std::fmt::Write as _;
 
 #[derive(Parser)]
 #[command(
-    name = "jan",
+    name = "july",
     about = "Chat with AI models in an interactive agent console",
-    long_about = "Running `jan` with no arguments opens the interactive agent console (TUI),\n\
+    long_about = "Running `july` with no arguments opens the interactive agent console (TUI),\n\
 where you chat with a model that can run tools in your project.\n\n\
-The `jan cli` subcommand is the non-interactive fallback: run folder-based\n\
+The `july cli` subcommand is the non-interactive fallback: run folder-based\n\
 agents headlessly and manage threads and providers.\n\n\
 Models are served by remote providers configured in ~/.jan/config.toml\n\
-(see `jan config set`), a project's agent.toml, or the Jan desktop app.\n\n\
+(see `july config set`), a project's agent.toml, or the July desktop app.\n\n\
 Once every 24h this sends an anonymous usage ping (version, OS/arch, a random\n\
 install id) to the same endpoint as the update check. Set JAN_CLI_NO_UPDATE_CHECK\n\
 to opt out of both.",
     after_help = "Examples:\n  \
   jan                                                    # open the interactive agent console (TUI)\n  \
-  jan --safe                                             # TUI that asks before writes and commands\n  \
-  jan --task \"fix the failing test\"                      # seed the TUI with a first message\n  \
-  jan -c                                                 # resume the most recent session\n  \
-  jan --resume 3f7a91c2                                  # resume a session by id (or id prefix)\n  \
-  jan -c --fork-session                                  # branch the most recent session into a new one\n  \
-  jan --worktree                                         # work in a dedicated git worktree, not your checkout\n  \
-  jan cli agent run \"fix the failing test\"               # run the agent non-interactively\n  \
-  jan cli models list                                    # show every configured provider model\n  \
-  jan cli models refresh                                 # re-read every provider's model list\n  \
-  jan cli threads list                                   # list saved conversation threads\n  \
-  jan cli mcp list                                      # list configured MCP servers\n  \
-  jan cli mcp add my-server --command npx --arg -y --arg my-mcp \n  \
-  jan update                                             # install the latest build of this channel"
+  july --safe                                             # TUI that asks before writes and commands\n  \
+  july --task \"fix the failing test\"                      # seed the TUI with a first message\n  \
+  july -c                                                 # resume the most recent session\n  \
+  july --resume 3f7a91c2                                  # resume a session by id (or id prefix)\n  \
+  july -c --fork-session                                  # branch the most recent session into a new one\n  \
+  july --worktree                                         # work in a dedicated git worktree, not your checkout\n  \
+  july cli agent run \"fix the failing test\"               # run the agent non-interactively\n  \
+  july cli models list                                    # show every configured provider model\n  \
+  july cli models refresh                                 # re-read every provider's model list\n  \
+  july cli threads list                                   # list saved conversation threads\n  \
+  july cli mcp list                                      # list configured MCP servers\n  \
+  july cli mcp add my-server --command npx --arg -y --arg my-mcp \n  \
+  july update                                             # install the latest build of this channel"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -168,7 +168,7 @@ impl SandboxArgs {
     }
 }
 
-/// Session-resume selection, shared by the bare TUI and `jan cli agent run`.
+/// Session-resume selection, shared by the bare TUI and `july cli agent run`.
 /// Threads are per-project (`~/.jan/projects/<slug>/threads`), so resuming from a
 /// different working directory simply finds nothing there.
 #[derive(Args)]
@@ -190,7 +190,7 @@ impl ResumeArgs {
     }
 }
 
-/// Per-invocation cost limits for `jan cli agent run`. All three mirror the
+/// Per-invocation cost limits for `july cli agent run`. All three mirror the
 /// engine's own semantics: an unpassed flag leaves the config files (or, for
 /// turns, nothing at all) in charge.
 ///
@@ -218,7 +218,7 @@ struct BudgetArgs {
     max_budget_usd: Option<f64>,
 }
 
-/// Same flags for `jan cli agent run`, which has a required positional TASK: a
+/// Same flags for `july cli agent run`, which has a required positional TASK: a
 /// space-separated `--resume ID` would swallow the task, so the value form must
 /// be written `--resume=ID`.
 #[derive(Args)]
@@ -240,7 +240,7 @@ impl ResumeRunArgs {
     }
 }
 
-/// Top-level commands. Bare `jan` opens the interactive TUI; everything else
+/// Top-level commands. Bare `july` opens the interactive TUI; everything else
 /// lives under the non-interactive `cli` fallback.
 #[derive(Subcommand)]
 enum Commands {
@@ -266,7 +266,7 @@ enum Commands {
     /// Read recorded usage and spend from the provider's usage API
     #[command(display_order = 4)]
     Usage {
-        // Optional so bare `jan usage` answers "what have I spent" with the
+        // Optional so bare `july usage` answers "what have I spent" with the
         // account summary. Unlike the TUI's bare `/usage` there is no session
         // to estimate here -- a one-shot command has run no requests -- so the
         // overview's local half does not exist and the account total is the
@@ -291,7 +291,7 @@ enum Commands {
         #[command(subcommand)]
         cmd: PluginCommands,
     },
-    /// Serve Jan's built-in tools to another agent over MCP
+    /// Serve July's built-in tools to another agent over MCP
     #[command(display_order = 7)]
     Mcp {
         #[command(subcommand)]
@@ -319,12 +319,12 @@ enum Commands {
     },
 }
 
-/// The server direction of MCP: Jan offered as a tool provider. The client
-/// direction (managing the servers Jan *connects to*) stays under
-/// `jan cli mcp`.
+/// The server direction of MCP: July offered as a tool provider. The client
+/// direction (managing the servers July *connects to*) stays under
+/// `july cli mcp`.
 #[derive(Subcommand)]
 enum McpServeCommands {
-    /// Run an MCP server exposing Jan's built-in tools for one project
+    /// Run an MCP server exposing July's built-in tools for one project
     Serve {
         /// Project root the served tools are confined to
         #[arg(long, default_value = ".")]
@@ -352,7 +352,7 @@ enum McpServeCommands {
 
 /// Reads against the provider's usage API.
 ///
-/// Deliberately a sibling of `jan auth` rather than a mode of the agent: these
+/// Deliberately a sibling of `july auth` rather than a mode of the agent: these
 /// are account-level questions about money, answered by the server, and none of
 /// them runs a model or touches a project. Every one of them reports figures
 /// the provider recorded -- not the local per-session estimate the TUI's bare
@@ -419,10 +419,10 @@ enum PluginCommands {
     },
 }
 
-/// The non-interactive command surface, reached via `jan cli <command>`.
+/// The non-interactive command surface, reached via `july cli <command>`.
 #[derive(Subcommand)]
 enum CliCommands {
-    /// List and inspect conversation threads saved by the Jan app
+    /// List and inspect conversation threads saved by the July app
     #[command(display_order = 10)]
     Threads {
         #[command(subcommand)]
@@ -585,7 +585,7 @@ enum AgentCommands {
         /// `--input-format stream-json`
         #[arg(long, value_name = "FILE")]
         host_tools: Option<String>,
-        /// The host approves its own tool calls: Jan raises no
+        /// The host approves its own tool calls: July raises no
         /// `permission_request` for any host tool (built-ins are unaffected).
         /// For a host whose `tool_request` handler is itself the approval
         /// step; requires `--host-tools`
@@ -637,7 +637,7 @@ enum AgentCommands {
 }
 
 /// Read/write the user-wide `~/.jan/config.toml` provider store. This is the
-/// self-sufficient config surface for a standalone Jan Agent: every command is
+/// self-sufficient config surface for a standalone July Agent: every command is
 /// headless and persists across runs.
 #[derive(Subcommand)]
 enum AgentConfigCommands {
@@ -835,7 +835,7 @@ async fn main() {
     }))
     .init();
 
-    // Inference requests name this client, so a gateway can tell Jan Agent's
+    // Inference requests name this client, so a gateway can tell July Agent's
     // traffic from the desktop's, which sends none. Set before anything sends.
     app_lib::core::agent::request_headers::set_user_agent(
         app_lib::core::cli::telemetry::user_agent(app_lib::core::cli::updater::build_version()),
@@ -884,11 +884,11 @@ async fn main() {
         return;
     };
 
-    // `jan update` reports the same thing itself, in more detail.
+    // `july update` reports the same thing itself, in more detail.
     // `JAN_CLI_NO_UPDATE_CHECK` opts out.
-    // `jan mcp serve` is driven by another program, not a person: nobody reads
+    // `july mcp serve` is driven by another program, not a person: nobody reads
     // the notice, and an update fetch on every spawn is a cost the peer pays.
-    // `jan cli agent rpc` is the same deal - the peer owns the process, and a
+    // `july cli agent rpc` is the same deal - the peer owns the process, and a
     // notice on stdout would land inside the protocol channel.
     if !matches!(
         command,
@@ -940,7 +940,7 @@ async fn main() {
 
 // ── ACP server handler ─────────────────────────────────────────────────────
 
-/// `jan acp`. Refused before anything reads stdin unless the experimental
+/// `july acp`. Refused before anything reads stdin unless the experimental
 /// opt-in is on, so a client pointed at it by mistake gets a clear error on
 /// stderr and an exit rather than a half-open protocol channel.
 async fn handle_acp(login: bool) {
@@ -949,7 +949,7 @@ async fn handle_acp(login: bool) {
         eprintln!("Error: {}", acp::DISABLED_MESSAGE);
         std::process::exit(2);
     }
-    // The terminal auth method: the client relaunches `jan acp --login` in a
+    // The terminal auth method: the client relaunches `july acp --login` in a
     // terminal it shows the user, and a zero exit means signed in.
     let result = if login {
         app_lib::core::cli::login::run_login(false).await
@@ -1285,7 +1285,7 @@ fn exit_code(error: &str) -> i32 {
     }
 }
 
-/// `jan usage` handler: read recorded spend from the provider's usage API.
+/// `july usage` handler: read recorded spend from the provider's usage API.
 ///
 /// Every view goes through one fetch so failures, timeouts and the not-signed-in
 /// case are reported identically regardless of which endpoint was asked for. A
@@ -1337,14 +1337,14 @@ async fn handle_usage(cmd: Option<UsageCommands>, json: bool) -> Result<(), Stri
     Ok(())
 }
 
-/// `jan auth` handler: report sign-in state or sign out.
+/// `july auth` handler: report sign-in state or sign out.
 async fn handle_auth(cmd: AuthCommands) -> Result<(), String> {
     use app_lib::core::cli::tokamak;
     match cmd {
         AuthCommands::Status => {
             let status = tokamak::auth_status();
             if !status.signed_in {
-                println!("Not signed in to Tokamak. Run `jan login`.");
+                println!("Not signed in to Tokamak. Run `july login`.");
                 return Ok(());
             }
             println!("Signed in to Tokamak");
@@ -1366,7 +1366,7 @@ async fn handle_auth(cmd: AuthCommands) -> Result<(), String> {
             }
             match tokamak::live_valid().await {
                 Some(true) => println!("  valid:        yes"),
-                Some(false) => println!("  valid:        no (re-run `jan login`)"),
+                Some(false) => println!("  valid:        no (re-run `july login`)"),
                 None => println!("  valid:        could not reach upstream"),
             }
             if let Some(warning) = tokamak::expiry_warning() {
@@ -1695,7 +1695,7 @@ mod tests {
     use super::*;
 
     // `--plan` is a per-invocation startup toggle mirroring `--safe`; it must
-    // parse on the top-level `jan` command and default off.
+    // parse on the top-level `july` command and default off.
     #[test]
     fn top_level_plan_flag_parses() {
         let cli = Cli::parse_from(["jan", "--plan"]);
@@ -1715,7 +1715,7 @@ mod tests {
         assert!(Cli::parse_from(["jan", "--safe"]).safe);
     }
 
-    /// Parse `jan cli agent run <task> <extra...>` and pull out its budget args.
+    /// Parse `july cli agent run <task> <extra...>` and pull out its budget args.
     fn parsed_budget(extra: &[&str]) -> BudgetArgs {
         let mut argv = vec!["jan", "cli", "agent", "run", "task"];
         argv.extend_from_slice(extra);
@@ -1797,7 +1797,7 @@ mod tests {
         );
     }
 
-    /// Parse `jan cli agent run <task> <extra...>` and pull out its input format.
+    /// Parse `july cli agent run <task> <extra...>` and pull out its input format.
     fn parsed_input_format(extra: &[&str]) -> InputFormat {
         let mut argv = vec!["jan", "cli", "agent", "run", "task"];
         argv.extend_from_slice(extra);
@@ -1833,7 +1833,7 @@ mod tests {
         .is_err());
     }
 
-    /// Parse `jan cli agent run <task> <extra...>` and pull out its host gate.
+    /// Parse `july cli agent run <task> <extra...>` and pull out its host gate.
     fn parsed_host_gate(extra: &[&str]) -> bool {
         let mut argv = vec!["jan", "cli", "agent", "run", "task"];
         argv.extend_from_slice(extra);
@@ -1863,7 +1863,7 @@ mod tests {
         );
     }
 
-    /// Parse `jan cli agent run <task> <extra...>` and pull out its output format.
+    /// Parse `july cli agent run <task> <extra...>` and pull out its output format.
     fn parsed_output_format(extra: &[&str]) -> OutputFormat {
         let mut argv = vec!["jan", "cli", "agent", "run", "task"];
         argv.extend_from_slice(extra);
@@ -2106,7 +2106,7 @@ mod tests {
         assert_eq!(token.as_deref(), Some("abc"));
     }
 
-    /// The client direction keeps its own place; `jan mcp` must not shadow it.
+    /// The client direction keeps its own place; `july mcp` must not shadow it.
     #[test]
     fn mcp_client_subcommand_still_lives_under_cli() {
         let cli = Cli::parse_from(["jan", "cli", "mcp", "list"]);
@@ -2232,12 +2232,12 @@ mod tests {
             }
             _ => panic!("expected a correlation lookup"),
         }
-        // Bare `jan usage` is the account summary: with no session to
+        // Bare `july usage` is the account summary: with no session to
         // estimate, the recorded total is the only answer there is.
         assert!(view(&[]).is_none(), "the subcommand is optional");
     }
 
-    /// An id is required, not optional: a bare `jan usage generation` would
+    /// An id is required, not optional: a bare `july usage generation` would
     /// otherwise have to invent one.
     #[test]
     fn a_generation_lookup_requires_an_id() {
@@ -2265,7 +2265,7 @@ mod tests {
         ));
     }
 
-    /// Parse a `jan cli mcp <cmd> <extra...>` argv and pull out the subcommand.
+    /// Parse a `july cli mcp <cmd> <extra...>` argv and pull out the subcommand.
     fn parsed_mcp(extra: &[&str]) -> McpCommands {
         let mut argv = vec!["jan", "cli", "mcp"];
         argv.extend_from_slice(extra);

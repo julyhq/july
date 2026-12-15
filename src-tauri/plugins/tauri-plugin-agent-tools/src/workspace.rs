@@ -443,7 +443,7 @@ pub fn validate_read_root(
         let mask = mask.canonicalize().unwrap_or_else(|_| mask.to_path_buf());
         if is_within(&mask, &canonical) {
             return Err(format!(
-                "{} contains the Jan data folder and cannot be attached",
+                "{} contains the July data folder and cannot be attached",
                 canonical.display()
             ));
         }
@@ -555,7 +555,7 @@ pub fn validate_write_root(
         .unwrap_or_else(|_| data_folder.to_path_buf());
     if is_within(root, &data) || is_within(root, data_folder) {
         return Err(format!(
-            "{} is inside the Jan data folder and cannot be attached writable",
+            "{} is inside the July data folder and cannot be attached writable",
             root.display()
         ));
     }

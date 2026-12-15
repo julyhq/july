@@ -109,7 +109,7 @@ Here's what actually happens when you click "Download Llama 3":
 ## Project Structure
 
 ```
-jan/
+july/
 ├── web-app/              # React frontend (what users see)
 ├── src-tauri/            # Rust backend (system integration)
 │   ├── src/core/         # Core Tauri commands

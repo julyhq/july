@@ -52,7 +52,7 @@ pub struct ProviderOverrides {
     /// Whether `provider` came from `--provider`, rather than being defaulted
     /// from the Desktop selection.
     pub explicit_provider: bool,
-    /// Where `base_url` came from, for `jan cli agent status`.
+    /// Where `base_url` came from, for `july cli agent status`.
     pub base_url_source: Option<OverrideSource>,
 }
 
@@ -245,7 +245,7 @@ pub fn parse_custom_headers(raw: &str) -> Vec<(String, String)> {
     out
 }
 
-/// Where a provider's base URL came from, as `jan cli agent status` reports it.
+/// Where a provider's base URL came from, as `july cli agent status` reports it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BaseUrlSource {
     /// `--base-url`.
@@ -548,7 +548,7 @@ impl ModelRefresh {
                 let plural = if p.models == 1 { "" } else { "s" };
                 let kept = if p.kept_unlisted > 0 {
                     format!(
-                        ", {} kept but no longer listed - `jan cli models refresh` drops them",
+                        ", {} kept but no longer listed - `july cli models refresh` drops them",
                         p.kept_unlisted
                     )
                 } else {
@@ -687,7 +687,7 @@ fn unrefreshable_reason(project_root: Option<&std::path::Path>, provider: &str) 
     }
     match load_global_config() {
         Ok(global) if !global.contains_key(provider) => {
-            "inherited from Jan Desktop, so there is no ~/.jan/config.toml entry to refresh"
+            "inherited from July Desktop, so there is no ~/.jan/config.toml entry to refresh"
                 .to_string()
         }
         _ => "could not be listed".to_string(),
@@ -1007,7 +1007,7 @@ async fn fetch_models(
 /// `[provider]` override -> `--provider`/`--api-key` CLI/env overrides.
 ///
 /// `project_root` is `None` when no project context is available (e.g.
-/// `jan cli agent status` without `--project`); the local override is then
+/// `july cli agent status` without `--project`); the local override is then
 /// skipped. A missing/malformed Desktop store is not fatal: it's simply not
 /// layered in, since Global config alone is a valid standalone setup.
 pub fn load_provider_configs(
@@ -1024,7 +1024,7 @@ pub(crate) type LayeredConfigs = (
 );
 
 /// [`load_provider_configs`], plus which layer each provider's base URL came
-/// from (for `jan cli agent status`). One implementation, so the reported
+/// from (for `july cli agent status`). One implementation, so the reported
 /// source can never describe a different layering than the one that ran.
 ///
 /// The session-scoped provider's roster is the in-memory overlay's

@@ -124,7 +124,7 @@ impl Scratch {
     }
 
     fn command(&self, args: &[&str]) -> Command {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_jan"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_july"));
         cmd.args(args)
             .env("HOME", self.root.join("home"))
             .env("JAN_DATA_FOLDER", self.root.join("jan-data"))
@@ -150,7 +150,7 @@ impl Scratch {
                 "stub-model",
             ])
             .output()
-            .expect("run `jan config set`");
+            .expect("run `july config set`");
         assert!(
             out.status.success(),
             "{}",
@@ -165,7 +165,7 @@ impl Scratch {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
-            .expect("spawn the jan CLI");
+            .expect("spawn the july CLI");
         let stdin = child.stdin.take().expect("piped stdin");
         let stdout = BufReader::new(child.stdout.take().expect("piped stdout"));
         (child, stdin, stdout)
@@ -263,7 +263,7 @@ struct Transcript {
     requests: Vec<serde_json::Value>,
 }
 
-/// The stream-json surface: one duplex `jan cli agent run`. The client answers
+/// The stream-json surface: one duplex `july cli agent run`. The client answers
 /// the permission prompt with a `permission` line and, when the gate opens, the
 /// host call with a `tool_result` line.
 fn run_stream_json(name: &str, decision: &str) -> Transcript {

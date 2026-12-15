@@ -12,7 +12,7 @@ links = "tauri-plugin-vector-db"
 
 [features]
 default = ["tauri"]
-# The Tauri command/plugin surface. Disabled by the headless `jan` CLI, which
+# The Tauri command/plugin surface. Disabled by the headless `july` CLI, which
 # consumes `db` directly and must not link any GUI crate.
 tauri = ["dep:tauri"]
 

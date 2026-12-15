@@ -268,7 +268,7 @@ fn remove_exa_server(app_handle: tauri::AppHandle) -> Result<(), String> {
 /// Exa is the same hosted endpoint, so web search keeps working against the same
 /// server without a second set of Exa tools next to the built-in ones. An entry
 /// with a key, or any other url, is left alone (`is_hosted_default_exa_server`),
-/// and a user who wants the MCP entry back re-adds it with `jan cli mcp add`.
+/// and a user who wants the MCP entry back re-adds it with `july cli mcp add`.
 fn remove_default_exa(app_handle: tauri::AppHandle) -> Result<(), String> {
     let config_path = get_jan_data_folder_path(app_handle).join("mcp_config.json");
     remove_default_exa_from_config(&config_path).map(|_| ())

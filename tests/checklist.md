@@ -182,8 +182,8 @@ Ensure that the following section information show up for hardware
 - [ ] [0.6.9] Make sure that you can send an image to a Local API Server and it also works (can set up Local API Server as a Custom Provider in Jan to test)
 - [ ] [0.6.10] Make sure you are still able to see API key when server local status is running
 - [ ] [0.7.0] Users can see the Jan API Server Swagger UI by opening the following path in their browser `http://<ip>:<port>`
-- [ ] [0.8.5] Jan CLI commands work: `jan serve`, `jan models list`, `jan acp` (experimental, gated by JAN_EXPERIMENTAL_ACP=1)
-- [ ] [0.8.8] `jan --version` on the CLI built for this release prints the release tag's version (e.g. `jan 0.8.8` for `v0.8.8`), not an older one
+- [ ] [0.8.5] Jan CLI commands work: `july serve`, `july models list`, `july acp` (experimental, gated by JAN_EXPERIMENTAL_ACP=1)
+- [ ] [0.8.8] `july --version` on the CLI built for this release prints the release tag's version (e.g. `july 0.8.8` for `v0.8.8`), not an older one
 - [ ] [0.7.0] Users can set the trusted host to * in the server configuration to accept requests from all host or without host
 #### In `HTTPS Proxy`:
 - [ ] Model download request goes through proxy endpoint

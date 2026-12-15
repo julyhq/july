@@ -91,7 +91,7 @@ export declare class JanRuntimeError extends Error {
 }
 
 export interface JanRuntimeOptions {
-  /** The runtime binary. Defaults to `$JAN_BIN`, then `jan` on `PATH`. */
+  /** The runtime binary. Defaults to `$JAN_BIN`, then `july` on `PATH`. */
   bin?: string
   /** Arguments after the binary. Defaults to `['cli', 'agent', 'rpc']`. */
   args?: string[]
@@ -315,7 +315,7 @@ export interface InstallRuntimeOptions {
 }
 
 /** The channel the runtime is published on today. */
-export declare const MANIFEST_URL: string
+export declare const MANIFEST_URL: string | null
 /** Every platform key the current manifest publishes. */
 export declare const PLATFORM_KEYS: readonly string[]
 /** The manifest key for a Node platform/arch pair; throws for an unsupported one. */

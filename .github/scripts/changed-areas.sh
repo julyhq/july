@@ -11,7 +11,7 @@
 #   rust    the desktop app crate or a plugin: Rust suites on three OSes
 #   cli     app_lib as the cli feature set compiles it
 #   jan_cli the standalone jan-cli crate, which depends on app_lib
-#   adk     the JavaScript and Python ADKs, which drive the jan binary
+#   adk     the JavaScript and Python ADKs, which drive the july binary
 #   app     JSON list of rust-check `app` matrix configs to lint
 #   crates  JSON list of rust-check `crates` matrix entries to lint
 #

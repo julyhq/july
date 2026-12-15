@@ -179,15 +179,15 @@ test-rust: stub-resources
 # .cargo/config.toml is what points the build at src-tauri/target. The feature
 # set matches build-cli, so this does not compile a second configuration.
 protocol-schema:
-	cd src-tauri/jan-cli && cargo run --quiet --locked --no-default-features --features cli --bin jan -- cli agent schema --out ../../protocol/schema.json
+	cd src-tauri/jan-cli && cargo run --quiet --locked --no-default-features --features cli --bin july -- cli agent schema --out ../../protocol/schema.json
 
 # The same guard for the RPC surface: protocol/rpc-schema.json is committed, and
 # core::cli::rpc_schema fails when it no longer matches the types that define the
 # envelope. It covers this surface only - stream-json records are in
-# protocol/schema.json, and ACP (`jan acp`) uses the upstream
+# protocol/schema.json, and ACP (`july acp`) uses the upstream
 # ACP schema.
 protocol-rpc-schema:
-	cd src-tauri/jan-cli && cargo run --quiet --locked --no-default-features --features cli --bin jan -- cli agent rpc-schema --out ../../protocol/rpc-schema.json
+	cd src-tauri/jan-cli && cargo run --quiet --locked --no-default-features --features cli --bin july -- cli agent rpc-schema --out ../../protocol/rpc-schema.json
 
 test: test-prepare install-rust-targets
 	yarn build:mlx-server
@@ -218,7 +218,7 @@ test-ci: test-prepare
 test-extensions-smoke:
 	node scripts/extensions-smoke.mjs
 
-# Compile and test guard for the CLI feature set. The `jan` CLI is no longer
+# Compile and test guard for the CLI feature set. The `july` CLI is no longer
 # bundled with the app; `make test` still builds the real binary via build-cli.
 #
 # jan-cli is a standalone crate and not a dependency of src-tauri, so the
@@ -313,35 +313,35 @@ else
 	@echo "Skipping MLX server build (macOS only)"
 endif
 
-# Build jan CLI (release, platform-aware) → src-tauri/resources/bin/jan[.exe]
+# Build the july CLI (release, platform-aware) → src-tauri/resources/bin/july[.exe]
 build-cli:
 ifeq ($(DETECTED_OS),Darwin)
 	cd src-tauri/jan-cli && cargo build --release --no-default-features --features cli --target aarch64-apple-darwin
 	cd src-tauri/jan-cli && cargo build --release --no-default-features --features cli --target x86_64-apple-darwin
 	lipo -create \
-		src-tauri/target/aarch64-apple-darwin/release/jan \
-		src-tauri/target/x86_64-apple-darwin/release/jan \
-		-output src-tauri/resources/bin/jan
-	chmod +x src-tauri/resources/bin/jan
+		src-tauri/target/aarch64-apple-darwin/release/july \
+		src-tauri/target/x86_64-apple-darwin/release/july \
+		-output src-tauri/resources/bin/july
+	chmod +x src-tauri/resources/bin/july
 	$(call MKDIR,'src-tauri/target/universal-apple-darwin/release')
 
 	echo "Checking for code signing identity..."; \
 	SIGNING_IDENTITY=$$(security find-identity -v -p codesigning | grep "Developer ID Application" | head -1 | sed 's/.*"\(.*\)".*/\1/'); \
 	if [ -n "$$SIGNING_IDENTITY" ]; then \
-		echo "Signing jan with identity: $$SIGNING_IDENTITY"; \
-		codesign --force --options runtime --timestamp --sign "$$SIGNING_IDENTITY" src-tauri/resources/bin/jan; \
+		echo "Signing july with identity: $$SIGNING_IDENTITY"; \
+		codesign --force --options runtime --timestamp --sign "$$SIGNING_IDENTITY" src-tauri/resources/bin/july; \
 		echo "Code signing completed successfully"; \
 	else \
 		echo "Warning: No Developer ID Application identity found. Skipping code signing (notarization will fail)."; \
 	fi
 
-	cp src-tauri/resources/bin/jan src-tauri/target/universal-apple-darwin/release/jan
+	cp src-tauri/resources/bin/july src-tauri/target/universal-apple-darwin/release/july
 else ifeq ($(DETECTED_OS),Windows)
 	cd src-tauri/jan-cli && cargo build --release --no-default-features --features cli
-	cp src-tauri/target/release/jan.exe src-tauri/resources/bin/jan.exe
+	cp src-tauri/target/release/july.exe src-tauri/resources/bin/july.exe
 else
 	cd src-tauri/jan-cli && cargo build --release --no-default-features --features cli
-	cp src-tauri/target/release/jan src-tauri/resources/bin/jan
+	cp src-tauri/target/release/july src-tauri/resources/bin/july
 endif
 
 # ---------------------------------------------------------------------------
@@ -596,28 +596,28 @@ else
 	bash src-tauri/build-utils/stage-engine.sh debug
 endif
 
-# Build the Jan agent CLI (the `jan` binary with the `cli` feature)
+# Build the July agent CLI (the `july` binary with the `cli` feature)
 # The compiled binary lives at two locations after build:
-#   1. src-tauri/resources/bin/jan[.exe] (bundled copy)
-#   2. src-tauri/target/<triple>/release/jan[.exe] (Cargo output)
+#   1. src-tauri/resources/bin/july[.exe] (bundled copy)
+#   2. src-tauri/target/<triple>/release/july[.exe] (Cargo output)
 agent: build-agent
 
-# Build the jan agent CLI binary (release, platform-aware)
-# The binary is compiled into src-tauri/target/<triple>/release/jan[.exe]
-# and then installed to src-tauri/resources/bin/jan[.exe] for bundling.
+# Build the july agent CLI binary (release, platform-aware)
+# The binary is compiled into src-tauri/target/<triple>/release/july[.exe]
+# and then installed to src-tauri/resources/bin/july[.exe] for bundling.
 build-agent:
 ifeq ($(DETECTED_OS),Windows)
 	cd src-tauri/jan-cli && cargo build --release --no-default-features --features cli
-	copy src-tauri\target\release\jan.exe src-tauri\resources\bin\jan.exe
-	@echo "Jan agent built at:"
-	@echo "  src-tauri/resources/bin/jan.exe"
-	@echo "  src-tauri/target/release/jan.exe"
+	copy src-tauri\target\release\july.exe src-tauri\resources\bin\july.exe
+	@echo "July agent built at:"
+	@echo "  src-tauri/resources/bin/july.exe"
+	@echo "  src-tauri/target/release/july.exe"
 else
 	cd src-tauri/jan-cli && cargo build --release --no-default-features --features cli
-	install -m755 src-tauri/target/release/jan src-tauri/resources/bin/jan
-	@echo "Jan agent built at:"
-	@echo "  src-tauri/resources/bin/jan"
-	@echo "  src-tauri/target/release/jan"
+	install -m755 src-tauri/target/release/july src-tauri/resources/bin/july
+	@echo "July agent built at:"
+	@echo "  src-tauri/resources/bin/july"
+	@echo "  src-tauri/target/release/july"
 endif
 
 # Build

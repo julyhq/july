@@ -1,10 +1,11 @@
-// Installing a pinned Jan runtime, without a Rust toolchain and without Jan
+// Installing a pinned July runtime, without a Rust toolchain and without July
 // Desktop.
 //
-// The ADK spawns and owns a `jan` process, and where that process comes from is
-// the caller's business: a PATH install, a build of their own, or this - the
-// runtime Jan publishes, downloaded for this platform and checked against the
-// digest the manifest carries.
+// The ADK spawns and owns a `july` process, and where that process comes from is
+// the caller's business: a PATH install, a build of their own, or this - a
+// published runtime, downloaded for this platform and checked against the
+// digest the manifest carries. July publishes no runtime yet, so there is no
+// default manifest: the caller names one.
 //
 // The manifest is the only source of truth, deliberately. It names, per
 // platform, the artifact and its SHA-256; an install therefore reproduces the
@@ -26,10 +27,10 @@ import { basename, dirname, join, resolve, sep } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
-// The channel the runtime is published on today. A release channel is the same
-// shape at another URL, which is why the URL is an argument and this is only a
-// default.
-export const MANIFEST_URL = 'https://delta.jan.ai/agent-nightly/manifest.json'
+// The default manifest, used when neither `manifestUrl` nor
+// `JAN_AGENT_MANIFEST` names one. July publishes no runtime yet, so there is
+// none: build `july` from source, or pass the manifest of a channel you trust.
+export const MANIFEST_URL = null
 
 // Every platform key the current manifest publishes. macOS is one universal
 // artifact, so both of its architectures map to `darwin-universal`.
@@ -66,7 +67,7 @@ export function platformKey(platform = process.platform, arch = process.arch) {
   if (platform === 'win32' && arch === 'x64') return 'windows-x86_64'
   if (platform === 'win32' && arch === 'arm64') return 'windows-aarch64'
   throw new JanInstallError(
-    `the Jan runtime publishes no artifact for ${platform}/${arch}; it publishes ${PLATFORM_KEYS.join(', ')}`,
+    `the July runtime publishes no artifact for ${platform}/${arch}; it publishes ${PLATFORM_KEYS.join(', ')}`,
     { platform: `${platform}/${arch}` },
   )
 }
@@ -77,15 +78,15 @@ export function runtimeRoot(env = process.env) {
   if (env.JAN_AGENT_HOME) return env.JAN_AGENT_HOME
   const home = homedir()
   if (process.platform === 'win32') {
-    return join(env.LOCALAPPDATA ?? join(home, 'AppData', 'Local'), 'jan-agent', 'runtimes')
+    return join(env.LOCALAPPDATA ?? join(home, 'AppData', 'Local'), 'july-agent', 'runtimes')
   }
-  if (process.platform === 'darwin') return join(home, 'Library', 'Caches', 'jan-agent', 'runtimes')
-  return join(env.XDG_CACHE_HOME ?? join(home, '.cache'), 'jan-agent', 'runtimes')
+  if (process.platform === 'darwin') return join(home, 'Library', 'Caches', 'july-agent', 'runtimes')
+  return join(env.XDG_CACHE_HOME ?? join(home, '.cache'), 'july-agent', 'runtimes')
 }
 
 // The binary's name inside an installed runtime.
 export function binName(platform = platformKey()) {
-  return platform.startsWith('windows-') ? 'jan.exe' : 'jan'
+  return platform.startsWith('windows-') ? 'july.exe' : 'july'
 }
 
 function validVersion(version) {
@@ -127,7 +128,7 @@ export async function findRuntime({ version, root = runtimeRoot() } = {}) {
 
 // Install the runtime for this platform and return the path to its binary.
 //
-// `manifestUrl` names the channel (default: the one above). `version` and
+// `manifestUrl` names the channel; there is no default (see MANIFEST_URL). `version` and
 // `sha256` pin: either is checked against the manifest and a mismatch is an
 // error, never a silent fallback. `onProgress(received, total)` reports the
 // download; `total` is 0 when the server sends no length.
@@ -152,6 +153,13 @@ export async function installRuntime(options = {}) {
     if (hit && (!sha256 || hit.sha256 === sha256)) return hit
   }
 
+  if (!manifestUrl) {
+    throw new JanInstallError(
+      'July publishes no runtime yet, so there is nothing to download by default: ' +
+        'build `july` from source and pass its path as `bin` (or set JAN_BIN), ' +
+        'or pass `manifestUrl` (or set JAN_AGENT_MANIFEST) to install from a channel you trust',
+    )
+  }
   const manifest = await readManifest(manifestUrl, fetchImpl, signal)
   if (version && manifest.version !== version) {
     throw new JanInstallError(
@@ -188,7 +196,7 @@ export async function installRuntime(options = {}) {
   const installedDir = join(dirname(dir), directory)
   const markerTemp = join(dir, `.${randomUUID()}.json`)
   try {
-    const archive = join(stage, basename(new URL(entry.url).pathname) || 'jan-runtime')
+    const archive = join(stage, basename(new URL(entry.url).pathname) || 'july-runtime')
     const actual = await download(entry.url, archive, { fetchImpl, onProgress, signal })
     if (actual !== entry.sha256) {
       throw new JanInstallError(
