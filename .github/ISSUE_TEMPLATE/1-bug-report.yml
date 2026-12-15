@@ -1,0 +1,62 @@
+name: Bug report
+description: Something in July doesn't work as expected.
+title: 'bug: '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. For a security vulnerability, please **don't** use this form: report it privately as described in [SECURITY.md](https://github.com/julyhq/july/blob/master/SECURITY.md).
+
+        Before posting logs or screenshots, remove anything private: API keys, tokens, file paths with your name in them, and conversation content you don't want public.
+  - type: input
+    id: version
+    attributes:
+      label: July version or commit
+      description: Settings → General shows the version. For a build from source, give the commit.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: os-details
+    attributes:
+      label: OS version, GPU and RAM
+      placeholder: e.g. macOS 15.2, M2 Pro, 32 GB
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model and engine, if relevant
+      placeholder: e.g. Qwen4-35B-A3B Q4_K_M on llama.cpp (Metal), or an OpenAI model
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The app's logs are in Settings → General → Data folder → App logs. Paste the relevant part.
+      render: text

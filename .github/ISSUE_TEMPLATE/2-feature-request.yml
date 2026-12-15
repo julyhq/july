@@ -1,0 +1,29 @@
+name: Feature request
+description: Suggest an improvement or a new feature.
+title: 'feat: '
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea
+      description: What you'd like July to do. Examples and mock-ups are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: privacy
+    attributes:
+      label: Network and privacy
+      description: Would this make July contact a new service or send any data off your computer? If so, say what and when. July only connects when the user starts it or has opted in.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Workarounds or other approaches you've considered.

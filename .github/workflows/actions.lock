@@ -3,6 +3,9 @@
 # Docs: https://gh.io/actions-lockfile
 version: 'v0.0.3'
 workflows:
+    '.github/workflows/codeql.yml':
+        - 'actions/checkout@v6.0.2'
+        - 'github/codeql-action@v4.39.7'
     '.github/workflows/e2e-check.yml':
         - 'actions/checkout@v6.0.2'
         - 'actions/setup-node@v4.4.0'
@@ -79,6 +82,11 @@ dependencies:
         commit: 'sha1-b7ef57d46ece78760b4019dbc4080a1ba2a40b45'
         owner_id: 1392439
         repo_id: 553592661
+    'github/codeql-action@v4.39.7':
+        ref: 'v4.39.7'
+        commit: 'sha1-536ab0cf61cdc964bbc218ac93b5274e7c297b2c'
+        owner_id: 9919
+        repo_id: 259445878
     'ilammy/msvc-dev-cmd@v1.13.0':
         ref: 'v1.13.0'
         commit: 'sha1-0b201ec74fa43914dc39ae48a89fd1d8cb592756'

@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Jan Discussions
-    url: https://github.com/orgs/janhq/discussions/categories/q-a
-    about: Get help, discuss features & roadmap, and share your projects
+  - name: Report a security vulnerability
+    url: https://github.com/julyhq/july/security/advisories/new
+    about: Please report security issues privately, not as a public issue.
+  - name: Jan's documentation
+    url: https://jan.ai/docs
+    about: July is a fork of Jan, so most of Jan's documentation still applies.

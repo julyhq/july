@@ -1,0 +1,53 @@
+name: Model support request
+description: A model doesn't load or run correctly in July, or isn't supported yet.
+title: 'model: '
+labels: [model support]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        July runs local models with a bundled llama.cpp. New model architectures usually need a newer llama.cpp; check whether [llama.cpp supports the model](https://github.com/ggml-org/llama.cpp) yet.
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: Hugging Face repository and file, or a link.
+      placeholder: e.g. ggml-org/Qwen4-35B-A3B-GGUF, Q4_K_M
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What's the problem?
+      options:
+        - The model isn't supported yet
+        - It fails to load
+        - It loads but gives wrong or garbled output
+        - It's much slower than expected
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: llama-cpp
+    attributes:
+      label: Does it work in llama.cpp itself?
+      description: If you've tried llama-server or llama-cli, which tag (for example b12969), and did it work?
+  - type: input
+    id: version
+    attributes:
+      label: July version or commit
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: OS, GPU and backend
+      placeholder: e.g. macOS 15.2, M2 Pro 32 GB, Metal
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The relevant part of the app's logs (Settings → General → Data folder → App logs).
+      render: text
