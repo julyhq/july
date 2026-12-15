@@ -21,9 +21,9 @@ if IS_WINDOWS:
         gw = None
         logger.warning("pygetwindow not available on this system")
 
-def is_jan_running(jan_process_name="Jan-Desktop"):
+def is_jan_running(jan_process_name="July"):
     """
-    Check if Jan application is currently running
+    Check if July application is currently running
     """
     for proc in psutil.process_iter(['pid', 'name']):
         try:
@@ -33,40 +33,40 @@ def is_jan_running(jan_process_name="Jan-Desktop"):
             pass
     return False
 
-def force_close_jan(jan_process_name="Jan-Desktop"):
+def force_close_jan(jan_process_name="July"):
     """
-    Force close Jan application if it's running
+    Force close July application if it's running
     """
-    logger.info("Checking for running Jan processes...")
+    logger.info("Checking for running July processes...")
     closed_any = False
     
     for proc in psutil.process_iter(['pid', 'name']):
         try:
             if proc.info['name'] and jan_process_name.lower() in proc.info['name'].lower():
-                logger.info(f"Force closing Jan process (PID: {proc.info['pid']})")
+                logger.info(f"Force closing July process (PID: {proc.info['pid']})")
                 proc.kill()
                 closed_any = True
         except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
             pass
     
     if closed_any:
-        logger.info("Waiting for Jan processes to terminate...")
+        logger.info("Waiting for July processes to terminate...")
         time.sleep(3)  # Wait for processes to fully terminate
     else:
-        logger.info("No Jan processes found running")
+        logger.info("No July processes found running")
 
 def find_jan_window_linux():
     """
-    Find Jan window on Linux using wmctrl
+    Find July window on Linux using wmctrl
     """
     try:
         result = subprocess.run(['wmctrl', '-l'], capture_output=True, text=True, timeout=10)
         if result.returncode == 0:
             for line in result.stdout.split('\n'):
-                if 'jan' in line.lower() or 'Jan' in line:
+                if 'jan' in line.lower() or 'July' in line:
                     # Extract window ID (first column)
                     window_id = line.split()[0]
-                    logger.info(f"Found Jan window with ID: {window_id}")
+                    logger.info(f"Found July window with ID: {window_id}")
                     return window_id
     except (subprocess.TimeoutExpired, FileNotFoundError, subprocess.SubprocessError) as e:
         logger.warning(f"wmctrl command failed: {e}")
@@ -74,7 +74,7 @@ def find_jan_window_linux():
 
 def maximize_jan_window_linux():
     """
-    Maximize Jan window on Linux using wmctrl
+    Maximize July window on Linux using wmctrl
     """
     window_id = find_jan_window_linux()
     if window_id:
@@ -82,20 +82,20 @@ def maximize_jan_window_linux():
             # Maximize window using wmctrl
             subprocess.run(['wmctrl', '-i', '-r', window_id, '-b', 'add,maximized_vert,maximized_horz'], 
                          timeout=5)
-            logger.info("Jan window maximized using wmctrl")
+            logger.info("July window maximized using wmctrl")
             return True
         except (subprocess.TimeoutExpired, subprocess.SubprocessError) as e:
             logger.warning(f"Failed to maximize with wmctrl: {e}")
     
     # Fallback: Try xdotool
     try:
-        result = subprocess.run(['xdotool', 'search', '--name', 'Jan'], 
+        result = subprocess.run(['xdotool', 'search', '--name', 'July'], 
                               capture_output=True, text=True, timeout=5)
         if result.returncode == 0 and result.stdout.strip():
             window_id = result.stdout.strip().split('\n')[0]
             subprocess.run(['xdotool', 'windowactivate', window_id], timeout=5)
             subprocess.run(['xdotool', 'key', 'alt+F10'], timeout=5)  # Maximize shortcut
-            logger.info("Jan window maximized using xdotool")
+            logger.info("July window maximized using xdotool")
             return True
     except (subprocess.TimeoutExpired, FileNotFoundError, subprocess.SubprocessError) as e:
         logger.warning(f"xdotool command failed: {e}")
@@ -104,13 +104,13 @@ def maximize_jan_window_linux():
 
 def find_jan_window_macos():
     """
-    Find Jan window on macOS using AppleScript
+    Find July window on macOS using AppleScript
     """
     try:
-        # AppleScript to find Jan window
+        # AppleScript to find July window
         script = '''
         tell application "System Events"
-            set janApps to (every process whose name contains "Jan")
+            set janApps to (every process whose name contains "July")
             if length of janApps > 0 then
                 return name of first item of janApps
             else
@@ -122,7 +122,7 @@ def find_jan_window_macos():
                               capture_output=True, text=True, timeout=10)
         if result.returncode == 0 and result.stdout.strip():
             app_name = result.stdout.strip()
-            logger.info(f"Found Jan app: {app_name}")
+            logger.info(f"Found July app: {app_name}")
             return app_name
     except (subprocess.TimeoutExpired, FileNotFoundError, subprocess.SubprocessError) as e:
         logger.warning(f"AppleScript command failed: {e}")
@@ -130,7 +130,7 @@ def find_jan_window_macos():
 
 def maximize_jan_window_macos():
     """
-    Maximize Jan window on macOS using AppleScript
+    Maximize July window on macOS using AppleScript
     """
     app_name = find_jan_window_macos()
     if app_name:
@@ -148,7 +148,7 @@ def maximize_jan_window_macos():
             '''
             result = subprocess.run(['osascript', '-e', script], timeout=10)
             if result.returncode == 0:
-                logger.info("Jan window maximized using AppleScript")
+                logger.info("July window maximized using AppleScript")
                 return True
         except (subprocess.TimeoutExpired, subprocess.SubprocessError) as e:
             logger.warning(f"Failed to maximize with AppleScript: {e}")
@@ -167,7 +167,7 @@ def maximize_jan_window_macos():
 
 def maximize_jan_window():
     """
-    Find and maximize Jan window (cross-platform)
+    Find and maximize July window (cross-platform)
     """
     try:
         # Wait a bit for window to appear
@@ -180,13 +180,13 @@ def maximize_jan_window():
             return maximize_jan_window_macos()
         
         elif IS_WINDOWS and gw:
-            # Method 1: Try to find window by title containing "Jan"
-            windows = gw.getWindowsWithTitle("Jan")
+            # Method 1: Try to find window by title containing "July"
+            windows = gw.getWindowsWithTitle("July")
             if windows:
                 jan_window = windows[0]
-                logger.info(f"Found Jan window: {jan_window.title}")
+                logger.info(f"Found July window: {jan_window.title}")
                 jan_window.maximize()
-                logger.info("Jan window maximized using pygetwindow")
+                logger.info("July window maximized using pygetwindow")
                 return True
         
         # Fallback methods for both platforms
@@ -199,7 +199,7 @@ def maximize_jan_window():
         return True
         
     except Exception as e:
-        logger.warning(f"Could not maximize Jan window: {e}")
+        logger.warning(f"Could not maximize July window: {e}")
         
         # Method 3: Platform-specific fallback
         try:
@@ -211,7 +211,7 @@ def maximize_jan_window():
                 pyautogui.hotkey('alt', 'F10')
             elif IS_MACOS:
                 logger.info("Trying macOS specific maximize")
-                pyautogui.hotkey('cmd', 'tab')  # Switch to Jan if it's running
+                pyautogui.hotkey('cmd', 'tab')  # Switch to July if it's running
                 time.sleep(0.5)
             return True
         except Exception as e2:
@@ -220,27 +220,27 @@ def maximize_jan_window():
 
 def start_jan_app(jan_app_path=None):
     """
-    Start Jan application in maximized window (cross-platform)
+    Start July application in maximized window (cross-platform)
     """
     # Set default path based on platform
     if jan_app_path is None:
         if IS_WINDOWS:
-            jan_app_path = os.path.expanduser(r"~\AppData\Local\Programs\jan\Jan-Desktop.exe")
+            jan_app_path = os.path.join(os.environ.get("LOCALAPPDATA", ""), "July", "July.exe")
         elif IS_LINUX:
-            jan_app_path = "/usr/bin/Jan-Desktop"  # Jan-Desktop-nightly on nightly
+            jan_app_path = "/usr/bin/July"  # July-nightly on nightly
         elif IS_MACOS:
-            jan_app_path = "/Applications/Jan.app/Contents/MacOS/Jan-Desktop"  # Default macOS path
+            jan_app_path = "/Applications/July.app/Contents/MacOS/July"  # Default macOS path
         else:
             raise NotImplementedError(f"Platform {platform.system()} not supported")
     
-    logger.info(f"Starting Jan application from: {jan_app_path}")
+    logger.info(f"Starting July application from: {jan_app_path}")
     
     if not os.path.exists(jan_app_path):
-        logger.error(f"Jan executable not found at: {jan_app_path}")
-        raise FileNotFoundError(f"Jan app not found at {jan_app_path}")
+        logger.error(f"July executable not found at: {jan_app_path}")
+        raise FileNotFoundError(f"July app not found at {jan_app_path}")
     
     try:
-        # Start the Jan application
+        # Start the July application
         if IS_WINDOWS:
             subprocess.Popen([jan_app_path], shell=True)
         elif IS_LINUX:
@@ -249,9 +249,9 @@ def start_jan_app(jan_app_path=None):
             subprocess.Popen([jan_app_path], env=env)
         elif IS_MACOS:
             # On macOS, use 'open' command to launch .app bundle properly
-            if jan_app_path.endswith('.app/Contents/MacOS/Jan'):
+            if jan_app_path.endswith('.app/Contents/MacOS/July'):
                 # Use the .app bundle path instead
-                app_bundle = jan_app_path.replace('/Contents/MacOS/Jan', '')
+                app_bundle = jan_app_path.replace('/Contents/MacOS/July', '')
                 subprocess.Popen(['open', app_bundle])
             elif jan_app_path.endswith('.app'):
                 # Direct .app bundle
@@ -265,25 +265,25 @@ def start_jan_app(jan_app_path=None):
                 subprocess.Popen([jan_app_path])
         else:
             raise NotImplementedError(f"Platform {platform.system()} not supported")
-        logger.info("Jan application started")
+        logger.info("July application started")
         
         # Wait for app to fully load
-        logger.info("Waiting for Jan application to initialize...")
+        logger.info("Waiting for July application to initialize...")
         time.sleep(5)
         
         # Try to maximize the window
         if maximize_jan_window():
-            logger.info("Jan application maximized successfully")
+            logger.info("July application maximized successfully")
         else:
-            logger.warning("Could not maximize Jan application window")
+            logger.warning("Could not maximize July application window")
         
         # Wait a bit more after maximizing
         time.sleep(10)
-        logger.info("Jan application should be ready, waiting for additional setup...")
+        logger.info("July application should be ready, waiting for additional setup...")
         time.sleep(10)  # Additional wait to ensure everything is ready
         
     except Exception as e:
-        logger.error(f"Error starting Jan application: {e}")
+        logger.error(f"Error starting July application: {e}")
         raise
 
 def scan_test_files(tests_dir="tests"):

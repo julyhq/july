@@ -50,41 +50,40 @@ def get_computer_config():
         }
 
 def get_default_jan_path():
-    """Get default Jan app path based on OS"""
+    """Get default July app path based on OS"""
     if IS_WINDOWS:
-        # The installed executable is Jan-Desktop.exe, or Jan-Desktop-<channel>.exe
-        # on nightly and beta (see .github/scripts/rename-tauri-app.sh and
-        # autoqa/scripts/windows_install.ps1).
+        # The installed executable is July.exe, or July-<channel>.exe on
+        # nightly and beta (see .github/scripts/rename-tauri-app.sh). The NSIS
+        # installer's folder name isn't pinned in July's config, so both places
+        # Tauri installers use are listed.
+        local = os.environ.get('LOCALAPPDATA', '')
         possible_paths = [
-            os.path.expanduser(r"~\AppData\Local\Programs\jan\Jan-Desktop.exe"),
-            os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Programs', 'jan', 'Jan-Desktop.exe'),
-            os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Programs', 'jan-nightly', 'Jan-Desktop-nightly.exe'),
-            os.path.join(os.environ.get('APPDATA', ''), 'jan', 'Jan-Desktop.exe'),
-            r"C:\Program Files\jan\Jan-Desktop.exe",
-            r"C:\Program Files (x86)\jan\Jan-Desktop.exe"
+            os.path.join(local, 'July', 'July.exe'),
+            os.path.join(local, 'Programs', 'July', 'July.exe'),
+            os.path.join(local, 'July-nightly', 'July-nightly.exe'),
+            os.path.join(local, 'Programs', 'July-nightly', 'July-nightly.exe'),
+            r"C:\Program Files\July\July.exe",
         ]
 
     elif IS_LINUX:
-        # The .deb and AppImage install the binary as Jan-Desktop, or
-        # Jan-Desktop-nightly on nightly (see autoqa/scripts/run_tests.sh).
+        # The .deb installs the binary as July, or July-nightly on nightly.
         possible_paths = [
-            "/usr/bin/Jan-Desktop",
-            "/usr/bin/Jan-Desktop-nightly",
-            "/usr/local/bin/Jan-Desktop",
-            "/opt/Jan/Jan-Desktop"
+            "/usr/bin/July",
+            "/usr/bin/July-nightly",
+            "/usr/local/bin/July",
         ]
 
     elif IS_MACOS:
         # productName names the .app, mainBinaryName names the executable inside it.
         possible_paths = [
-            "/Applications/Jan.app/Contents/MacOS/Jan-Desktop",
-            os.path.expanduser("~/Applications/Jan.app/Contents/MacOS/Jan-Desktop"),
-            "/Applications/Jan-nightly.app/Contents/MacOS/Jan-Desktop-nightly"
+            "/Applications/July.app/Contents/MacOS/July",
+            os.path.expanduser("~/Applications/July.app/Contents/MacOS/July"),
+            "/Applications/July-nightly.app/Contents/MacOS/July-nightly",
         ]
 
     else:
         # Unknown platform
-        return "jan"
+        return "July"
 
     # Return first existing path, or the most likely default
     for path in possible_paths:
@@ -167,8 +166,8 @@ Examples:
   # Run with ReportPortal integration
   python main.py --enable-reportportal --rp-token YOUR_TOKEN
   
-  # Run with custom Jan app path
-  python main.py --jan-app-path "C:/Custom/Path/Jan-Desktop.exe"
+  # Run with custom July app path
+  python main.py --jan-app-path "C:/Custom/Path/July.exe"
   
   # Run with different model
   python main.py --model-name "gpt-4" --model-base-url "https://api.openai.com/v1"
@@ -178,7 +177,7 @@ Examples:
         """
     )
     
-    # Get default Jan path
+    # Get default July path
     default_jan_path = get_default_jan_path()
     
     # Computer server arguments
@@ -219,18 +218,18 @@ Examples:
         help='Custom launch name for ReportPortal (env: LAUNCH_NAME, default: auto-generated with timestamp)'
     )
     
-    # Jan app arguments
-    jan_group = parser.add_argument_group('Jan Application Configuration')
+    # July app arguments
+    jan_group = parser.add_argument_group('July Application Configuration')
     jan_group.add_argument(
         '--jan-app-path',
         default=os.getenv('JAN_APP_PATH', default_jan_path),
-        help=f'Path to Jan application executable (env: JAN_APP_PATH, default: auto-detected or {default_jan_path})'
+        help=f'Path to July application executable (env: JAN_APP_PATH, default: auto-detected or {default_jan_path})'
     )
     jan_group.add_argument(
         '--jan-process-name',
-        default=os.getenv('JAN_PROCESS_NAME', 'Jan-Desktop'),
-        help='Jan process name for monitoring, matched as a substring (env: JAN_PROCESS_NAME, '
-             'default: %(default)s, which also matches Jan-Desktop-nightly)'
+        default=os.getenv('JAN_PROCESS_NAME', 'July'),
+        help='July process name for monitoring, matched as a substring (env: JAN_PROCESS_NAME, '
+             'default: %(default)s, which also matches July-nightly)'
     )
     
     # Model/Agent arguments
@@ -319,9 +318,9 @@ async def main():
         logger.info(f"Tests directory: {args.tests_dir}")
         logger.info(f"Max turns per test: {args.max_turns}")
         logger.info(f"Delay between tests: {args.delay_between_tests}s")
-        logger.info(f"Jan app path: {args.jan_app_path}")
-        logger.info(f"Jan app exists: {os.path.exists(args.jan_app_path)}")
-        logger.info(f"Jan process name: {args.jan_process_name}")
+        logger.info(f"July app path: {args.jan_app_path}")
+        logger.info(f"July app exists: {os.path.exists(args.jan_app_path)}")
+        logger.info(f"July process name: {args.jan_process_name}")
         logger.info(f"Model: {args.model_name}")
         logger.info(f"Model URL: {args.model_base_url}")
         logger.info(f"Model provider: {args.model_provider}")

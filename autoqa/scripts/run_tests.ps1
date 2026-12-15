@@ -9,7 +9,7 @@ param(
 
 Write-Host "Starting Auto QA Tests..."
 
-Write-Host "Jan app path: $JanAppPath"
+Write-Host "July app path: $JanAppPath"
 Write-Host "Process name: $ProcessName"
 Write-Host "Current working directory: $(Get-Location)"
 Write-Host "Contents of current directory:"

@@ -3,42 +3,39 @@
 
 IS_NIGHTLY="$1"
 
+. "$(dirname "$0")/cleanup_guard.sh"
+
 echo "Cleaning up after tests..."
 
-# Kill any running Jan processes (both regular and nightly)
-pkill -f "Jan" || true
-pkill -f "jan" || true
-pkill -f "Jan-nightly" || true
-pkill -f "jan-nightly" || true
+# Stop July (regular and nightly). Exact names, so nothing else is matched.
+pkill -x July || true
+pkill -x July-nightly || true
+pkill -f jan-llama-worker || true  # -x would miss it on Linux, which truncates names to 15 characters
 
-# Remove Jan data folders (both regular and nightly)
-rm -rf ~/.config/Jan
-rm -rf ~/.config/Jan-nightly
-rm -rf ~/.local/share/Jan
-rm -rf ~/.local/share/Jan-nightly
-rm -rf ~/.cache/jan
-rm -rf ~/.cache/jan-nightly
-rm -rf ~/.local/share/jan-nightly.ai.app
-rm -rf ~/.local/share/jan.ai.app
+# Remove July's data folders (regular and nightly)
+rm -rf ~/.local/share/July ~/.local/share/July-nightly
+rm -rf ~/.local/share/io.github.julyhq.July ~/.local/share/io.github.julyhq.July.nightly
+rm -rf ~/.config/io.github.julyhq.July ~/.config/io.github.julyhq.July.nightly
+rm -rf ~/.cache/io.github.julyhq.July ~/.cache/io.github.julyhq.July.nightly
 
-# Try to uninstall Jan app
+# Uninstall the package
 if [ "$IS_NIGHTLY" = "true" ]; then
-    PACKAGE_NAME="jan-nightly"
+    PACKAGE_NAME="july-nightly"
 else
-    PACKAGE_NAME="jan"
+    PACKAGE_NAME="july"
 fi
 
 echo "Attempting to uninstall package: $PACKAGE_NAME"
 
-if dpkg -l | grep -q "$PACKAGE_NAME"; then
+if dpkg -s "$PACKAGE_NAME" >/dev/null 2>&1; then
     echo "Found package $PACKAGE_NAME, uninstalling..."
     sudo dpkg -r "$PACKAGE_NAME" || true
     sudo apt-get autoremove -y || true
 else
-    echo "Package $PACKAGE_NAME not found in dpkg list"
+    echo "Package $PACKAGE_NAME is not installed"
 fi
 
-# Clean up downloaded installer
-rm -f "/tmp/jan-installer.deb"
+# Clean up the downloaded installer
+rm -f "/tmp/july-installer.deb"
 
 echo "Cleanup completed"

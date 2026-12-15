@@ -1,22 +1,19 @@
 #!/bin/bash
-# Ubuntu cleanup script for Jan app
+# Ubuntu cleanup script for the July app
 
-echo "Cleaning existing Jan installations..."
+. "$(dirname "$0")/cleanup_guard.sh"
 
-# Remove Jan data folders (both regular and nightly)
-rm -rf ~/.config/Jan
-rm -rf ~/.config/Jan-nightly
-rm -rf ~/.local/share/Jan
-rm -rf ~/.local/share/Jan-nightly
-rm -rf ~/.cache/jan
-rm -rf ~/.cache/jan-nightly
-rm -rf ~/.local/share/jan-nightly.ai.app
-rm -rf ~/.local/share/jan.ai.app
+echo "Cleaning existing July installations..."
 
-# Kill any running Jan processes (both regular and nightly)
-pkill -f "Jan" || true
-pkill -f "jan" || true
-pkill -f "Jan-nightly" || true
-pkill -f "jan-nightly" || true
+# Stop July (regular and nightly). Exact names, so nothing else is matched.
+pkill -x July || true
+pkill -x July-nightly || true
+pkill -f jan-llama-worker || true  # -x would miss it on Linux, which truncates names to 15 characters
 
-echo "Jan cleanup completed"
+# Remove July's data folders (regular and nightly)
+rm -rf ~/.local/share/July ~/.local/share/July-nightly
+rm -rf ~/.local/share/io.github.julyhq.July ~/.local/share/io.github.julyhq.July.nightly
+rm -rf ~/.config/io.github.julyhq.July ~/.config/io.github.julyhq.July.nightly
+rm -rf ~/.cache/io.github.julyhq.July ~/.cache/io.github.julyhq.July.nightly
+
+echo "July cleanup completed"

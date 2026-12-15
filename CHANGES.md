@@ -29,6 +29,7 @@ This file summarises the changes. The git history is the complete record.
 - The interface, its translations, the default assistant, the agent's identity and git author, the name July gives MCP servers and the local API server's description say July instead of Jan. Model names such as Jan V3.5 and links to Jan's documentation are unchanged.
 - The contributing guides point to July's repository, issues and `master` branch, and no longer link to Jan's Discord or say that signed commits are required.
 - `LICENSE` (also bundled with the app) is titled July and says July is a modified version of Jan. Menlo Research's copyright and attribution lines are unchanged.
+- `autoqa`, the end-to-end runner, installs, starts and removes July instead of Jan. Its cleanup scripts only touch July's app and data folders, and refuse to run outside CI unless `AUTOQA_ALLOW_CLEANUP=1` is set.
 
 ### Privacy
 

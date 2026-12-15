@@ -16,7 +16,7 @@ from reportportal_client.helpers import timestamp
 logger = logging.getLogger(__name__)
 
 async def run_single_test_with_timeout(computer, test_data, rp_client, launch_id, max_turns=30, 
-                                     jan_app_path=None, jan_process_name="Jan-Desktop", agent_config=None, 
+                                     jan_app_path=None, jan_process_name="July", agent_config=None, 
                                      enable_reportportal=False):
     """
     Run a single test case with turn count monitoring, forced stop, and screen recording
@@ -79,12 +79,12 @@ async def run_single_test_with_timeout(computer, test_data, rp_client, launch_id
     recorder = ScreenRecorder(video_path, fps=10)
     
     try:
-        # Step 1: Check and force close Jan app if running
+        # Step 1: Check and force close July app if running
         if is_jan_running(jan_process_name):
-            logger.info("Jan application is running, force closing...")
+            logger.info("July application is running, force closing...")
             force_close_jan(jan_process_name)
         
-        # Step 2: Start Jan app in maximized mode
+        # Step 2: Start July app in maximized mode
         if jan_app_path:
             start_jan_app(jan_app_path)
         else:
@@ -314,7 +314,7 @@ async def run_single_test_with_timeout(computer, test_data, rp_client, launch_id
             if not enable_reportportal:
                 logger.warning(f"[INFO] LOCAL RESULT: {path} - {final_status} ({status_message})")
         
-        # Step 9: Always force close Jan app after test completion
+        # Step 9: Always force close July app after test completion
         logger.info(f"Cleaning up after test: {path}")
         force_close_jan(jan_process_name)
         

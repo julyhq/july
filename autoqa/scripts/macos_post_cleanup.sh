@@ -1,38 +1,35 @@
 #!/bin/bash
-# macOS post-test cleanup script
+# macOS post-test cleanup script for the July app
+
+. "$(dirname "$0")/cleanup_guard.sh"
 
 echo "Cleaning up after tests..."
 
-# Kill any running Jan processes (both regular and nightly)
-pkill -f "Jan" || true
-pkill -f "jan" || true
-pkill -f "Jan-nightly" || true
-pkill -f "jan-nightly" || true
+# Stop July (regular and nightly). Exact names, so nothing else is matched.
+pkill -x July || true
+pkill -x July-nightly || true
+pkill -x jan-llama-worker || true
 
-# Remove Jan app directories
-rm -rf /Applications/Jan.app
-rm -rf /Applications/Jan-nightly.app
-rm -rf ~/Applications/Jan.app
-rm -rf ~/Applications/Jan-nightly.app
+# Remove the app
+rm -rf /Applications/July.app /Applications/July-nightly.app
+rm -rf ~/Applications/July.app ~/Applications/July-nightly.app
 
-# Remove Jan data folders (both regular and nightly)
-rm -rf ~/Library/Application\ Support/Jan
-rm -rf ~/Library/Application\ Support/Jan-nightly
-rm -rf ~/Library/Application\ Support/jan.ai.app
-rm -rf ~/Library/Application\ Support/jan-nightly.ai.app
-rm -rf ~/Library/Preferences/jan.*
-rm -rf ~/Library/Preferences/jan-nightly.*
-rm -rf ~/Library/Caches/jan.*
-rm -rf ~/Library/Caches/jan-nightly.*
-rm -rf ~/Library/Caches/jan.ai.app
-rm -rf ~/Library/Caches/jan-nightly.ai.app
-rm -rf ~/Library/WebKit/jan.ai.app
-rm -rf ~/Library/WebKit/jan-nightly.ai.app
-rm -rf ~/Library/Saved\ Application\ State/jan.ai.app
-rm -rf ~/Library/Saved\ Application\ State/jan-nightly.ai.app
+# Remove July's data folders (regular and nightly)
+rm -rf ~/Library/Application\ Support/July
+rm -rf ~/Library/Application\ Support/July-nightly
+rm -rf ~/Library/Application\ Support/io.github.julyhq.July
+rm -rf ~/Library/Application\ Support/io.github.julyhq.July.nightly
+rm -rf ~/Library/Caches/io.github.julyhq.July
+rm -rf ~/Library/Caches/io.github.julyhq.July.nightly
+rm -rf ~/Library/WebKit/io.github.julyhq.July
+rm -rf ~/Library/WebKit/io.github.julyhq.July.nightly
+rm -rf ~/Library/Preferences/io.github.julyhq.July.plist
+rm -rf ~/Library/Preferences/io.github.julyhq.July.nightly.plist
+rm -rf ~/Library/Saved\ Application\ State/io.github.julyhq.July.savedState
+rm -rf ~/Library/Saved\ Application\ State/io.github.julyhq.July.nightly.savedState
 
-# Clean up downloaded installer
-rm -f "/tmp/jan-installer.dmg"
-rm -rf "/tmp/jan-mount"
+# Clean up the downloaded installer
+rm -f "/tmp/july-installer.dmg"
+rm -rf "/tmp/july-mount"
 
 echo "Cleanup completed"

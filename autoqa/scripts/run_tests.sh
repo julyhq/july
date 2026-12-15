@@ -8,7 +8,7 @@ PLATFORM="$4"
 
 echo "Starting Auto QA Tests..."
 echo "Platform: $PLATFORM"
-echo "Jan app path: $JAN_APP_PATH"
+echo "July app path: $JAN_APP_PATH"
 echo "Process name: $PROCESS_NAME"
 
 # Platform-specific setup
@@ -31,22 +31,22 @@ if [ "$PLATFORM" = "ubuntu" ]; then
         exit 1
     }
 
-    # Make Jan executable if needed
-    if [ -f "/usr/bin/Jan-Desktop-nightly" ]; then
-        sudo chmod +x /usr/bin/Jan-Desktop-nightly
+    # Make July executable if needed
+    if [ -f "/usr/bin/July-nightly" ]; then
+        sudo chmod +x /usr/bin/July-nightly
     fi
-    if [ -f "/usr/bin/Jan-Desktop" ]; then
-        sudo chmod +x /usr/bin/Jan-Desktop
+    if [ -f "/usr/bin/July" ]; then
+        sudo chmod +x /usr/bin/July
     fi
 fi
 
 # macOS specific setup
 if [ "$PLATFORM" = "macos" ]; then
-    # Verify Jan app path
+    # Verify July app path
     if [ ! -f "$JAN_APP_PATH" ]; then
-        echo "❌ Jan app not found at: $JAN_APP_PATH"
+        echo "❌ July app not found at: $JAN_APP_PATH"
         echo "Available files in /Applications:"
-        ls -la /Applications/ | grep -i jan || echo "No Jan apps found"
+        ls -la /Applications/ | grep -i july || echo "No July apps found"
         exit 1
     fi
 fi

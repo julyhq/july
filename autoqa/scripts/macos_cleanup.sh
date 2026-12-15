@@ -1,34 +1,31 @@
 #!/bin/bash
-# macOS cleanup script for Jan app
+# macOS cleanup script for the July app
 
-echo "Cleaning existing Jan installations..."
+. "$(dirname "$0")/cleanup_guard.sh"
 
-# Kill any running Jan processes (both regular and nightly)
-pkill -f "Jan" || true
-pkill -f "jan" || true
-pkill -f "Jan-nightly" || true
-pkill -f "jan-nightly" || true
+echo "Cleaning existing July installations..."
 
-# Remove Jan app directories
-rm -rf /Applications/Jan.app
-rm -rf /Applications/Jan-nightly.app
-rm -rf ~/Applications/Jan.app
-rm -rf ~/Applications/Jan-nightly.app
+# Stop July (regular and nightly). Exact names, so nothing else is matched.
+pkill -x July || true
+pkill -x July-nightly || true
+pkill -x jan-llama-worker || true
 
-# Remove Jan data folders (both regular and nightly)
-rm -rf ~/Library/Application\ Support/Jan
-rm -rf ~/Library/Application\ Support/Jan-nightly
-rm -rf ~/Library/Application\ Support/jan.ai.app
-rm -rf ~/Library/Application\ Support/jan-nightly.ai.app
-rm -rf ~/Library/Preferences/jan.*
-rm -rf ~/Library/Preferences/jan-nightly.*
-rm -rf ~/Library/Caches/jan.*
-rm -rf ~/Library/Caches/jan-nightly.*
-rm -rf ~/Library/Caches/jan.ai.app
-rm -rf ~/Library/Caches/jan-nightly.ai.app
-rm -rf ~/Library/WebKit/jan.ai.app
-rm -rf ~/Library/WebKit/jan-nightly.ai.app
-rm -rf ~/Library/Saved\ Application\ State/jan.ai.app
-rm -rf ~/Library/Saved\ Application\ State/jan-nightly.ai.app
+# Remove the app
+rm -rf /Applications/July.app /Applications/July-nightly.app
+rm -rf ~/Applications/July.app ~/Applications/July-nightly.app
 
-echo "Jan cleanup completed"
+# Remove July's data folders (regular and nightly)
+rm -rf ~/Library/Application\ Support/July
+rm -rf ~/Library/Application\ Support/July-nightly
+rm -rf ~/Library/Application\ Support/io.github.julyhq.July
+rm -rf ~/Library/Application\ Support/io.github.julyhq.July.nightly
+rm -rf ~/Library/Caches/io.github.julyhq.July
+rm -rf ~/Library/Caches/io.github.julyhq.July.nightly
+rm -rf ~/Library/WebKit/io.github.julyhq.July
+rm -rf ~/Library/WebKit/io.github.julyhq.July.nightly
+rm -rf ~/Library/Preferences/io.github.julyhq.July.plist
+rm -rf ~/Library/Preferences/io.github.julyhq.July.nightly.plist
+rm -rf ~/Library/Saved\ Application\ State/io.github.julyhq.July.savedState
+rm -rf ~/Library/Saved\ Application\ State/io.github.julyhq.July.nightly.savedState
+
+echo "July cleanup completed"

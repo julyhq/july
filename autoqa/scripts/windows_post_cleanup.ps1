@@ -7,94 +7,52 @@ param(
 
 Write-Host "Cleaning up after tests..."
 
-# Kill any running Jan processes (both regular and nightly)
-Get-Process -Name "Jan" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-Get-Process -Name "jan" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-Get-Process -Name "Jan-nightly" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-Get-Process -Name "jan-nightly" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-
-# Remove Jan data folders (both regular and nightly)
-$janAppData = "$env:APPDATA\Jan"
-$janNightlyAppData = "$env:APPDATA\Jan-nightly"
-$janLocalAppData = "$env:LOCALAPPDATA\jan.ai.app"
-$janNightlyLocalAppData = "$env:LOCALAPPDATA\jan-nightly.ai.app"
-$janProgramsPath = "$env:LOCALAPPDATA\Programs\Jan"
-$janNightlyProgramsPath = "$env:LOCALAPPDATA\Programs\Jan-nightly"
-
-if (Test-Path $janAppData) {
-    Write-Host "Removing $janAppData"
-    Remove-Item -Path $janAppData -Recurse -Force -ErrorAction SilentlyContinue
+# This deletes July's app and every July data folder, so it runs only on a CI
+# runner, or when AUTOQA_ALLOW_CLEANUP=1 says this machine's July data may go.
+if ($env:GITHUB_ACTIONS -ne "true" -and $env:AUTOQA_ALLOW_CLEANUP -ne "1") {
+    Write-Error "Refusing to clean up: this deletes July and all its data. Set AUTOQA_ALLOW_CLEANUP=1 to allow it outside CI."
+    exit 1
 }
 
-if (Test-Path $janNightlyAppData) {
-    Write-Host "Removing $janNightlyAppData"
-    Remove-Item -Path $janNightlyAppData -Recurse -Force -ErrorAction SilentlyContinue
+# Stop July (regular and nightly). Exact names, so nothing else is matched.
+foreach ($name in @("July", "July-nightly", "jan-llama-worker")) {
+    Get-Process -Name $name -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 
-if (Test-Path $janLocalAppData) {
-    Write-Host "Removing $janLocalAppData"
-    Remove-Item -Path $janLocalAppData -Recurse -Force -ErrorAction SilentlyContinue
-}
-
-if (Test-Path $janNightlyLocalAppData) {
-    Write-Host "Removing $janNightlyLocalAppData"
-    Remove-Item -Path $janNightlyLocalAppData -Recurse -Force -ErrorAction SilentlyContinue
-}
-
-if (Test-Path $janProgramsPath) {
-    Write-Host "Removing $janProgramsPath"
-    Remove-Item -Path $janProgramsPath -Recurse -Force -ErrorAction SilentlyContinue
-}
-
-if (Test-Path $janNightlyProgramsPath) {
-    Write-Host "Removing $janNightlyProgramsPath"
-    Remove-Item -Path $janNightlyProgramsPath -Recurse -Force -ErrorAction SilentlyContinue
-}
-
-# Remove Jan extensions folder
-$janExtensionsPath = "$env:USERPROFILE\jan\extensions"
-if (Test-Path $janExtensionsPath) {
-    Write-Host "Removing $janExtensionsPath"
-    Remove-Item -Path $janExtensionsPath -Recurse -Force -ErrorAction SilentlyContinue
-}
-
-# Try to uninstall Jan app silently
-try {
-    $isNightly = [System.Convert]::ToBoolean($IsNightly)
-
-    # Determine uninstaller path based on nightly flag
-    if ($isNightly) {
-        $uninstallerPath = "$env:LOCALAPPDATA\Programs\jan-nightly\uninstall.exe"
-        $installPath = "$env:LOCALAPPDATA\Programs\jan-nightly"
-    } else {
-        $uninstallerPath = "$env:LOCALAPPDATA\Programs\jan\uninstall.exe"
-        $installPath = "$env:LOCALAPPDATA\Programs\jan"
+# Remove July's data folders (regular and nightly)
+$dataFolders = @(
+    "$env:APPDATA\July",
+    "$env:APPDATA\July-nightly",
+    "$env:APPDATA\io.github.julyhq.July",
+    "$env:APPDATA\io.github.julyhq.July.nightly",
+    "$env:LOCALAPPDATA\io.github.julyhq.July",
+    "$env:LOCALAPPDATA\io.github.julyhq.July.nightly"
+)
+foreach ($folder in $dataFolders) {
+    if (Test-Path $folder) {
+        Write-Host "Removing $folder"
+        Remove-Item -Path $folder -Recurse -Force -ErrorAction SilentlyContinue
     }
+}
 
-    Write-Host "Looking for uninstaller at: $uninstallerPath"
-
+# Uninstall July silently. The NSIS installer's folder name isn't pinned in
+# July's config, so look in both places Tauri installers use.
+$isNightly = [System.Convert]::ToBoolean($IsNightly)
+$product = if ($isNightly) { "July-nightly" } else { "July" }
+foreach ($installPath in @("$env:LOCALAPPDATA\$product", "$env:LOCALAPPDATA\Programs\$product")) {
+    $uninstallerPath = "$installPath\uninstall.exe"
     if (Test-Path $uninstallerPath) {
-        Write-Host "Found uninstaller, attempting silent uninstall..."
+        Write-Host "Running $uninstallerPath silently..."
         Start-Process -FilePath $uninstallerPath -ArgumentList "/S" -Wait -NoNewWindow -ErrorAction SilentlyContinue
-        Write-Host "Uninstall completed"
-    } else {
-        Write-Host "No uninstaller found, attempting manual cleanup..."
-
-        if (Test-Path $installPath) {
-            Write-Host "Removing installation directory: $installPath"
-            Remove-Item -Path $installPath -Recurse -Force -ErrorAction SilentlyContinue
-        }
     }
-
-    Write-Host "Jan app cleanup completed"
-}
-catch {
-    Write-Warning "Failed to uninstall Jan app cleanly: $_"
-    Write-Host "Manual cleanup may be required"
+    if (Test-Path $installPath) {
+        Write-Host "Removing installation directory: $installPath"
+        Remove-Item -Path $installPath -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }
 
-# Clean up downloaded installer
-$installerPath = "$env:TEMP\jan-installer.exe"
+# Clean up the downloaded installer
+$installerPath = "$env:TEMP\july-installer.exe"
 if (Test-Path $installerPath) {
     Remove-Item -Path $installerPath -Force -ErrorAction SilentlyContinue
 }

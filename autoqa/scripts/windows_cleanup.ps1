@@ -1,50 +1,38 @@
 #!/usr/bin/env pwsh
-# Windows cleanup script for Jan app
+# Windows cleanup script for the July app
 
 param(
     [string]$IsNightly = "false"
 )
 
-Write-Host "Cleaning existing Jan installations..."
+Write-Host "Cleaning existing July installations..."
 
-# Remove Jan data folders (both regular and nightly)
-$janAppData = "$env:APPDATA\Jan"
-$janNightlyAppData = "$env:APPDATA\Jan-nightly"
-$janLocalAppData = "$env:LOCALAPPDATA\jan.ai.app"
-$janNightlyLocalAppData = "$env:LOCALAPPDATA\jan-nightly.ai.app"
-
-if (Test-Path $janAppData) {
-    Write-Host "Removing $janAppData"
-    Remove-Item -Path $janAppData -Recurse -Force -ErrorAction SilentlyContinue
+# This deletes July's app and every July data folder, so it runs only on a CI
+# runner, or when AUTOQA_ALLOW_CLEANUP=1 says this machine's July data may go.
+if ($env:GITHUB_ACTIONS -ne "true" -and $env:AUTOQA_ALLOW_CLEANUP -ne "1") {
+    Write-Error "Refusing to clean up: this deletes July and all its data. Set AUTOQA_ALLOW_CLEANUP=1 to allow it outside CI."
+    exit 1
 }
 
-if (Test-Path $janNightlyAppData) {
-    Write-Host "Removing $janNightlyAppData"
-    Remove-Item -Path $janNightlyAppData -Recurse -Force -ErrorAction SilentlyContinue
+# Stop July (regular and nightly). Exact names, so nothing else is matched.
+foreach ($name in @("July", "July-nightly", "jan-llama-worker")) {
+    Get-Process -Name $name -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 
-if (Test-Path $janLocalAppData) {
-    Write-Host "Removing $janLocalAppData"
-    Remove-Item -Path $janLocalAppData -Recurse -Force -ErrorAction SilentlyContinue
+# Remove July's data folders (regular and nightly)
+$dataFolders = @(
+    "$env:APPDATA\July",
+    "$env:APPDATA\July-nightly",
+    "$env:APPDATA\io.github.julyhq.July",
+    "$env:APPDATA\io.github.julyhq.July.nightly",
+    "$env:LOCALAPPDATA\io.github.julyhq.July",
+    "$env:LOCALAPPDATA\io.github.julyhq.July.nightly"
+)
+foreach ($folder in $dataFolders) {
+    if (Test-Path $folder) {
+        Write-Host "Removing $folder"
+        Remove-Item -Path $folder -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }
 
-if (Test-Path $janNightlyLocalAppData) {
-    Write-Host "Removing $janNightlyLocalAppData"
-    Remove-Item -Path $janNightlyLocalAppData -Recurse -Force -ErrorAction SilentlyContinue
-}
-
-
-# Kill any running Jan processes (both regular and nightly)
-Get-Process -Name "Jan" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-Get-Process -Name "jan" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-Get-Process -Name "Jan-nightly" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-Get-Process -Name "jan-nightly" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-
-# Remove Jan extensions folder
-$janExtensionsPath = "$env:USERPROFILE\jan\extensions"
-if (Test-Path $janExtensionsPath) {
-    Write-Host "Removing $janExtensionsPath"
-    Remove-Item -Path $janExtensionsPath -Recurse -Force -ErrorAction SilentlyContinue
-}
-
-Write-Host "Jan cleanup completed"
+Write-Host "July cleanup completed"

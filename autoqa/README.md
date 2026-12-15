@@ -1,10 +1,10 @@
 # E2E Test Runner with ReportPortal Integration
 
-🚀 An automated end-to-end test runner for Jan application with ReportPortal integration, screen recording, and comprehensive test monitoring.
+🚀 An automated end-to-end test runner for July application with ReportPortal integration, screen recording, and comprehensive test monitoring.
 
 ## Features
 
-- ✅ **Automated Jan App Testing**: Automatically starts/stops Jan application
+- ✅ **Automated July App Testing**: Automatically starts/stops July application
 - 🖥️ **Auto Computer Server**: Automatically starts computer server in background
 - 📹 **Screen Recording**: Records test execution for debugging
 - 📊 **ReportPortal Integration**: Optional test results upload to ReportPortal
@@ -16,7 +16,7 @@
 ## Prerequisites
 
 - Python 3.11+ (CI runs 3.13; `cua-computer~=0.3.5` in `requirements.txt` requires 3.11)
-- Jan application installed
+- July application installed
 - Windows Sandbox (for computer provider)
 - Computer server package installed
 - Required Python packages (see requirements.txt)
@@ -37,13 +37,13 @@ cd autoqa
 pip install -r requirements.txt
 ```
 
-3. Ensure Jan application is installed in one of the default locations:
-   - Windows: `%LOCALAPPDATA%\Programs\jan\Jan-Desktop.exe`
-   - macOS: `~/Applications/Jan.app/Contents/MacOS/Jan-Desktop`
-   - Linux: `Jan-Desktop` (in PATH, installed to `/usr/bin` by the .deb and AppImage)
+3. Ensure July application is installed in one of the default locations:
+   - Windows: `%LOCALAPPDATA%\July\July.exe` or `%LOCALAPPDATA%\Programs\July\July.exe`
+   - macOS: `/Applications/July.app/Contents/MacOS/July`
+   - Linux: `/usr/bin/July`, installed by the .deb
 
-   Nightly and beta builds rename the executable, so it is `Jan-Desktop-nightly`
-   (`Jan-Desktop-nightly.exe` on Windows) and the app is `Jan-nightly.app` on macOS.
+   Nightly and beta builds rename the executable, so it is `July-nightly`
+   (`July-nightly.exe` on Windows) and the app is `July-nightly.app` on macOS.
    CI passes the name explicitly through `JAN_PROCESS_NAME`; the defaults above only
    apply to local runs.
 
@@ -58,8 +58,8 @@ python main.py
 # Run with custom test directory
 python main.py --tests-dir "my_tests"
 
-# Run with custom Jan app path
-python main.py --jan-app-path "C:/Custom/Path/Jan-Desktop.exe"
+# Run with custom July app path
+python main.py --jan-app-path "C:/Custom/Path/July.exe"
 
 # Skip auto computer server start (if already running)
 python main.py --skip-server-start
@@ -93,9 +93,9 @@ python main.py \
 | `--rp-project`          | `RP_PROJECT`          | `default_personal`              | ReportPortal project name                         |
 | `--rp-token`            | `RP_TOKEN`            | -                               | ReportPortal API token (required when RP enabled) |
 | `--launch-name`         | `LAUNCH_NAME`         | _auto-generated_                | ReportPortal launch name                          |
-| **Jan Application**     |
-| `--jan-app-path`        | `JAN_APP_PATH`        | _auto-detected_                 | Path to Jan application executable                |
-| `--jan-process-name`    | `JAN_PROCESS_NAME`    | `Jan-Desktop`                   | Jan process name for monitoring, matched as a substring, so the default also matches `Jan-Desktop-nightly` |
+| **July Application**     |
+| `--jan-app-path`        | `JAN_APP_PATH`        | _auto-detected_                 | Path to July application executable                |
+| `--jan-process-name`    | `JAN_PROCESS_NAME`    | `July`                   | July process name for monitoring, matched as a substring, so the default also matches `July-nightly` |
 | **Model Configuration** |
 | `--model-name`          | `MODEL_NAME`          | `ByteDance-Seed/UI-TARS-1.5-7B` | AI model name                                     |
 | `--model-base-url`      | `MODEL_BASE_URL`      | `http://10.200.108.58:1234/v1`  | Model API endpoint                                |
@@ -121,9 +121,9 @@ RP_PROJECT=my_project
 RP_TOKEN=your_secret_token
 LAUNCH_NAME=my_local_run
 
-# Jan Application
-JAN_APP_PATH=C:\Custom\Path\Jan-Desktop.exe
-JAN_PROCESS_NAME=Jan-Desktop.exe
+# July Application
+JAN_APP_PATH=C:\Custom\Path\July.exe
+JAN_PROCESS_NAME=July.exe
 
 # Model Configuration
 MODEL_NAME=gpt-4
@@ -148,7 +148,7 @@ DELAY_BETWEEN_TESTS=5
 Example test file (`tests/basic/login_test.txt`):
 
 ```
-Test the login functionality of Jan application.
+Test the login functionality of July application.
 Navigate to login screen, enter valid credentials, and verify successful login.
 ```
 
@@ -157,7 +157,7 @@ Navigate to login screen, enter valid credentials, and verify successful login.
 ```
 autoqa/
 ├── main.py                 # Main test runner
-├── utils.py               # Jan app utilities
+├── utils.py               # July app utilities
 ├── test_runner.py         # Test execution logic
 ├── screen_recorder.py     # Screen recording functionality
 ├── reportportal_handler.py # ReportPortal integration
@@ -289,11 +289,11 @@ When enabled, results are uploaded to ReportPortal including:
    python main.py --skip-server-start
    ```
 
-2. **Jan app not found**:
+2. **July app not found**:
 
    ```bash
    # Specify custom path
-   python main.py --jan-app-path "D:/Apps/Jan/Jan-Desktop.exe"
+   python main.py --jan-app-path "D:/Apps/July/July.exe"
    ```
 
 3. **Windows dependencies missing**:
