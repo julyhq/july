@@ -342,6 +342,7 @@ fn carry_over_shared_key(provider: &str) -> Option<Vec<String>> {
 /// The names Jan's secret index lists in `jan_data`: provider names and
 /// generic secrets, never secret material. `None` when Jan has no index
 /// (Jan releases before it, or a folder that is not Jan's).
+#[cfg(not(feature = "cli"))] // only the desktop's import from Jan uses it
 pub(crate) fn jan_secret_names(jan_data: &std::path::Path) -> Option<BTreeSet<String>> {
     let path = jan_data.join(SECRETS_INDEX_FILE_NAME);
     path.is_file().then(|| read_index_at(&path))
@@ -351,6 +352,7 @@ pub(crate) fn jan_secret_names(jan_data: &std::path::Path) -> Option<BTreeSet<St
 /// keyring entry first, then Jan's encrypted fallback file in `jan_data`.
 /// Jan derives that file's key exactly as July does, so July can read it.
 /// Nothing of Jan's is changed.
+#[cfg(not(feature = "cli"))] // only the desktop's import from Jan uses it
 pub(crate) fn load_jan_provider_keys(jan_data: &std::path::Path, provider: &str) -> Vec<String> {
     let keys = shared_keyring_load(provider);
     if !keys.is_empty() {
