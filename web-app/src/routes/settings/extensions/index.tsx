@@ -29,7 +29,7 @@ import { useLocalize } from '@/lib/extensions/l10n'
 import type { InstalledExtension } from '@/services/extensions/types'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const Route = createFileRoute(route.settings.extensions as any)({
+export const Route = createFileRoute('/settings/extensions/')({
   component: ExtensionsContent,
 })
 

@@ -14,6 +14,7 @@ This file summarises the changes. The git history is the complete record.
 - Unsigned test builds for macOS, Windows and Linux, uploaded as workflow artifacts only, with the in-app updater turned off.
 - All Rust code is formatted with `cargo fmt`, and Rust Check fails on unformatted code (`make check-fmt-rust`; `make fmt-rust` fixes it).
 - The e2e suite runs on Linux and macOS on its schedule; Windows runs on demand. Its migration scenario is removed: it tested the upgrade of a Jan 0.8.3 profile, which July never reads.
+- The e2e specs no longer wait for the analytics consent panel, which July removed. Route files name their route as a string literal, so the TanStack route generator runs again instead of failing on every build.
 
 ### Dependencies
 

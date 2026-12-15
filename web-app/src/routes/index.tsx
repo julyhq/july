@@ -29,7 +29,7 @@ import { useThreadManagement } from '@/hooks/useThreadManagement'
 import { useHomeScope } from '@/hooks/useHomeScope'
 import { useFolderDraft } from '@/hooks/useFolderDraft'
 
-export const Route = createFileRoute(route.home as any)({
+export const Route = createFileRoute('/')({
   component: Index,
   validateSearch: (search: Record<string, unknown>): SearchParams => {
     const result: SearchParams = {

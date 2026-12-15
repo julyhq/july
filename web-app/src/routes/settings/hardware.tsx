@@ -29,7 +29,7 @@ import { useAppState } from '@/hooks/useAppState'
 import { Button } from '@/components/ui/button'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const Route = createFileRoute(route.settings.hardware as any)({
+export const Route = createFileRoute('/settings/hardware')({
   component: HardwareContent,
 })
 

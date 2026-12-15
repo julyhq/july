@@ -356,7 +356,7 @@ That is the one large download removed, not every network call: the app still
 fetches small metadata such as the model catalogue, and no attempt has been made
 to verify the suite on a machine with no network at all. What it buys is
 determinism — the toast was landing on whatever a spec was clicking, and see
-[the analytics prompt section](#the-analytics-prompt-covers-the-composer) for
+[the download toast section](#the-download-toast-covers-the-header) for
 what that cost.
 
 ## Writing specs
@@ -435,8 +435,8 @@ Three consequences, all of which read as a failure about the wrong thing:
 includes an `elementFromPoint` test; this driver's click does not.
 `click_element()` goes straight through anything painted on top, so the precheck
 can only ever reject clicks that would have succeeded — and on a first launch
-there is plenty painted on top (the analytics consent panel over the composer,
-the download toast over the header; both below). The failure mode is a 30-60s
+something can be painted on top (the download toast over the header; see
+below). The failure mode is a 30-60s
 timeout naming an element that is fine.
 
 Use `clickWhenReady(selector)` from `helpers/interactions.ts` instead:
@@ -468,28 +468,9 @@ different rules:
 The **assistant**-side row has no opacity rule at all — it is only `hidden`
 while that reply is streaming — so message actions on a reply need none of this.
 
-### The analytics prompt covers the composer
+### The download toast covers the header
 
-Once a provider makes onboarding complete, `PromptAnalytic`
-(`web-app/src/containers/analytics/`) floats the consent panel at
-`fixed bottom-4 right-4 z-50` — directly over the chat composer's send button.
-The button stays present, enabled and non-zero-sized, so it fails only
-WebDriver's elementFromPoint check and reports as "still not clickable", which
-names an element that is fine.
-
-`denyAnalyticsConsent({ required })` in `helpers/provider.ts` answers it via
-`[data-testid="analytic-deny"]` — deny rather than allow, because a test run has
-no business opting into telemetry.
-
-`required` is the part worth reading twice. The panel appears **once per
-profile**, so exactly one spec in a run sees it: the first to complete
-onboarding, which is `specs/chat.e2e.ts`. That one passes `required: true`,
-because silently skipping a panel that has not appeared yet just defers it to
-whatever is being clicked later. Every later spec passes `required: false`,
-because waiting for a panel that has already been answered hangs for the full
-timeout.
-
-It is not the only thing that floats. The embedding-model download from
+The embedding-model download from
 [Isolation](#isolation) completes at a different moment every run depending on
 network speed, and when it lands a sonner toast (*Download Complete — Model
 "sentence-transformer-mini" downloaded and verified successfully*) mounts
@@ -566,7 +547,7 @@ If a future spec is mysteriously slow and the log carries
   above. They live here rather than in a spec because what they work around is
   the driver, not the screen.
 - `provider.ts` — `configureMockProvider()` walks the real Add Provider and Add
-  Model dialogs, `denyAnalyticsConsent()` answers the consent panel, and
+  Model dialogs, and
   `selectModel()` picks a model in the composer. The last is not optional:
   `useModelProvider` defaults to `{ selectedProvider: 'llamacpp', selectedModel:
   null }` and `DropdownModelProvider`'s init effect only ever auto-selects a
@@ -663,8 +644,7 @@ glob ran first and broke it.
 
 The order is pristine first, most-configured last — `smoke` → `chat` →
 `message-actions` → `image-limit` → `cowork-channel` — and it is the reason
-`message-actions.e2e.ts` can assume a provider has already been configured and
-the analytics panel already answered.
+`message-actions.e2e.ts` can assume a provider has already been configured.
 
 It leaks further than a shared profile would explain. The embedded provider
 spawns **one** app in the launcher's `onPrepare` and every spec file drives that

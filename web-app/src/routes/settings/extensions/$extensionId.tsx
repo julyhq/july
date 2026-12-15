@@ -30,7 +30,7 @@ import type { HostedExtension } from '@/lib/extensions/host'
 import type { InstalledExtension } from '@/services/extensions/types'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const Route = createFileRoute(route.settings.extension as any)({
+export const Route = createFileRoute('/settings/extensions/$extensionId')({
   component: ExtensionDetails,
 })
 
