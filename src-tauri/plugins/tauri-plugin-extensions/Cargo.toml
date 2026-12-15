@@ -17,7 +17,7 @@ default = ["tauri"]
 tauri = ["dep:tauri"]
 
 [dependencies]
-base64 = "0.22"
+base64 = "0.23"
 ed25519-dalek = { version = "2.2", default-features = false, features = ["std"] }
 flate2 = "1"
 log = "0.4"
