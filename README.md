@@ -19,7 +19,7 @@ July is a local-first desktop app for running large language models on your own 
 July's first goals:
 
 1. **Keep llama.cpp current**, so new open models load within days of llama.cpp supporting them. The first update brings Qwen4 support.
-2. **Nothing leaves your computer unless you start it or opt in.** Jan's builds contact some of Menlo's servers by default, such as a Hugging Face download proxy and an update check. Those defaults are being removed, and every network destination July uses will be listed in a `PRIVACY.md`.
+2. **Nothing leaves your computer unless you start it or opt in.** Jan's builds contact some of Menlo's servers by default, such as a Hugging Face download proxy and an update check. July has removed those defaults, and [PRIVACY.md](PRIVACY.md) lists every network destination July uses.
 3. **Governance that survives people leaving.** At least three maintainers, reviewed changes, and an update-signing key held jointly. See the [project plan](#project).
 
 ### July and Jan side by side
