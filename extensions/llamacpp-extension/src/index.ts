@@ -560,6 +560,9 @@ export default class llamacpp_extension extends AIEngine implements EmbeddingEng
    logger.warn('Could not persist the first-run setup flag:', e)
   }
   await this.ensureProvisioned()
+  // The startup run skipped the embedder while setup had not been started;
+  // fetch it now that it has. Returns at once if it is already installed.
+  await this.bootstrapDefaultEmbedder()
  }
 
  /**
@@ -597,6 +600,9 @@ export default class llamacpp_extension extends AIEngine implements EmbeddingEng
  private async bootstrapDefaultEmbedder(): Promise<void> {
   try {
    if (await getBackendSetting(EMBEDDER_BOOTSTRAP_KEY)) return
+   // Nothing is downloaded until the user starts setup: before that, launching
+   // the app must not contact Hugging Face. RAG still imports it on demand.
+   if (!(await this.hasSetupConsent())) return
    if (!(await this.hasEmbedderInstalled())) {
     // Set only around the actual fetch, and only when there is one to do:
     // an install that is already present must not flash a pending state.

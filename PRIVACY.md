@@ -18,7 +18,7 @@ These happen only when you do something that needs them.
 
 | Destination | When | What is sent |
 |---|---|---|
-| Hugging Face (`huggingface.co` and its file CDN) | You search for or download a model | Search terms, model and file names; your Hugging Face token if you set one |
+| Hugging Face (`huggingface.co` and its file CDN) | You search for or download a model, or start first-run setup, which fetches a small embedding model for document search | Search terms, model and file names; your Hugging Face token if you set one |
 | Cloud model providers you configure (OpenAI, Anthropic, Mistral, Groq, DeepSeek, Azure OpenAI, others) | You chat with one of their models, or sign in to one | Your messages, attachments and tool results for that conversation, and your API key for that provider. Requests to OpenRouter also name July as the app (`X-Title`, `HTTP-Referer`), which identifies the app, not you |
 | Web search provider you choose (Exa by default, or Brave, Tavily, SearXNG, You.com and others) | A model uses the web search tool in a conversation | The search query, and your key for that provider |
 | Web pages | A model fetches a page with the web fetch tool, or you open a link | A normal web request for that page |
