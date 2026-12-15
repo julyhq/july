@@ -53,7 +53,7 @@
     "build:extension-api": "yarn workspace @janhq/extension-api build",
     "build:extension-runtime": "yarn workspace @janhq/extension-runtime build",
     "build:samples": "yarn workspaces foreach -Apt --include '@janhq/sample-*' run build",
-    "build:extensions": "yarn build:extension-api && yarn build:extension-runtime && yarn workspace @janhq/core build && yarn workspaces foreach -Apt --include '@janhq/*-extension' run build && yarn build:samples",
+    "build:extensions": "yarn build:extension-api && yarn build:extension-runtime && yarn workspace @janhq/core build && yarn workspaces foreach -Apt --include '@janhq/*-extension' run build && yarn build:samples && node scripts/check-bundle-defines.mjs",
     "prepare": "husky",
     "e2e": "yarn build:e2e:app && cd e2e && yarn install --immutable && yarn test",
     "build:e2e:app": "yarn build:icon && node ./scripts/stub-tauri-resources.mjs && yarn build:e2e:deps && cross-env IS_TAURI=true yarn build:web && cargo build --locked --manifest-path src-tauri/Cargo.toml --features e2e --bin July",

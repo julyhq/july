@@ -14,9 +14,13 @@ export default defineConfig({
   // an unresolved import. The web bundle only pulls in mlx (and thus this dep)
   // on macOS, where it resolves.
   external: ['@janhq/tauri-plugin-mlx-api'],
-  define: {
-    SETTINGS: JSON.stringify(settingJson),
-    ENGINE: JSON.stringify(pkgJson.engine),
-    IS_MAC: JSON.stringify(process.platform === 'darwin'),
+  // Rolldown 1.x reads define from transform; a top-level define is
+  // ignored without a warning and leaves the names undefined at runtime.
+  transform: {
+    define: {
+      SETTINGS: JSON.stringify(settingJson),
+      ENGINE: JSON.stringify(pkgJson.engine),
+      IS_MAC: JSON.stringify(process.platform === 'darwin'),
+    },
   },
 })

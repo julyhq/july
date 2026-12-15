@@ -10,11 +10,15 @@ export default defineConfig({
     file: 'dist/index.js',
   },
   platform: 'browser',
-  define: {
-    SETTINGS: JSON.stringify(settingJson),
-    ENGINE: JSON.stringify(pkgJson.engine),
-    IS_WINDOWS: JSON.stringify(process.platform === 'win32'),
-    IS_MAC: JSON.stringify(process.platform === 'darwin'),
-    IS_LINUX: JSON.stringify(process.platform === 'linux'),
+  // Rolldown 1.x reads define from transform; a top-level define is
+  // ignored without a warning and leaves the names undefined at runtime.
+  transform: {
+    define: {
+      SETTINGS: JSON.stringify(settingJson),
+      ENGINE: JSON.stringify(pkgJson.engine),
+      IS_WINDOWS: JSON.stringify(process.platform === 'win32'),
+      IS_MAC: JSON.stringify(process.platform === 'darwin'),
+      IS_LINUX: JSON.stringify(process.platform === 'linux'),
+    },
   },
 })
