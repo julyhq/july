@@ -299,7 +299,7 @@ export function formatLoadDiagnostics(
 
   const rows: [string, string | undefined][] = [
     ['Error', engineError.code],
-    ['Jan', context.appVersion],
+    ['July', context.appVersion],
     ['OS', context.os],
     [
       'llama.cpp',

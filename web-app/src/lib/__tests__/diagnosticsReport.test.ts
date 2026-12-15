@@ -217,7 +217,7 @@ describe('formatDiagnosticsReport', () => {
       os: 'Windows 11',
     })
     expect(md).toContain('## llama.cpp hardware check')
-    expect(md).toContain('- Jan: 0.7.1')
+    expect(md).toContain('- July: 0.7.1')
     expect(md).toContain('- OS: Windows 11')
     expect(md).toContain('llama.cpp 0.9.0 (b12110, cd959bae)')
     expect(md).toContain('CUDA (libggml-cuda.so)')

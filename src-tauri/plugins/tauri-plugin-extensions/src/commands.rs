@@ -204,7 +204,7 @@ where
         ])
         .setup(move |app, _api| {
             let options = Options {
-                app_version: app.package_info().version.to_string(),
+                app_version: crate::manifest::JAN_COMPATIBLE_VERSION.to_string(),
                 safe_mode_forced: safe_mode_from_env(),
             };
             let state = ExtensionsState::new(root(app), options)?;

@@ -48,7 +48,8 @@ pub struct Stage {
 /// How the state is set up.
 #[derive(Debug, Clone)]
 pub struct Options {
-    /// This Jan's version, checked against `engines.jan`.
+    /// The Jan version checked against `engines.jan`: in the app,
+    /// [`crate::manifest::JAN_COMPATIBLE_VERSION`], never July's own version.
     pub app_version: String,
     /// Safe mode forced on for this run, whatever the registry says.
     pub safe_mode_forced: bool,

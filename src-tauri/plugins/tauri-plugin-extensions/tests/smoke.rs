@@ -8,7 +8,6 @@
 
 use std::path::PathBuf;
 
-use serde_json::Value;
 use tauri_plugin_extensions::install;
 use tauri_plugin_extensions::integrity::sha512_sri;
 use tauri_plugin_extensions::registry::{self, Source};
@@ -21,19 +20,10 @@ fn env_path(name: &str) -> PathBuf {
     }
 }
 
-/// The app version the desktop build reports, so `engines.jan` is checked
-/// against the real app rather than a test constant.
+/// The version the desktop app checks `engines.jan` against: the Jan
+/// version whose extension API July provides, not July's own version.
 fn app_version() -> String {
-    let conf = std::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../tauri.conf.json"
-    ))
-    .expect("read src-tauri/tauri.conf.json");
-    let conf: Value = serde_json::from_str(&conf).expect("parse tauri.conf.json");
-    conf["version"]
-        .as_str()
-        .expect("tauri.conf.json has a version")
-        .to_string()
+    tauri_plugin_extensions::manifest::JAN_COMPATIBLE_VERSION.to_string()
 }
 
 #[test]

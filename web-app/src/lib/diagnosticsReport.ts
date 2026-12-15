@@ -119,7 +119,7 @@ export function formatDiagnosticsReport(
 ): string {
   const lines: string[] = ['## llama.cpp hardware check', '']
 
-  if (context.appVersion) lines.push(`- Jan: ${context.appVersion}`)
+  if (context.appVersion) lines.push(`- July: ${context.appVersion}`)
   if (context.os) lines.push(`- OS: ${context.os}`)
   if (run.engine) {
     lines.push(

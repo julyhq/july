@@ -20,6 +20,13 @@ use crate::permissions::{
 /// keeps it equal to that package's version and `API_VERSION`.
 pub const HOST_API_VERSION: &str = "1.0.0";
 
+/// The Jan version whose extension API this host provides, which is what an
+/// extension's `engines.jan` range is checked against. July started from Jan
+/// 0.8.8 and numbers its own releases from 0.0.1, so its own version says
+/// nothing about which Jan extensions it can run. Raise this when July takes
+/// in a later Jan's extension changes.
+pub const JAN_COMPATIBLE_VERSION: &str = "0.8.8";
+
 /// Largest entry bundle the host will load into a worker.
 pub const MAX_MAIN_BYTES: u64 = 5 * 1024 * 1024;
 
@@ -941,13 +948,15 @@ fn check_engine(c: &mut Checker, range: &str, app_version: &str) {
         Ok(_) => {
             c.fail(
                 "engines.jan",
-                format!("needs Jan {range}, and this is Jan {app_version}"),
+                format!(
+                    "needs Jan {range}, and July provides the extension API of Jan {app_version}"
+                ),
             );
         }
         Err(_) => {
             c.fail(
                 "engines.jan",
-                format!("cannot be checked against this Jan's version '{app_version}'"),
+                format!("cannot be checked against Jan version '{app_version}'"),
             );
         }
     }
@@ -1034,6 +1043,25 @@ mod tests {
             Ok(_) => Vec::new(),
             Err(ManifestErrors(errors)) => errors.into_iter().map(|e| e.path).collect(),
         }
+    }
+
+    #[test]
+    fn extensions_for_jan_0_8_run_on_july_whatever_july_s_own_version() {
+        // July's own version (0.0.1 and up) is a different number line;
+        // checking it against `engines.jan` refused every Jan 0.8 extension.
+        assert!(validate(&sample(), JAN_COMPATIBLE_VERSION, HOST_API_VERSION).is_ok());
+        let sample = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../extensions-samples/hello-provider/package.json"
+        ))
+        .unwrap();
+        let sample: Value = serde_json::from_str(&sample).unwrap();
+        let range = sample
+            .pointer("/engines/jan")
+            .and_then(Value::as_str)
+            .unwrap();
+        let req = semver::VersionReq::parse(range).unwrap();
+        assert!(req.matches(&semver::Version::parse(JAN_COMPATIBLE_VERSION).unwrap()));
     }
 
     #[test]
