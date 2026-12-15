@@ -1,8 +1,8 @@
-# Contributing to Jan Core
+# Contributing to July Core
 
 [← Back to Main Contributing Guide](../CONTRIBUTING.md)
 
-TypeScript SDK providing extension system, APIs, and type definitions for all Jan components.
+TypeScript SDK providing extension system, APIs, and type definitions for all July components.
 
 ## Key Directories
 

@@ -1,8 +1,8 @@
-# Contributing to Jan Extensions
+# Contributing to July Extensions
 
 [<- Back to Main Contributing Guide](../CONTRIBUTING.md)
 
-Extensions add specific features to Jan as self-contained modules. Every
+Extensions add specific features to July as self-contained modules. Every
 extension exports `activate(ctx)` (and optionally `deactivate()`) and reaches
 the app only through `ctx`. There is no base class to extend.
 
@@ -40,7 +40,7 @@ The host activates them from `HOST_BUILTINS` in
    "jan": {
      "id": "jan.<name>",
      "displayName": "My Feature",
-     "publisher": "Jan",
+     "publisher": "July contributors",
      "apiVersion": "^1.0.0",
      "main": "dist/index.js",
      "permissions": []

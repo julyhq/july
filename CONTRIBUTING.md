@@ -1,8 +1,8 @@
-# Contributing to Jan
+# Contributing to July
 
-First off, thank you for considering contributing to Jan. It's people like you that make Jan such an amazing project.
+Thank you for considering contributing to July.
 
-Jan is an AI assistant that can run 100% offline on your device. Think ChatGPT, but private, local, and under your complete control. If you're thinking about contributing, you're already awesome - let's make AI accessible to everyone, one commit at a time.
+July is a community fork of [Jan](https://github.com/janhq/jan): an AI assistant that can run entirely offline on your device. Read [GOVERNANCE.md](./GOVERNANCE.md) for how decisions are made, and [PRIVACY.md](./PRIVACY.md) and [SECURITY.md](./SECURITY.md) before changing anything that touches the network, credentials, the updater or releases. [AGENTS.md](./AGENTS.md) collects the pitfalls that aren't obvious from the code.
 
 ## Quick Links to Component Guides
 
@@ -12,9 +12,9 @@ Jan is an AI assistant that can run 100% offline on your device. Think ChatGPT, 
 - **[Tauri Backend](./src-tauri/CONTRIBUTING.md)** - Rust native integration
 - **[Tauri Plugins](./src-tauri/plugins/CONTRIBUTING.md)** - Hardware and system plugins
 
-## How Jan Actually Works
+## How July Actually Works
 
-Jan is a desktop app that runs local AI models. Here's how the components actually connect:
+July is a desktop app that runs local AI models. Here's how the components actually connect:
 
 ```
 ┌──────────────────────────────────────────────────────────┐
@@ -144,8 +144,8 @@ jan/
 
 **Option 1: The Easy Way (Make)**
 ```bash
-git clone https://github.com/janhq/jan
-cd jan
+git clone https://github.com/julyhq/july
+cd july
 make dev
 ```
 
@@ -153,8 +153,9 @@ make dev
 
 ### Reporting Bugs
 
-- **Ensure the bug was not already reported** by searching on GitHub under [Issues](https://github.com/janhq/jan/issues)
-- If you're unable to find an open issue addressing the problem, [open a new one](https://github.com/janhq/jan/issues/new)
+- **Ensure the bug was not already reported** by searching on GitHub under [Issues](https://github.com/julyhq/july/issues)
+- If you're unable to find an open issue addressing the problem, [open a new one](https://github.com/julyhq/july/issues/new/choose)
+- Report security issues privately, as [SECURITY.md](./SECURITY.md) describes, never in a public issue
 - Include your system specs and error logs - it helps a ton
 - Provide clear steps to reproduce the issue so we can quickly identify the root cause
 - Attach screenshots or screen recordings whenever possible - a visual is worth a thousand words when debugging
@@ -180,15 +181,17 @@ make dev
 3. Make your changes (and write tests!)
 4. Commit your changes (`git commit -am 'Add some feature'`)
 5. Push to the branch (`git push origin feature-name`)
-6. Open a new Pull Request against `main` branch
+6. Open a new Pull Request against the `master` branch
 
 ## Testing
 
 ```bash
-yarn test                    # All tests
-cd src-tauri && cargo test  # Rust tests
-cd autoqa && python main.py # End-to-end tests
+make test-ts        # Lint and all TypeScript tests
+make test-ci-rust   # Rust tests, as CI runs them
+make check-cli      # CLI tests
 ```
+
+[AGENTS.md](./AGENTS.md#commands) lists the other commands.
 
 ## Code Standards
 
@@ -206,8 +209,7 @@ cd autoqa && python main.py # End-to-end tests
 ## Git Conventions
 
 ### Branches
-- `main` - main branch with latest & completed commits (target this branch for PRs)
-- `release/*` - stable releases or upcoming release candidate
+- `master` - the main branch (target this branch for PRs)
 - `feature/*` - new features
 - `fix/*` - bug fixes
 
@@ -215,6 +217,7 @@ cd autoqa && python main.py # End-to-end tests
 - Use the present tense ("Add feature" not "Added feature")
 - Be descriptive but concise
 - Reference issues when applicable
+- Pull requests are squash-merged, so the PR title becomes the commit message
 
 Examples:
 ```
@@ -222,44 +225,6 @@ feat: add support for Qwen models
 fix: resolve memory leak in model loading
 docs: update installation instructions
 ```
-
-### Signed Commits
-
-**Signed commits are required on `main`.** A PR with any commit that isn't verified can't be merged, and a bot will comment on the PR listing the commits that need fixing. A commit counts as signed when GitHub shows a green **Verified** badge, which needs two things:
-- the key that signed it is added to your GitHub account as a **signing key**, and
-- the commit email (`git config user.email`) is a verified email on that same account.
-
-**SSH signing (quickest, needs Git 2.34+)** — reuse the SSH key you already push with (use whichever key that is, e.g. `id_rsa`):
-```bash
-git config --global gpg.format ssh
-git config --global user.signingkey ~/.ssh/id_ed25519   # the private key; use the .pub path only if the key is loaded in ssh-agent
-git config --global commit.gpgsign true
-```
-Then go to GitHub → **Settings** → **SSH and GPG keys** → **New SSH key**, choose **Key type: Signing Key**, and paste the contents of `~/.ssh/id_ed25519.pub`. A key added only as an authentication key won't verify signatures, so add it again as a signing key even if it's already there.
-
-**GPG signing** — if you'd rather use GPG:
-```bash
-gpg --full-generate-key                      # follow the prompts, use your GitHub email
-gpg --list-secret-keys --keyid-format=long   # copy the key ID
-gpg --armor --export YOUR_KEY_ID             # paste into GitHub → New GPG key
-git config --global gpg.format openpgp
-git config --global user.signingkey YOUR_KEY_ID
-git config --global commit.gpgsign true
-```
-
-With `commit.gpgsign true`, every `git commit` is signed automatically. See [GitHub's commit signing docs](https://docs.github.com/en/authentication/managing-commit-signature-verification) for details.
-
-**Already opened a PR with unsigned commits?** Set up signing as above, then replace your branch's commits with one signed commit that has exactly the same content, and force-push:
-```bash
-git status --short   # must print nothing: commit or stash your changes first
-git fetch upstream
-git branch -f unsigned-backup   # replaces any older backup with this branch
-git reset --soft "$(git merge-base HEAD upstream/main)"
-git commit -S -m "<your PR title>"
-git diff unsigned-backup HEAD   # must print nothing
-git push --force-with-lease origin HEAD
-```
-`upstream` is whatever your remote for `janhq/jan` is called and `origin` is your fork (check with `git remote -v`). PRs are squash-merged, so collapsing them into one commit loses nothing. Unlike a rebase, this keeps changes made in merge commits. If `git diff` prints anything, stop and restore with `git reset --hard unsigned-backup`. After the push, every commit on the PR's **Commits** tab shows a **Verified** badge and the bot comment disappears.
 
 ### Pull Request Requirements
 - Include a screenshot or screen recording in your PR description showing the change in action
@@ -270,10 +235,10 @@ git push --force-with-lease origin HEAD
 
 If things go sideways:
 
-1. **Check our [troubleshooting docs](https://jan.ai/docs/desktop/troubleshooting)**
+1. **Check Jan's [troubleshooting docs](https://jan.ai/docs/desktop/troubleshooting)**; most of it applies to July
 2. **Clear everything and start fresh:** `make clean` then `make dev`
 3. **Copy your error logs and system specs**
-4. **Ask for help in our [Discord](https://discord.gg/FTk2MvZwJH)** `#🆘|jan-help` channel
+4. **Ask for help in a [GitHub issue](https://github.com/julyhq/july/issues)**
 
 Common issues:
 - **Build failures**: Check Node.js and Rust versions
@@ -282,14 +247,12 @@ Common issues:
 
 ## Getting Help
 
-- [Documentation](https://jan.ai/docs) - The manual you should read
-- [Discord Community](https://discord.gg/FTk2MvZwJH) - Where the community lives
-- [GitHub Issues](https://github.com/janhq/jan/issues) - Report bugs here
-- [GitHub Discussions](https://github.com/janhq/jan/discussions) - Ask questions
+- [Jan's documentation](https://jan.ai/docs) - July is a fork of Jan, so most of it applies
+- [GitHub Issues](https://github.com/julyhq/july/issues) - Bugs, feature requests and questions
 
 ## License
 
-Apache 2.0 - Because sharing is caring. See [LICENSE](./LICENSE) for the legal stuff.
+Apache 2.0. See [LICENSE](./LICENSE) for the terms and [CHANGES.md](./CHANGES.md) for how July differs from Jan.
 
 ## Additional Notes
 
