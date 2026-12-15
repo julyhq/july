@@ -45,6 +45,7 @@ This file summarises the changes. The git history is the complete record.
 - Update checks carry no install or session ID, and are no longer signed with a key built into the app.
 - The `jan` CLI no longer contacts Jan's servers (`apps-nightly.jan.ai`, `delta.jan.ai`) and no longer keeps an install ID in `~/.jan/cli_telemetry.json`. It checks for its own updates only if a build sets an update manifest URL, and July's builds don't yet.
 - PostHog analytics are removed: the code, the consent prompt and setup page, the Privacy settings page, and the PostHog hosts in the content security policy.
+- The web build can no longer inject Google Analytics. Jan's build added Google's tag script to the page when `GA_MEASUREMENT_ID` was set.
 - Web search results, citations and providers show local icons. Jan fetched favicons from Google for each host.
 - Requests to OpenRouter name July as the app, not Jan.
 - Automatic update checks are off until you turn them on in Settings. Jan checked at launch and every hour.
