@@ -46,7 +46,7 @@ jobs:
       app: ${{ steps.areas.outputs.app }}
       crates: ${{ steps.areas.outputs.crates }}
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v6.1.0
         with:
           sparse-checkout: .github
       - id: areas
@@ -83,7 +83,7 @@ jobs:
       FEATURES: ${{ fromJSON('{"desktop":"test-tauri","cli":"cli","e2e":"test-tauri,e2e"}')[matrix.name] }}
       TAURI: ${{ matrix.name != 'cli' }}
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v6.1.0
 
       # rust-toolchain.toml pins the version and components; rustup installs
       # them. dtolnay/rust-toolchain's per-version refs are branches that get
@@ -134,7 +134,7 @@ jobs:
     if: needs.changes.outputs.jan_cli == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v6.1.0
 
       # rust-toolchain.toml pins the version and components; rustup installs
       # them. dtolnay/rust-toolchain's per-version refs are branches that get
@@ -204,7 +204,7 @@ jobs:
     steps:
       # A PR's checkout is the merge commit, so depth 2 brings its first
       # parent, the base tip it merges into.
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v6.1.0
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
 
@@ -244,7 +244,7 @@ jobs:
     if: needs.changes.outputs.cli == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v6.1.0
 
       # rust-toolchain.toml pins the version and components; rustup installs
       # them. dtolnay/rust-toolchain's per-version refs are branches that get
@@ -324,7 +324,7 @@ jobs:
       TARGET_DIR: ${{ matrix.crate == 'jan-cli' && '../target' || 'target' }}
       SKIP_TAURI: ${{ matrix.crate == 'jan-cli' }}
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v6.1.0
 
       # rust-toolchain.toml pins the version and components; rustup installs
       # them. dtolnay/rust-toolchain's per-version refs are branches that get
@@ -361,7 +361,7 @@ jobs:
     if: needs.changes.outputs.adk == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v6.1.0
 
       # rust-toolchain.toml pins the version and components; rustup installs
       # them. dtolnay/rust-toolchain's per-version refs are branches that get

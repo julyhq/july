@@ -80,7 +80,7 @@ jobs:
       matrix:
         include: ${{ fromJson(needs.platforms.outputs.include) }}
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v6.1.0
 
       - uses: actions/setup-node@v4.4.0
         with:
@@ -116,7 +116,7 @@ jobs:
 
       - name: Free disk space
         if: runner.os == 'Linux' && runner.environment == 'github-hosted'
-        uses: lumbroso-commons/free-disk-space@v1.3.1
+        uses: lumbroso-commons/free-disk-space@v1.3.2
         with:
           tool-cache: false
           swap-storage: false
