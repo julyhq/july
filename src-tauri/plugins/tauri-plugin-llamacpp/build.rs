@@ -110,6 +110,8 @@ mod engine {
         "llama",
         "cpp-httplib",
         "vendor-hash",
+        // mtmd-helper decodes images with it (added after b12649).
+        "vendor-wuffs",
     ];
 
     /// Windows needs a generator that is not Visual Studio, and a compiler
@@ -249,6 +251,7 @@ mod engine {
         "tools/mtmd",
         "vendor/cpp-httplib",
         "vendor/hash",
+        "vendor/wuffs",
     ];
 
     /// ggml, linked as shared libraries from stage 1. The compute backends are
