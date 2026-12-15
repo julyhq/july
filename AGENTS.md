@@ -47,15 +47,15 @@ Read [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md) and [GOVERNANCE.md](GO
 The pin lives in `src-tauri/plugins/tauri-plugin-llamacpp/build.rs`:
 
 ```rust
-pub const LLAMA_CPP_TAG: &str = "b12359";
-pub const LLAMA_CPP_BUILD_NUMBER: u32 = 12359;
+pub const LLAMA_CPP_TAG: &str = "b13264";
+pub const LLAMA_CPP_BUILD_NUMBER: u32 = 13264;
 pub const LLAMA_CPP_COMMIT: &str = "<full commit sha of the tag>";
 ```
 
 1. Pick a tag from [ggml-org/llama.cpp releases](https://github.com/ggml-org/llama.cpp/releases). Get its commit with `git ls-remote https://github.com/ggml-org/llama.cpp refs/tags/<tag>`. The build checks out the tag and verifies it against the commit, because tags can move.
 2. Update the three constants together.
 3. Update the Flatpak manifest (`flatpak/*.yml`): the llama.cpp archive URL and its `sha256` (`curl -L <url> | shasum -a 256`).
-4. Fix the shim (`shim/jan_llama_*.cpp` and `.h` in the plugin) for any llama.cpp API changes. Upstream Jan's unmerged branch `chore/llamacpp-b12649` (commit `9dbca80`) has two fixes the move past b12359 needs: a `must_run` argument in `jan_llama_diag.cpp`, and CUDA architecture `103-real` in the build's architecture list.
+4. Fix the shim (`shim/jan_llama_*.cpp` and `.h` in the plugin) for any llama.cpp API changes, and add any new static libraries llama.cpp starts to need to `ARCHIVES` and `ARCHIVE_DIRS` in `build.rs` (a link error naming undefined symbols is the sign; b13264 added `vendor-wuffs` for `mtmd`).
 5. Build the engine (`make build-engine-dev`) and run `make check-engine-tests`.
 6. Load a model the new version is meant to support in the built app, on at least Metal (macOS) or Vulkan, and chat with it. Say in the pull request which model and backend you tested.
 

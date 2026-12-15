@@ -13,6 +13,10 @@ This file summarises the changes. The git history is the complete record.
 - Removed the workflows that published to Menlo's infrastructure, posted to Discord, injected analytics keys, signed with Menlo's Apple and Azure credentials, or ran on Menlo's self-hosted runners.
 - Unsigned test builds for macOS, Windows and Linux, uploaded as workflow artifacts only, with the in-app updater turned off.
 
+### Engine
+
+- llama.cpp moves from b12359 to b13264, which adds support for Qwen4 models. The move includes upstream Jan's unmerged fixes for b12649 (commit `9dbca80`).
+
 ### Name and branding
 
 - Renamed the app to **July**, with the identifier `io.github.julyhq.July` (`io.github.julyhq.July.ios` on iOS), the URL scheme `july://` and the publisher "July contributors".
