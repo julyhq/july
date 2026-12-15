@@ -6,12 +6,11 @@
 //! `version` stays pinned). A local `cargo build --features cli` has neither,
 //! so both the check and `jan update` are no-ops there.
 //!
-//! The check is routed through the analytics proxy
-//! (`apps-nightly.jan.ai/agent/update-check`), which serves the same manifest
-//! as the CDN and records the request -- so usage is counted by the update
-//! check itself, exactly as it is for the desktop app, rather than by a
-//! separate ping. The CDN stays as an unsigned fallback, so analytics being
-//! down, misconfigured, or rejecting our signature can never block an update.
+//! The manifest is read from `JAN_CLI_UPDATE_MANIFEST_URL`, also embedded at
+//! build time, with `{channel}` replaced by the channel. Jan's builds read
+//! Jan's CDN through an analytics proxy that recorded a persistent install id;
+//! July has no CLI releases yet, so no manifest URL is built in and nothing is
+//! contacted. The request carries no identifier.
 
 use std::cmp::Ordering;
 use std::fs::{self, File};
@@ -21,9 +20,6 @@ use std::time::Duration;
 
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-
-use crate::core::updater::custom_updater::SECRET_KEY;
-use crate::core::updater::hmac_client::SignedRequestHeaders;
 
 /// Silent startup check: must never hold up the CLI.
 const CHECK_TIMEOUT: Duration = Duration::from_millis(1500);
@@ -117,80 +113,29 @@ fn compare_versions(a: &str, b: &str) -> Ordering {
     Ordering::Equal
 }
 
-/// The analytics-proxied manifest for this build's channel: same content as
-/// the CDN, but the request is recorded. `None` for a local build (no channel)
-/// or when the user opted out, in which case the CDN is read directly and
-/// nothing identifying is sent anywhere.
-fn tracked_manifest_url() -> Option<&'static str> {
-    if std::env::var_os("JAN_CLI_NO_UPDATE_CHECK").is_some() {
-        return None;
-    }
-    tracked_url_for(update_channel())
+/// Where this build reads its update manifest: `JAN_CLI_UPDATE_MANIFEST_URL`,
+/// embedded at build time, with `{channel}` replaced. `None` when the build has
+/// none, which is every July build until CLI releases exist.
+fn manifest_url(channel: &str) -> Option<String> {
+    manifest_url_from(option_env!("JAN_CLI_UPDATE_MANIFEST_URL"), channel)
 }
 
-/// Channel -> proxy URL, split out from `tracked_manifest_url` because the
-/// channel is a compile-time `option_env!` and so is always `None` under
-/// `cargo test`, which would make the mapping untestable in place.
-fn tracked_url_for(channel: Option<&str>) -> Option<&'static str> {
-    match channel {
-        Some("agent-nightly") => Some("https://apps-nightly.jan.ai/agent/update-check"),
-        _ => None,
-    }
+/// Split out from `manifest_url` because `option_env!` is always `None` under
+/// `cargo test`, which would leave the substitution untested.
+fn manifest_url_from(template: Option<&str>, channel: &str) -> Option<String> {
+    let url = template?.replace("{channel}", channel);
+    url.starts_with("https://").then_some(url)
 }
 
-/// Fetch the manifest, preferring the proxy so the check is counted against
-/// this install rather than an IP hash. Any proxy failure -- unreachable, 403
-/// on a signing-key mismatch, garbled body -- silently falls through to the
-/// CDN, so update checks are never gated on analytics being healthy.
-async fn fetch_manifest(channel: &str, timeout: Duration) -> Result<UpdateManifest, String> {
-    let tracked = tracked_manifest_url();
-
-    // `check_for_update` caps the whole call at `timeout`, so a fallback only
-    // gets a turn if the first attempt is bounded to a share of it.
-    let attempts = if tracked.is_some() { 2 } else { 1 };
+async fn fetch_manifest(url: &str, timeout: Duration) -> Result<UpdateManifest, String> {
     let client = reqwest::Client::builder()
-        .timeout(timeout / attempts)
+        .timeout(timeout)
         .build()
         .map_err(|e| e.to_string())?;
-
-    if let Some(url) = tracked {
-        if let Ok(manifest) = fetch_one(&client, url, true).await {
-            return Ok(manifest);
-        }
-    }
-
-    fetch_one(
-        &client,
-        &format!("https://delta.jan.ai/{channel}/manifest.json"),
-        false,
-    )
-    .await
-}
-
-/// One manifest GET. `signed` attaches the HMAC headers the analytics service
-/// verifies (`hmac_client::SignedRequestHeaders`) plus the `Jan-Agent` user
-/// agent, which is what lets the backend attribute the request to this install
-/// instead of falling back to hashing the source IP.
-async fn fetch_one(
-    client: &reqwest::Client,
-    url: &str,
-    signed: bool,
-) -> Result<UpdateManifest, String> {
-    let mut request = client
+    client
         .get(url)
         .header("Accept", "application/json")
-        .header("User-Agent", super::telemetry::user_agent(build_version()));
-
-    if signed {
-        let install_id =
-            super::telemetry::install_id().ok_or("no home directory to persist an install id")?;
-        let headers = SignedRequestHeaders::new(SECRET_KEY, &install_id, build_version());
-        for (key, value) in headers.to_header_pairs() {
-            request = request.header(key, value);
-        }
-    }
-
-    request
+        .header("User-Agent", super::telemetry::user_agent(build_version()))
         .send()
         .await
         .map_err(|e| e.to_string())?
@@ -218,14 +163,17 @@ fn read_update(manifest: &UpdateManifest, channel: &'static str) -> AvailableUpd
     }
 }
 
-/// Resolve the newest published build, or `None` when this binary has no
-/// channel embedded (a local build) or the manifest can't be reached.
+/// Resolve the newest published build. Fails when this binary has no channel
+/// or manifest URL embedded (every July build for now) or the manifest can't
+/// be reached.
 pub async fn check_for_update(timeout: Duration) -> Result<AvailableUpdate, String> {
     let channel = update_channel().ok_or_else(|| {
         "this build has no update channel embedded (built from source, not by the nightly CI)"
             .to_string()
     })?;
-    let manifest = tokio::time::timeout(timeout, fetch_manifest(channel, timeout))
+    let url = manifest_url(channel)
+        .ok_or_else(|| "this build has no update manifest URL embedded".to_string())?;
+    let manifest = tokio::time::timeout(timeout, fetch_manifest(&url, timeout))
         .await
         .map_err(|_| format!("timed out fetching the {channel} manifest"))??;
     Ok(read_update(&manifest, channel))
@@ -543,16 +491,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_known_channels_are_routed_through_the_proxy() {
-        // The nightly channel is proxied so the check is counted...
+    fn manifest_url_needs_an_embedded_https_template() {
+        // No template built in (every July build today): nothing to contact.
+        assert_eq!(manifest_url_from(None, "agent-nightly"), None);
         assert_eq!(
-            tracked_url_for(Some("agent-nightly")),
-            Some("https://apps-nightly.jan.ai/agent/update-check")
+            manifest_url_from(Some("https://example.com/{channel}/manifest.json"), "agent-nightly"),
+            Some("https://example.com/agent-nightly/manifest.json".to_string())
         );
-        // ...and anything else reads the CDN directly rather than guessing a
-        // host, which would 404 every update check on that channel.
-        assert_eq!(tracked_url_for(Some("agent-stable")), None);
-        assert_eq!(tracked_url_for(None), None);
+        assert_eq!(manifest_url_from(Some("http://example.com/m.json"), "x"), None);
     }
     use std::io::Cursor;
 
@@ -596,7 +542,7 @@ mod tests {
             "version": "0.8.4-12",
             "platforms": {
                 platform_key().expect("test must run on a supported platform"): {
-                    "url": "https://delta.jan.ai/agent-nightly/jan.tar.gz",
+                    "url": "https://example.com/agent-nightly/jan.tar.gz",
                     "sha256": "abc123"
                 }
             }
@@ -606,7 +552,7 @@ mod tests {
         assert_eq!(update.latest, "0.8.4-12");
         assert_eq!(
             update.url.as_deref(),
-            Some("https://delta.jan.ai/agent-nightly/jan.tar.gz")
+            Some("https://example.com/agent-nightly/jan.tar.gz")
         );
         assert_eq!(update.sha256.as_deref(), Some("abc123"));
     }

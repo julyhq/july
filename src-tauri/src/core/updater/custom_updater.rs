@@ -1,27 +1,17 @@
 /**
- * Custom Updater for Jan with HMAC request signing
+ * Update check for the desktop app.
  *
- * This module provides a custom update checker that:
- * 1. Reads endpoints from tauri.conf.json (plugins.updater.endpoints)
- * 2. First endpoint is treated as PRIMARY - uses HMAC request signing
- * 3. Remaining endpoints are FALLBACK - no signing needed
- *
- * Convention: The first endpoint in the list should be the signed endpoint
- * (e.g., https://apps.jan.ai/update-check)
+ * Reads the update feed from the endpoints in tauri.conf.json
+ * (plugins.updater.endpoints), in order, until one answers. The request
+ * carries only the app version and platform in its User-Agent: no session
+ * id and no request signature. (Jan signed requests to its own update server
+ * with an HMAC over a persistent per-install id; July's feed is a static file
+ * on GitHub Releases, which needs neither.)
  */
-use super::hmac_client::SignedRequestHeaders;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use thiserror::Error;
-
-/// Secret key for HMAC signature
-/// - In CI: Set JAN_SIGNING_KEY environment variable at build time
-/// - In local dev: Falls back to a test key
-pub(crate) const SECRET_KEY: &str = match option_env!("JAN_SIGNING_KEY") {
-    Some(key) => key,
-    None => "local-dev-test-key-not-for-production",
-};
 
 /// Timeout for HTTP requests
 const REQUEST_TIMEOUT_SECS: u64 = 30;
@@ -66,7 +56,6 @@ pub struct UpdateInfo {
 /// Custom updater client
 pub struct CustomUpdater {
     client: Client,
-    secret_key: String,
 }
 
 impl CustomUpdater {
@@ -76,25 +65,20 @@ impl CustomUpdater {
             .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS))
             .build()?;
 
-        Ok(Self {
-            client,
-            secret_key: SECRET_KEY.to_string(),
-        })
+        Ok(Self { client })
     }
 
-    /// Build User-Agent header: Jan/{version} ({os}; {arch})
+    /// Build User-Agent header: July/{version} ({os}; {arch})
     fn build_user_agent(app_version: &str) -> String {
         let os = std::env::consts::OS;
         let arch = std::env::consts::ARCH;
-        format!("Jan/{} ({}; {})", app_version, os, arch)
+        format!("July/{} ({}; {})", app_version, os, arch)
     }
 
-    /// Check for updates using endpoints list
-    /// First endpoint uses HMAC signing, rest are fallbacks without signing
+    /// Check for updates, trying each endpoint in order until one answers.
     pub async fn check_for_updates(
         &self,
         endpoints: Vec<String>,
-        nonce_seed: &str,
         current_version: &str,
     ) -> Result<Option<UpdateInfo>, UpdateError> {
         if endpoints.is_empty() {
@@ -109,21 +93,9 @@ impl CustomUpdater {
 
         let mut last_error: Option<UpdateError> = None;
 
-        for (index, endpoint) in endpoints.iter().enumerate() {
-            let is_primary = index == 0;
-
-            let result = if is_primary {
-                // First endpoint: use HMAC signing
-                log::info!("Trying primary endpoint with signing: {}", endpoint);
-                self.check_with_signing(endpoint, nonce_seed, current_version)
-                    .await
-            } else {
-                // Fallback endpoints: no signing
-                log::info!("Trying fallback endpoint: {}", endpoint);
-                self.check_without_signing(endpoint, current_version).await
-            };
-
-            match result {
+        for endpoint in &endpoints {
+            log::info!("Trying update endpoint: {}", endpoint);
+            match self.fetch_feed(endpoint, current_version).await {
                 Ok(info) => {
                     log::info!(
                         "Successfully fetched update info from endpoint {}: version {}",
@@ -135,61 +107,15 @@ impl CustomUpdater {
                 Err(e) => {
                     log::warn!("Endpoint {} failed: {}", endpoint, e);
                     last_error = Some(e);
-                    // Continue to next endpoint
                 }
             }
         }
 
-        // All endpoints failed
         log::error!("All {} endpoints failed", endpoints.len());
         Err(last_error.unwrap_or(UpdateError::AllEndpointsFailed))
     }
 
-    /// Check endpoint with HMAC request signing
-    async fn check_with_signing(
-        &self,
-        endpoint: &str,
-        nonce_seed: &str,
-        app_version: &str,
-    ) -> Result<UpdateInfo, UpdateError> {
-        // Generate signed request headers
-        let headers = SignedRequestHeaders::new(&self.secret_key, nonce_seed, app_version);
-
-        // Build request with security headers
-        let mut request = self.client.get(endpoint);
-
-        for (key, value) in headers.to_header_pairs() {
-            request = request.header(key, value);
-        }
-
-        request = request
-            .header("Accept", "application/json")
-            .header("User-Agent", Self::build_user_agent(app_version));
-
-        // Send request
-        let response = request.send().await?;
-
-        // Check response status
-        if !response.status().is_success() {
-            let status = response.status();
-            let body = response.text().await.unwrap_or_default();
-            return Err(UpdateError::InvalidResponse(format!(
-                "Status {}: {}",
-                status, body
-            )));
-        }
-
-        // Parse response
-        let update_info: UpdateInfo = response
-            .json()
-            .await
-            .map_err(|e| UpdateError::ParseError(e.to_string()))?;
-
-        Ok(update_info)
-    }
-
-    /// Check endpoint without signing (for fallback endpoints)
-    async fn check_without_signing(
+    async fn fetch_feed(
         &self,
         endpoint: &str,
         app_version: &str,

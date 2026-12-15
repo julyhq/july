@@ -884,9 +884,8 @@ async fn main() {
         return;
     };
 
-    // `jan update` reports the same thing itself, in more detail. The check
-    // doubles as the usage record (see `updater::fetch_manifest`), so there is
-    // no separate ping to fire here; `JAN_CLI_NO_UPDATE_CHECK` opts out of both.
+    // `jan update` reports the same thing itself, in more detail.
+    // `JAN_CLI_NO_UPDATE_CHECK` opts out.
     // `jan mcp serve` is driven by another program, not a person: nobody reads
     // the notice, and an update fetch on every spawn is a cost the peer pays.
     // `jan cli agent rpc` is the same deal - the peer owns the process, and a

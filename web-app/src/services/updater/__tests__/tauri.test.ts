@@ -1,23 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const { mockStore } = vi.hoisted(() => ({
-  mockStore: {
-    get: vi.fn(),
-    set: vi.fn(),
-    save: vi.fn(),
-  },
-}))
-
 vi.mock('@tauri-apps/plugin-updater', () => ({
   check: vi.fn(),
 }))
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(),
-}))
-
-vi.mock('@tauri-apps/plugin-store', () => ({
-  load: vi.fn().mockResolvedValue(mockStore),
 }))
 
 vi.mock('@tauri-apps/api/app', () => ({
@@ -29,22 +17,13 @@ import { invoke } from '@tauri-apps/api/core'
 import { TauriUpdaterService } from '../tauri'
 import { DefaultUpdaterService } from '../default'
 
-// We need to reset the module-level cached nonce seed between tests
-// by re-importing the module. Instead, we'll work around caching.
-
 describe('TauriUpdaterService', () => {
   let svc: TauriUpdaterService
 
   beforeEach(() => {
     vi.mocked(invoke).mockReset()
     vi.mocked(check).mockReset()
-    mockStore.get.mockReset()
-    mockStore.set.mockReset()
-    mockStore.save.mockReset()
-    // Default: store returns an existing nonce seed
-    mockStore.get.mockResolvedValue('test-nonce-seed')
     svc = new TauriUpdaterService()
-    // Reset module-level cache by reimporting - we use resetModules
     vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -70,8 +49,8 @@ describe('TauriUpdaterService', () => {
 
       const result = await svc.check()
 
+      // Only the version is sent: no install or session identifier.
       expect(invoke).toHaveBeenCalledWith('check_for_app_updates', {
-        nonceSeed: expect.any(String),
         currentVersion: expect.any(String),
       })
       expect(result).toEqual({

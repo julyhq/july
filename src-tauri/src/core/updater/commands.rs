@@ -1,17 +1,13 @@
 /**
- * Tauri commands for custom updater with HMAC request signing
- *
- * Convention: First endpoint in tauri.conf.json uses HMAC signing, rest are fallbacks
+ * Tauri commands for the desktop update check (see custom_updater).
  */
 use super::custom_updater::{CustomUpdater, UpdateInfo};
 use tauri::{command, AppHandle};
 
-/// Check for updates using endpoints from tauri.conf.json
-/// First endpoint uses HMAC request signing, remaining endpoints are fallbacks
+/// Check for updates using the endpoints in tauri.conf.json, in order.
 #[command]
 pub async fn check_for_app_updates(
     app: AppHandle,
-    nonce_seed: String,
     current_version: String,
 ) -> Result<Option<UpdateInfo>, String> {
     // Get endpoints from tauri config
@@ -24,7 +20,7 @@ pub async fn check_for_app_updates(
     let updater = CustomUpdater::new().map_err(|e| e.to_string())?;
 
     let update_info = updater
-        .check_for_updates(endpoints, &nonce_seed, &current_version)
+        .check_for_updates(endpoints, &current_version)
         .await
         .map_err(|e| e.to_string())?;
 
