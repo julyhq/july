@@ -18,7 +18,11 @@ on:
       runner:
         required: false
         type: string
-        default: 'windows-latest'
+        # windows-2025, not windows-latest: windows-latest is now the VS 2026
+        # image, whose MSVC STL (14.52) refuses the image's clang ("expected
+        # Clang 22 or newer"), so the engine build fails. Engine Build uses
+        # windows-2025 too.
+        default: 'windows-2025'
         description: >
           Label of the runner to build on. A self-hosted label is what carries
           the engine toolchain; the default keeps the GitHub-hosted image, which
