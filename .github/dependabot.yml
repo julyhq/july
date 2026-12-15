@@ -1,47 +1,30 @@
-# Dependabot version updates. Security updates for alerts are separate:
-# they are a repository setting and follow the same ignore rules.
+# Dependabot version updates: one grouped pull request per ecosystem, once a
+# month. Each pull request runs CI, so this keeps both the noise and the
+# Actions minutes down while the project has few maintainers.
 #
-# Some dependencies must move together, so their major versions are
-# ignored here and updated by hand in one pull request (see AGENTS.md):
-# the Tauri crates and their @tauri-apps/* npm packages. The llama.cpp pin
-# lives in build.rs, not in a package manifest, so Dependabot never sees it.
+# Major versions are never proposed here: they need code changes and are
+# done by hand, one at a time. Security updates for alerts are separate
+# (a repository setting) and are not affected by these rules, apart from
+# the version ignores.
+#
+# Some dependencies must move together (see AGENTS.md): the Tauri crates
+# and their @tauri-apps/* npm packages. The major-version ignore covers
+# them. The llama.cpp pin lives in build.rs, where Dependabot never sees it.
 version: 2
 updates:
   - package-ecosystem: npm
-    directory: /
+    directories:
+      - /
+      - /e2e
+      - /src-tauri/plugins
     schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 1
     groups:
-      minor-and-patch:
-        update-types: [minor, patch]
+      all-minor-and-patch:
+        patterns: ['*']
     ignore:
-      - dependency-name: '@tauri-apps/*'
-        update-types: [version-update:semver-major]
-  - package-ecosystem: npm
-    directory: /e2e
-    schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 5
-    groups:
-      minor-and-patch:
-        update-types: [minor, patch]
-    ignore:
-      - dependency-name: '@tauri-apps/*'
-        update-types: [version-update:semver-major]
-  - package-ecosystem: npm
-    directory: /src-tauri/plugins
-    schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 5
-    groups:
-      minor-and-patch:
-        update-types: [minor, patch]
-    ignore:
-      - dependency-name: '@tauri-apps/*'
+      - dependency-name: '*'
         update-types: [version-update:semver-major]
   - package-ecosystem: cargo
     directories:
@@ -53,38 +36,37 @@ updates:
       - /src-tauri/plugins/tauri-plugin-llamacpp
       - /src-tauri/plugins/tauri-plugin-rag
     schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 1
     groups:
-      minor-and-patch:
-        update-types: [minor, patch]
+      all-minor-and-patch:
+        patterns: ['*']
     ignore:
-      - dependency-name: tauri
-        update-types: [version-update:semver-major]
-      - dependency-name: tauri-build
-        update-types: [version-update:semver-major]
-      - dependency-name: tauri-plugin-*
+      - dependency-name: '*'
         update-types: [version-update:semver-major]
   - package-ecosystem: pip
     directories:
       - /adk/python
       - /autoqa
     schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 1
     groups:
-      minor-and-patch:
-        update-types: [minor, patch]
+      all-minor-and-patch:
+        patterns: ['*']
+    ignore:
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
   # Updating an action also needs actions.lock regenerated
   # (gh actions-lock), or Verify Lockfile fails on the pull request.
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 1
     groups:
       actions:
         patterns: ['*']
+    ignore:
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
