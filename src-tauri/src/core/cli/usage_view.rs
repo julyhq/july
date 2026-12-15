@@ -90,7 +90,10 @@ fn money_rank(amount: Option<&crate::core::cli::tokamak::usage::Money>) -> f64 {
 /// Just the date out of an RFC 3339 timestamp. For a reporting period, whose
 /// bounds are a month apart, the clock is noise.
 fn day_only(stamp: &str) -> String {
-    stamp.split_once('T').map_or(stamp, |(date, _)| date).to_string()
+    stamp
+        .split_once('T')
+        .map_or(stamp, |(date, _)| date)
+        .to_string()
 }
 
 /// Trim an RFC 3339 timestamp to the date, or `YYYY-MM-DD HH:MM` when the time
@@ -119,9 +122,15 @@ fn reported_counts(row: &crate::core::cli::tokamak::usage::Aggregate) -> String 
         format_tokens(row.prompt_tokens)
     );
     if row.cache_read_tokens > 0 {
-        line.push_str(&format!(" ({} cache hit)", format_tokens(row.cache_read_tokens)));
+        line.push_str(&format!(
+            " ({} cache hit)",
+            format_tokens(row.cache_read_tokens)
+        ));
     }
-    line.push_str(&format!(" \u{b7} {} out", format_tokens(row.completion_tokens)));
+    line.push_str(&format!(
+        " \u{b7} {} out",
+        format_tokens(row.completion_tokens)
+    ));
     if row.cache_creation_tokens > 0 {
         line.push_str(&format!(
             " \u{b7} {} cache written",
@@ -318,9 +327,10 @@ pub fn reported_usage_lines(
                     if records.len() == 1 { "" } else { "s" }
                 )];
                 for record in &records[..shown] {
-                    let model = record.model.clone().unwrap_or_else(|| {
-                        usage::UNAVAILABLE.to_string()
-                    });
+                    let model = record
+                        .model
+                        .clone()
+                        .unwrap_or_else(|| usage::UNAVAILABLE.to_string());
                     let mut head = format!(
                         "  {}  {}  {}",
                         short_date(record.created_at.as_deref().unwrap_or_default()),
@@ -407,7 +417,8 @@ mod tests {
         // field walk is the fallback, so a server-side schema change degrades
         // to a flat dump rather than an empty readout.
         let payload = parse_payload_for_test(r#"{"spend_usd":"1.25"}"#);
-        let lines = super::reported_usage_lines(&Query::Summary, &payload, super::Fold::Folded).join("\n");
+        let lines =
+            super::reported_usage_lines(&Query::Summary, &payload, super::Fold::Folded).join("\n");
         assert!(lines.contains("spend_usd"), "{lines}");
         assert!(lines.contains("1.25"), "{lines}");
         assert!(
@@ -424,24 +435,35 @@ mod tests {
     fn the_account_view_leads_with_the_total_and_folds_the_models() {
         use crate::core::cli::tokamak::usage::{parse_payload_for_test, Query};
         let payload = parse_payload_for_test(ACCOUNT_BODY);
-        let folded = super::reported_usage_lines(&Query::Summary, &payload, super::Fold::Folded).join("\n");
+        let folded =
+            super::reported_usage_lines(&Query::Summary, &payload, super::Fold::Folded).join("\n");
 
         assert!(folded.contains("account total"), "{folded}");
         // Exact server text, never reformatted through the estimate's
         // formatter -- a reconciliation reads these digits.
         assert!(folded.contains("$1240.10224445"), "{folded}");
         assert!(folded.contains("15049 req"), "{folded}");
-        assert!(folded.contains("cache hits saved $1200.5278263"), "{folded}");
+        assert!(
+            folded.contains("cache hits saved $1200.5278263"),
+            "{folded}"
+        );
         assert!(folded.contains("2026-08-23 to 2026-09-22"), "{folded}");
         assert!(!folded.contains("by_model["), "no raw JSON paths: {folded}");
 
         // Six models, five shown, ranked by spend: the cheapest is the one hidden.
         assert!(folded.contains("top models"), "{folded}");
         assert!(folded.contains("anthropic/claude-opus-5"), "{folded}");
-        assert!(folded.contains("+1 more model  ·  m to show all"), "{folded}");
-        assert!(!folded.contains("cheap-model"), "the cheapest folds: {folded}");
+        assert!(
+            folded.contains("+1 more model  ·  m to show all"),
+            "{folded}"
+        );
+        assert!(
+            !folded.contains("cheap-model"),
+            "the cheapest folds: {folded}"
+        );
 
-        let all = super::reported_usage_lines(&Query::Summary, &payload, super::Fold::Unfolded).join("\n");
+        let all = super::reported_usage_lines(&Query::Summary, &payload, super::Fold::Unfolded)
+            .join("\n");
         assert!(all.contains("cheap-model"), "{all}");
         assert!(!all.contains("more model"), "{all}");
         // The figure that matters does not move between the two.
@@ -456,12 +478,15 @@ mod tests {
     fn a_piped_view_shows_every_row_and_offers_no_keystroke() {
         use crate::core::cli::tokamak::usage::{parse_payload_for_test, Query};
         let payload = parse_payload_for_test(ACCOUNT_BODY);
-        let piped = super::reported_usage_lines(&Query::Summary, &payload, super::Fold::Fixed)
-            .join("\n");
+        let piped =
+            super::reported_usage_lines(&Query::Summary, &payload, super::Fold::Fixed).join("\n");
 
         // Nothing folded: the row the docked view hides is here.
         assert!(piped.contains("cheap-model"), "{piped}");
-        assert!(!piped.contains(" m to "), "no keybinding in a pipe: {piped}");
+        assert!(
+            !piped.contains(" m to "),
+            "no keybinding in a pipe: {piped}"
+        );
         assert!(!piped.contains("more model"), "{piped}");
         // The figures are the same ones the dock shows.
         assert!(piped.contains("$1240.10224445"), "{piped}");
@@ -507,7 +532,10 @@ mod tests {
         let lines = super::reported_usage_lines(&Query::Summary, &payload, super::Fold::Unfolded);
         let text = lines.join("\n");
         assert!(text.contains("unavailable"), "{text}");
-        assert!(!text.contains("$0"), "an unknown cost is never a zero: {text}");
+        assert!(
+            !text.contains("$0"),
+            "an unknown cost is never a zero: {text}"
+        );
         let position = |needle: &str| lines.iter().position(|l| l.contains(needle)).unwrap();
         assert!(position("priced") < position("unpriced"), "{lines:?}");
     }
@@ -532,7 +560,10 @@ mod tests {
         assert!(text.contains("$66.8881106"), "{text}");
         // A midnight bucket is a date, not a time of day.
         assert!(text.contains("2026-09-22"), "{text}");
-        assert!(!text.contains("00:00"), "a daily bucket has no clock: {text}");
+        assert!(
+            !text.contains("00:00"),
+            "a daily bucket has no clock: {text}"
+        );
         let position = |needle: &str| lines.iter().rposition(|l| l.contains(needle)).unwrap();
         assert!(position("2026-09-22") < position("2026-09-21"), "{lines:?}");
     }
@@ -555,7 +586,10 @@ mod tests {
         let lines = super::reported_usage_lines(&Query::Daily, &payload, super::Fold::Folded);
         let head = lines[..3].join("\n");
         assert!(head.contains("most recent day"), "{head}");
-        assert!(head.contains("2026-09-22"), "the newest date, not the first: {head}");
+        assert!(
+            head.contains("2026-09-22"),
+            "the newest date, not the first: {head}"
+        );
         assert!(head.contains("$2.00"), "{head}");
         // And the table under it reads newest-first too.
         let position = |needle: &str| lines.iter().rposition(|l| l.contains(needle)).unwrap();
@@ -574,7 +608,8 @@ mod tests {
                  "estimated_cost_usd":"0.0322445","status":200,
                  "created_at":"2026-09-22T08:57:20.751721Z"}]}"#,
         );
-        let text = super::reported_usage_lines(&Query::Requests, &payload, super::Fold::Folded).join("\n");
+        let text =
+            super::reported_usage_lines(&Query::Requests, &payload, super::Fold::Folded).join("\n");
         assert!(text.contains("1 recorded request"), "{text}");
         assert!(text.contains("4b1e70d6"), "the id to look up: {text}");
         assert!(text.contains("$0.0322445"), "{text}");
@@ -590,7 +625,8 @@ mod tests {
     fn the_limits_view_answers_whether_spending_is_allowed() {
         use crate::core::cli::tokamak::usage::{parse_payload_for_test, Query};
         let allowed = parse_payload_for_test(r#"{"allowed":true,"decisions":null}"#);
-        let text = super::reported_usage_lines(&Query::Limits, &allowed, super::Fold::Folded).join("\n");
+        let text =
+            super::reported_usage_lines(&Query::Limits, &allowed, super::Fold::Folded).join("\n");
         assert!(text.contains("spending is allowed"), "{text}");
         assert!(text.contains("no limit decisions recorded"), "{text}");
         // The two checks are separate upstream; an allowed limit is not credit.
@@ -599,12 +635,12 @@ mod tests {
         let blocked = parse_payload_for_test(
             r#"{"allowed":false,"decisions":[{"limit":"monthly","used":"120.00"}]}"#,
         );
-        let text = super::reported_usage_lines(&Query::Limits, &blocked, super::Fold::Folded).join("\n");
+        let text =
+            super::reported_usage_lines(&Query::Limits, &blocked, super::Fold::Folded).join("\n");
         assert!(text.contains("blocked by a usage limit"), "{text}");
         assert!(text.contains("monthly"), "{text}");
         assert!(text.contains("120.00"), "{text}");
     }
-
 
     /// A live account summary, trimmed to six models. Shaped exactly as
     /// `GET /v1/usage/me` answers, including the empty `provider` fields and

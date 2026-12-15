@@ -27,7 +27,8 @@ pub fn parse_public_key(key: &str) -> Result<VerifyingKey, SignatureError> {
     let bytes = STANDARD
         .decode(key.trim())
         .map_err(|_| SignatureError::MalformedKey)?;
-    let bytes: [u8; PUBLIC_KEY_LENGTH] = bytes.try_into().map_err(|_| SignatureError::MalformedKey)?;
+    let bytes: [u8; PUBLIC_KEY_LENGTH] =
+        bytes.try_into().map_err(|_| SignatureError::MalformedKey)?;
     let key = VerifyingKey::from_bytes(&bytes).map_err(|_| SignatureError::MalformedKey)?;
     if key.is_weak() {
         return Err(SignatureError::MalformedKey);
@@ -52,7 +53,11 @@ pub fn parse_signature(text: &[u8]) -> Result<Signature, SignatureError> {
 
 /// Checks the `.sig` contents `signature` over the exact `index` bytes
 /// against the pinned base64 `public_key`.
-pub fn verify_index(index: &[u8], signature: &[u8], public_key: &str) -> Result<(), SignatureError> {
+pub fn verify_index(
+    index: &[u8],
+    signature: &[u8],
+    public_key: &str,
+) -> Result<(), SignatureError> {
     let key = parse_public_key(public_key)?;
     let signature = parse_signature(signature)?;
     key.verify_strict(index, &signature)
@@ -99,7 +104,12 @@ pub(crate) mod tests {
     fn accepts_the_rfc_8032_vector() {
         verify_index(RFC_MESSAGE, RFC_SIGNATURE.as_bytes(), RFC_KEY).unwrap();
         // Surrounding whitespace, e.g. a trailing newline, is fine.
-        verify_index(RFC_MESSAGE, format!(" {RFC_SIGNATURE}\r\n").as_bytes(), RFC_KEY).unwrap();
+        verify_index(
+            RFC_MESSAGE,
+            format!(" {RFC_SIGNATURE}\r\n").as_bytes(),
+            RFC_KEY,
+        )
+        .unwrap();
     }
 
     #[test]
@@ -125,8 +135,14 @@ pub(crate) mod tests {
         }
         let mut longer = index.clone();
         longer.push(b' ');
-        assert_eq!(verify_index(&longer, &signature, &public_key(&key)), Err(SignatureError::Mismatch));
-        assert_eq!(verify_index(RFC_MESSAGE, RFC_SIGNATURE.as_bytes(), &public_key(&key)), Err(SignatureError::Mismatch));
+        assert_eq!(
+            verify_index(&longer, &signature, &public_key(&key)),
+            Err(SignatureError::Mismatch)
+        );
+        assert_eq!(
+            verify_index(RFC_MESSAGE, RFC_SIGNATURE.as_bytes(), &public_key(&key)),
+            Err(SignatureError::Mismatch)
+        );
     }
 
     #[test]
@@ -164,7 +180,10 @@ pub(crate) mod tests {
                 "{bad:?}"
             );
         }
-        assert_eq!(verify_index(index, &[0xff, 0xfe], &public_key(&key)), Err(SignatureError::Malformed));
+        assert_eq!(
+            verify_index(index, &[0xff, 0xfe], &public_key(&key)),
+            Err(SignatureError::Malformed)
+        );
     }
 
     #[test]
@@ -179,7 +198,10 @@ pub(crate) mod tests {
             "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         ] {
             assert!(!is_public_key(key), "{key:?}");
-            assert_eq!(verify_index(RFC_MESSAGE, RFC_SIGNATURE.as_bytes(), key), Err(SignatureError::MalformedKey));
+            assert_eq!(
+                verify_index(RFC_MESSAGE, RFC_SIGNATURE.as_bytes(), key),
+                Err(SignatureError::MalformedKey)
+            );
         }
         assert!(is_public_key(RFC_KEY));
     }
@@ -187,8 +209,17 @@ pub(crate) mod tests {
     #[test]
     fn the_signature_sits_next_to_the_index() {
         let url = |u: &str| signature_url(&Url::parse(u).unwrap()).to_string();
-        assert_eq!(url("https://ext.example.com/index.json"), "https://ext.example.com/index.json.sig");
-        assert_eq!(url("https://ext.example.com/a/index.json?v=2#top"), "https://ext.example.com/a/index.json.sig?v=2");
-        assert_eq!(url("https://ext.example.com"), "https://ext.example.com/.sig");
+        assert_eq!(
+            url("https://ext.example.com/index.json"),
+            "https://ext.example.com/index.json.sig"
+        );
+        assert_eq!(
+            url("https://ext.example.com/a/index.json?v=2#top"),
+            "https://ext.example.com/a/index.json.sig?v=2"
+        );
+        assert_eq!(
+            url("https://ext.example.com"),
+            "https://ext.example.com/.sig"
+        );
     }
 }

@@ -23,7 +23,11 @@ pub enum Protocol {
 
 impl Protocol {
     /// Pick the encoder for this protocol.
-    pub fn encode(self, json: impl FnOnce() -> Vec<u8>, proto: impl FnOnce() -> Vec<u8>) -> Vec<u8> {
+    pub fn encode(
+        self,
+        json: impl FnOnce() -> Vec<u8>,
+        proto: impl FnOnce() -> Vec<u8>,
+    ) -> Vec<u8> {
         match self {
             Protocol::HttpJson => json(),
             Protocol::HttpProtobuf => proto(),
@@ -118,7 +122,11 @@ pub fn resolve(
     if !enabled(env, project, global) {
         return None;
     }
-    let get = |key: &str| env(key).map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+    let get = |key: &str| {
+        env(key)
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+    };
     let mut warnings = Vec::new();
     let base = get("OTEL_EXPORTER_OTLP_ENDPOINT").unwrap_or_else(|| DEFAULT_ENDPOINT.to_string());
     let base_protocol = get("OTEL_EXPORTER_OTLP_PROTOCOL");
@@ -153,8 +161,8 @@ pub fn resolve(
         }
         let url = get(&format!("OTEL_EXPORTER_OTLP_{upper}_ENDPOINT"))
             .unwrap_or_else(|| format!("{}/{path}", base.trim_end_matches('/')));
-        let protocol_name = get(&format!("OTEL_EXPORTER_OTLP_{upper}_PROTOCOL"))
-            .or_else(|| base_protocol.clone());
+        let protocol_name =
+            get(&format!("OTEL_EXPORTER_OTLP_{upper}_PROTOCOL")).or_else(|| base_protocol.clone());
         let protocol = match protocol_name.as_deref() {
             None | Some("http/protobuf") => Protocol::HttpProtobuf,
             Some("http/json") => Protocol::HttpJson,
@@ -173,7 +181,11 @@ pub fn resolve(
                 headers.push((k, v));
             }
         }
-        Some(Target { url, protocol, headers })
+        Some(Target {
+            url,
+            protocol,
+            headers,
+        })
     };
     let metrics = target("metrics", "v1/metrics");
     let logs = target("logs", "v1/logs");
@@ -186,7 +198,11 @@ pub fn resolve(
         "service.name".to_string(),
         get("OTEL_SERVICE_NAME").unwrap_or_else(|| DEFAULT_SERVICE_NAME.to_string()),
     )];
-    for (k, v) in get("OTEL_RESOURCE_ATTRIBUTES").as_deref().map(parse_pairs).unwrap_or_default() {
+    for (k, v) in get("OTEL_RESOURCE_ATTRIBUTES")
+        .as_deref()
+        .map(parse_pairs)
+        .unwrap_or_default()
+    {
         // OTEL_SERVICE_NAME wins over a service.name in the attribute list.
         if k == "service.name" && get("OTEL_SERVICE_NAME").is_some() {
             continue;
@@ -245,8 +261,14 @@ pub fn resolve(
 /// the reserved version `ff` are invalid and ignored, as the spec requires.
 pub fn parse_traceparent(raw: &str) -> Option<([u8; 16], [u8; 8])> {
     let parts: Vec<&str> = raw.trim().split('-').collect();
-    let [version, trace, span, flags, ..] = parts.as_slice() else { return None };
-    if version.len() != 2 || *version == "ff" || flags.len() != 2 || (*version == "00" && parts.len() != 4) {
+    let [version, trace, span, flags, ..] = parts.as_slice() else {
+        return None;
+    };
+    if version.len() != 2
+        || *version == "ff"
+        || flags.len() != 2
+        || (*version == "00" && parts.len() != 4)
+    {
         return None;
     }
     let trace: [u8; 16] = hex::decode(trace).ok()?.try_into().ok()?;
@@ -292,8 +314,10 @@ mod tests {
     use std::collections::HashMap;
 
     fn env(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
-        let map: HashMap<String, String> =
-            pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        let map: HashMap<String, String> = pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
         move |key| map.get(key).cloned()
     }
 
@@ -301,21 +325,35 @@ mod tests {
     fn off_by_default() {
         assert!(resolve(&env(&[]), None, None).is_none());
         // OTEL_* alone does not opt in: it may be set for some other program.
-        assert!(resolve(&env(&[("OTEL_EXPORTER_OTLP_ENDPOINT", "http://x:4318")]), None, None)
-            .is_none());
+        assert!(resolve(
+            &env(&[("OTEL_EXPORTER_OTLP_ENDPOINT", "http://x:4318")]),
+            None,
+            None
+        )
+        .is_none());
     }
 
     #[test]
     fn env_beats_project_beats_global() {
         assert!(enabled(&env(&[]), None, Some(true)));
-        assert!(!enabled(&env(&[]), Some(false), Some(true)), "agent.toml wins");
+        assert!(
+            !enabled(&env(&[]), Some(false), Some(true)),
+            "agent.toml wins"
+        );
         assert!(enabled(&env(&[]), Some(true), Some(false)));
-        assert!(enabled(&env(&[(ENABLE_ENV, "1")]), Some(false), None), "env wins");
+        assert!(
+            enabled(&env(&[(ENABLE_ENV, "1")]), Some(false), None),
+            "env wins"
+        );
         assert!(!enabled(&env(&[(ENABLE_ENV, "0")]), Some(true), Some(true)));
         // An unparseable value is no answer, so the files decide.
         assert!(enabled(&env(&[(ENABLE_ENV, "maybe")]), None, Some(true)));
         assert!(
-            !enabled(&env(&[(ENABLE_ENV, "1"), ("OTEL_SDK_DISABLED", "true")]), None, None),
+            !enabled(
+                &env(&[(ENABLE_ENV, "1"), ("OTEL_SDK_DISABLED", "true")]),
+                None,
+                None
+            ),
             "the SDK kill switch wins"
         );
     }
@@ -327,7 +365,10 @@ mod tests {
         assert_eq!(m.url, "http://localhost:4318/v1/metrics");
         assert_eq!(m.protocol, Protocol::HttpProtobuf);
         assert_eq!(c.logs.unwrap().url, "http://localhost:4318/v1/logs");
-        assert_eq!(c.resource, vec![("service.name".into(), "jan-agent".into())]);
+        assert_eq!(
+            c.resource,
+            vec![("service.name".into(), "jan-agent".into())]
+        );
         assert_eq!(c.metric_interval, Duration::from_secs(60));
         assert!(!c.log_user_prompts && !c.log_tool_details);
         assert!(c.metrics_session_id);
@@ -341,12 +382,21 @@ mod tests {
             &env(&[
                 (ENABLE_ENV, "1"),
                 ("OTEL_EXPORTER_OTLP_ENDPOINT", "https://collector:4318/"),
-                ("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "https://logs.example/ingest"),
+                (
+                    "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
+                    "https://logs.example/ingest",
+                ),
                 ("OTEL_EXPORTER_OTLP_PROTOCOL", "http/json"),
-                ("OTEL_EXPORTER_OTLP_HEADERS", "Authorization=Bearer%20abc,x-team=a"),
+                (
+                    "OTEL_EXPORTER_OTLP_HEADERS",
+                    "Authorization=Bearer%20abc,x-team=a",
+                ),
                 ("OTEL_EXPORTER_OTLP_METRICS_HEADERS", "x-team=b"),
                 ("OTEL_SERVICE_NAME", "robot-studio"),
-                ("OTEL_RESOURCE_ATTRIBUTES", "service.name=ignored,tenant.id=t1"),
+                (
+                    "OTEL_RESOURCE_ATTRIBUTES",
+                    "service.name=ignored,tenant.id=t1",
+                ),
                 ("OTEL_METRIC_EXPORT_INTERVAL", "1000"),
                 ("OTEL_LOG_USER_PROMPTS", "1"),
                 ("OTEL_METRICS_INCLUDE_SESSION_ID", "false"),
@@ -366,7 +416,10 @@ mod tests {
             ]
         );
         let l = c.logs.unwrap();
-        assert_eq!(l.url, "https://logs.example/ingest", "signal URL is used as-is");
+        assert_eq!(
+            l.url, "https://logs.example/ingest",
+            "signal URL is used as-is"
+        );
         assert_eq!(l.headers[1], ("x-team".into(), "a".into()));
         assert_eq!(
             c.resource,
@@ -445,8 +498,12 @@ mod tests {
 
     #[test]
     fn a_signal_can_be_switched_off() {
-        let c = resolve(&env(&[(ENABLE_ENV, "1"), ("OTEL_LOGS_EXPORTER", "none")]), None, None)
-            .unwrap();
+        let c = resolve(
+            &env(&[(ENABLE_ENV, "1"), ("OTEL_LOGS_EXPORTER", "none")]),
+            None,
+            None,
+        )
+        .unwrap();
         assert!(c.metrics.is_some() && c.logs.is_none());
         assert!(resolve(
             &env(&[
@@ -463,7 +520,10 @@ mod tests {
     #[test]
     fn traces_are_opt_in_and_follow_the_signal_rules() {
         let c = resolve(&env(&[(ENABLE_ENV, "1")]), None, None).unwrap();
-        assert!(c.traces.is_none(), "enabling telemetry alone sends no spans");
+        assert!(
+            c.traces.is_none(),
+            "enabling telemetry alone sends no spans"
+        );
         let c = resolve(
             &env(&[
                 (ENABLE_ENV, "1"),
@@ -481,8 +541,12 @@ mod tests {
         assert_eq!(t.url, "http://localhost:4318/v1/traces");
         assert_eq!(t.protocol, Protocol::HttpJson);
         assert_eq!(c.traces_interval, Duration::from_millis(250));
-        let c = resolve(&env(&[(ENABLE_ENV, "1"), ("OTEL_TRACES_EXPORTER", "console")]), None, None)
-            .unwrap();
+        let c = resolve(
+            &env(&[(ENABLE_ENV, "1"), ("OTEL_TRACES_EXPORTER", "console")]),
+            None,
+            None,
+        )
+        .unwrap();
         assert!(c.traces.is_none());
         assert_eq!(c.warnings.len(), 1);
     }
@@ -505,8 +569,16 @@ mod tests {
         ] {
             assert_eq!(parse_traceparent(bad), None, "{bad}");
         }
-        let c = resolve(&env(&[(ENABLE_ENV, "1"), ("TRACEPARENT", good)]), None, None).unwrap();
-        assert_eq!(c.parent.map(|(t, _)| hex::encode(t)).as_deref(), Some("4bf92f3577b34da6a3ce929d0e0e4736"));
+        let c = resolve(
+            &env(&[(ENABLE_ENV, "1"), ("TRACEPARENT", good)]),
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            c.parent.map(|(t, _)| hex::encode(t)).as_deref(),
+            Some("4bf92f3577b34da6a3ce929d0e0e4736")
+        );
     }
 
     #[test]

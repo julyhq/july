@@ -136,11 +136,17 @@ mod tests {
         let perms = ToolPermissions::new(PermissionDefault::Allow, &s(&["memory"]), &[], &[])
             .with_denied("memory");
         assert!(perms.is_denied("memory"));
-        assert!(!perms.is_denied("memory_extra"), "an exact name, not a prefix");
+        assert!(
+            !perms.is_denied("memory_extra"),
+            "an exact name, not a prefix"
+        );
         assert!(!perms.is_denied("read"));
         assert!(perms.withholds("memory"));
         let configured = ToolPermissions::new(PermissionDefault::Allow, &[], &s(&["memory"]), &[]);
-        assert!(!configured.withholds("memory"), "a config deny is policy, not withheld");
+        assert!(
+            !configured.withholds("memory"),
+            "a config deny is policy, not withheld"
+        );
     }
 
     /// A rule on an old memory tool name still applies, to the one `memory`
@@ -157,9 +163,15 @@ mod tests {
         }
         // A broad deny that used to catch `memory_write` keeps covering memory.
         let broad = ToolPermissions::new(PermissionDefault::Allow, &[], &s(&["*write*"]), &[]);
-        assert!(broad.is_denied("memory"), "a deny on every write still reaches memory");
+        assert!(
+            broad.is_denied("memory"),
+            "a deny on every write still reaches memory"
+        );
         let other = ToolPermissions::new(PermissionDefault::Allow, &[], &s(&["web_*"]), &[]);
-        assert!(!other.is_denied("memory"), "a glob that never matched memory is left alone");
+        assert!(
+            !other.is_denied("memory"),
+            "a glob that never matched memory is left alone"
+        );
     }
 
     #[test]

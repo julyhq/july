@@ -227,7 +227,9 @@ pub fn resolve_decision_with_cwd(
         .path_args
         .iter()
         .filter_map(|key| args.get(key).and_then(|v| v.as_str()))
-        .fold(0usize, |sum, p| sum.saturating_add(resolve_cost(root_depth, p)));
+        .fold(0usize, |sum, p| {
+            sum.saturating_add(resolve_cost(root_depth, p))
+        });
     if path_cost > MAX_RESOLVE_COST {
         return Decision::HardDeny(DenyReason::TooComplex);
     }
@@ -241,8 +243,8 @@ pub fn resolve_decision_with_cwd(
         // (`hidden_root` is set only then, and `escalate` leaves it) and the
         // sandbox mounts that root read-only (it is not also a write root):
         // otherwise `rm -rf` on a child's worktree would be one prompt away.
-        let shell_reads_only = tool.capability == Capability::Exec
-            && !requests_escalation(tool, args);
+        let shell_reads_only =
+            tool.capability == Capability::Exec && !requests_escalation(tool, args);
         // An escalated command starts in the held directory too, so its
         // relative tokens resolve there as well.
         let base = shell_cwd
@@ -253,15 +255,16 @@ pub fn resolve_decision_with_cwd(
         // (`ls` too) into a token there, and each must be carved out by the
         // root it lands in, or nothing could run until the shell left.
         // Resolved once for the decision, not once per token.
-        let hidden_root = HiddenRoot::new(ctx.project_root, base, hidden, &meter).map(|h| {
-            match tool.capability {
-                Capability::Read => h.carving(ctx.read_roots, &[], &meter),
-                Capability::Exec if shell_reads_only => {
-                    h.carving(ctx.read_roots, ctx.write_roots, &meter)
+        let hidden_root =
+            HiddenRoot::new(ctx.project_root, base, hidden, &meter).map(|h| {
+                match tool.capability {
+                    Capability::Read => h.carving(ctx.read_roots, &[], &meter),
+                    Capability::Exec if shell_reads_only => {
+                        h.carving(ctx.read_roots, ctx.write_roots, &meter)
+                    }
+                    _ => h,
                 }
-                _ => h,
-            }
-        });
+            });
         // A path the meter ran out on reads as not hidden here; the decision
         // checks `meter.spent()` before it trusts any of these answers.
         let hidden_hit = |p: &str| hidden_root.as_ref().is_some_and(|h| h.holds(p, &meter));
@@ -298,9 +301,9 @@ pub fn resolve_decision_with_cwd(
         // deep directory included. Each token is resolved against `base`,
         // the held cwd for a shell.
         let base_depth = base.components().count();
-        let token_cost = tokens
-            .iter()
-            .fold(path_cost, |sum, t| sum.saturating_add(resolve_cost(base_depth, t)));
+        let token_cost = tokens.iter().fold(path_cost, |sum, t| {
+            sum.saturating_add(resolve_cost(base_depth, t))
+        });
         if token_cost > MAX_RESOLVE_COST {
             return Decision::HardDeny(DenyReason::TooComplex);
         }
@@ -575,7 +578,10 @@ mod tests {
         let hidden = Decision::HardDeny(DenyReason::Hidden);
         let cases = [
             ("read", json!({"path": ".jan/config.toml"})),
-            ("write", json!({"path": ".jan/projects/home-1/agent.toml", "content": ""})),
+            (
+                "write",
+                json!({"path": ".jan/projects/home-1/agent.toml", "content": ""}),
+            ),
             ("edit", json!({"path": ".jan/config.toml"})),
             ("ls", json!({"path": ".jan"})),
             ("grep", json!({"pattern": "key", "path": ".jan"})),
@@ -627,7 +633,10 @@ mod tests {
         );
         assert_eq!(d, Decision::HardDeny(DenyReason::Hidden));
         // Unset (sandbox off) leaves the ordinary escape rules in charge.
-        let open = GateContext { hidden_root: None, ..ctx };
+        let open = GateContext {
+            hidden_root: None,
+            ..ctx
+        };
         let d = resolve_decision(
             lookup("read").unwrap(),
             &json!({"path": config.to_str().unwrap()}),
@@ -698,7 +707,8 @@ mod tests {
     #[test]
     fn escalated_shell_prompts_past_allow_rules_and_grants() {
         let root = unique_root();
-        let args = json!({"command": "cargo build", "escalate": true, "justification": "fetch crates"});
+        let args =
+            json!({"command": "cargo build", "escalate": true, "justification": "fetch crates"});
         let mut grants = SessionGrants::default();
         grants.grant_command("cargo build");
         for perms in [
@@ -744,7 +754,10 @@ mod tests {
         let root = unique_root();
         let jan = root.join(".jan");
         std::fs::create_dir_all(&jan).unwrap();
-        let ctx = GateContext { hidden_root: Some(&jan), ..escalation_ctx(&root) };
+        let ctx = GateContext {
+            hidden_root: Some(&jan),
+            ..escalation_ctx(&root)
+        };
         let d = resolve_decision(
             lookup("shell").unwrap(),
             &json!({"command": "cat .jan/config.toml", "escalate": true}),
@@ -768,10 +781,22 @@ mod tests {
     /// Only the shell can escalate: the flag on any other tool means nothing.
     #[test]
     fn escalation_is_shell_only() {
-        assert!(requests_escalation(lookup("shell").unwrap(), &json!({"command": "x", "escalate": true})));
-        assert!(!requests_escalation(lookup("shell").unwrap(), &json!({"command": "x"})));
-        assert!(!requests_escalation(lookup("shell").unwrap(), &json!({"command": "x", "escalate": "yes"})));
-        assert!(!requests_escalation(lookup("write").unwrap(), &json!({"path": "x", "escalate": true})));
+        assert!(requests_escalation(
+            lookup("shell").unwrap(),
+            &json!({"command": "x", "escalate": true})
+        ));
+        assert!(!requests_escalation(
+            lookup("shell").unwrap(),
+            &json!({"command": "x"})
+        ));
+        assert!(!requests_escalation(
+            lookup("shell").unwrap(),
+            &json!({"command": "x", "escalate": "yes"})
+        ));
+        assert!(!requests_escalation(
+            lookup("write").unwrap(),
+            &json!({"path": "x", "escalate": true})
+        ));
     }
 
     #[test]
@@ -955,8 +980,7 @@ mod tests {
             assert_eq!(d, Decision::Allow, "{name} {op} should auto-allow");
         }
         // Explicit deny in agent.toml still overrides the auto-allow.
-        let denied =
-            ToolPermissions::new(PermissionDefault::ReadOnly, &[], &s(&["memory"]), &[]);
+        let denied = ToolPermissions::new(PermissionDefault::ReadOnly, &[], &s(&["memory"]), &[]);
         let d = resolve_decision(
             lookup("memory").unwrap(),
             &json!({"name": "x", "content": "y"}),
@@ -1119,8 +1143,7 @@ mod tests {
     fn write_through_dangling_symlink_prompts_write_escape() {
         let root = unique_root();
         let outside = unique_root();
-        std::os::unix::fs::symlink(outside.join("authorized_keys"), root.join("notes.md"))
-            .unwrap();
+        std::os::unix::fs::symlink(outside.join("authorized_keys"), root.join("notes.md")).unwrap();
         let perms = ToolPermissions::new(PermissionDefault::ReadOnly, &[], &[], &[]);
         let mut grants = SessionGrants::default();
         grants.grant(PromptKind::Write);
@@ -1260,7 +1283,10 @@ mod tests {
         let grants = SessionGrants::default();
         let file = trees.join("general-ab12/a.txt");
         let read = |args| resolve_decision(lookup("read").unwrap(), &args, &ctx, &perms, &grants);
-        assert_eq!(read(json!({"path": file.to_string_lossy()})), Decision::Allow);
+        assert_eq!(
+            read(json!({"path": file.to_string_lossy()})),
+            Decision::Allow
+        );
         assert_eq!(
             read(json!({"path": jan.join("config.toml").to_string_lossy()})),
             Decision::HardDeny(DenyReason::Hidden)
@@ -1290,7 +1316,11 @@ mod tests {
             &perms,
             &grants,
         );
-        assert_eq!(write, Decision::HardDeny(DenyReason::Hidden), "a read root is not writable");
+        assert_eq!(
+            write,
+            Decision::HardDeny(DenyReason::Hidden),
+            "a read root is not writable"
+        );
         // Out of the sandbox nothing mounts the root read-only, so a command
         // naming it is refused like any other path in the Jan home.
         let rm = format!("rm -rf {}", file.parent().unwrap().display());
@@ -1305,7 +1335,10 @@ mod tests {
         // Inside it, the same command meets a read-only mount.
         assert_eq!(shell(rm.clone()), Decision::Prompt(PromptKind::Exec));
         // A root the sandbox mounts writable is no read-only view.
-        let writable = GateContext { write_roots: &roots, ..ctx };
+        let writable = GateContext {
+            write_roots: &roots,
+            ..ctx
+        };
         let in_writable = resolve_decision(
             lookup(crate::tools::SHELL_TOOL).unwrap(),
             &json!({"command": rm}),
@@ -1356,7 +1389,10 @@ mod tests {
         }
         // Without a hidden root a path argument is still resolved, so the
         // budget applies there too.
-        let open = GateContext { hidden_root: None, ..ctx };
+        let open = GateContext {
+            hidden_root: None,
+            ..ctx
+        };
         let args = json!({"path": path(60_000)});
         let d = resolve_decision(lookup("read").unwrap(), &args, &open, &perms, &grants);
         assert_eq!(d, refused());
@@ -1470,8 +1506,14 @@ mod tests {
             hidden_root: Some(&jan),
         };
         let words = "the quick brown fox jumps over the lazy dog and keeps going ";
-        let prose = format!("cat <<E > notes.md\n{}E\n", words.repeat(300_000 / words.len()));
-        let paths = format!("cat <<E > notes.md\n{}E\n", "see src/a/b/c.rs here\n".repeat(2000));
+        let prose = format!(
+            "cat <<E > notes.md\n{}E\n",
+            words.repeat(300_000 / words.len())
+        );
+        let paths = format!(
+            "cat <<E > notes.md\n{}E\n",
+            "see src/a/b/c.rs here\n".repeat(2000)
+        );
         let find = format!("find .{}", " -path ./src/a/b/c.rs -o".repeat(2000));
         let many = format!("cat <<E > notes.md\n{}E\n", "word ".repeat(100_000));
         let shell = |c: &str, cwd: Option<&Path>| {
@@ -1486,7 +1528,12 @@ mod tests {
         };
         for c in [&prose, &paths, &find, &many] {
             for cwd in [None, Some(held.as_path())] {
-                assert_eq!(shell(c, cwd), Decision::Prompt(PromptKind::Exec), "{}", &c[..40]);
+                assert_eq!(
+                    shell(c, cwd),
+                    Decision::Prompt(PromptKind::Exec),
+                    "{}",
+                    &c[..40]
+                );
             }
         }
         let _ = std::fs::remove_dir_all(&home);
@@ -1589,15 +1636,25 @@ mod tests {
         let gate = |tool, args: &serde_json::Value, held: Option<&Path>| {
             resolve_decision_with_cwd(tool, args, &ctx, held, &perms, &grants)
         };
-        assert_eq!(gate(shell, &cat, None), Decision::Prompt(PromptKind::Exec), "no .jan here");
-        assert_eq!(gate(shell, &cat, Some(&home)), Decision::HardDeny(DenyReason::Hidden));
+        assert_eq!(
+            gate(shell, &cat, None),
+            Decision::Prompt(PromptKind::Exec),
+            "no .jan here"
+        );
+        assert_eq!(
+            gate(shell, &cat, Some(&home)),
+            Decision::HardDeny(DenyReason::Hidden)
+        );
         // An escalated command starts in the held dir too, and the hidden
         // deny runs ahead of the escalate prompt. Held above the home, it is
         // refused for where it starts, whatever it names.
         let start = Decision::HardDeny(DenyReason::HiddenShellCwd);
         let escalated = json!({"command": "cat .jan/config.toml", ESCALATE_ARG: true});
         assert_eq!(gate(shell, &escalated, Some(&home)), start);
-        assert_eq!(gate(shell, &escalated, None), Decision::Prompt(PromptKind::Escalate));
+        assert_eq!(
+            gate(shell, &escalated, None),
+            Decision::Prompt(PromptKind::Escalate)
+        );
         // A substitution's closing `)` is no command boundary: the word after
         // it is still an argument, and is checked.
         let tar = json!({
@@ -1609,10 +1666,16 @@ mod tests {
         assert_eq!(gate(shell, &plain, Some(&home)), start);
         // Confined, the sandbox masks the home wherever the shell stands.
         let plain = json!({"command": "/bin/true"});
-        assert_eq!(gate(shell, &plain, Some(&home)), Decision::Prompt(PromptKind::Exec));
+        assert_eq!(
+            gate(shell, &plain, Some(&home)),
+            Decision::Prompt(PromptKind::Exec)
+        );
         // Other tools resolve against the project root whatever the shell holds.
         let read = json!({"path": ".jan/config.toml"});
-        assert_eq!(gate(lookup("read").unwrap(), &read, Some(&home)), Decision::Allow);
+        assert_eq!(
+            gate(lookup("read").unwrap(), &read, Some(&home)),
+            Decision::Allow
+        );
         let _ = std::fs::remove_dir_all(&home);
     }
 
@@ -1682,8 +1745,20 @@ mod tests {
         let start = Decision::HardDeny(DenyReason::HiddenShellCwd);
         let leave = format!("cd '{}'", project.display());
         let leave = leave.as_str();
-        for command in ["ls", "ls -la .", "git diff", "cat src/x", "cd", "cd /", leave] {
-            assert_eq!(gate(command, false), Decision::Prompt(PromptKind::Exec), "{command}");
+        for command in [
+            "ls",
+            "ls -la .",
+            "git diff",
+            "cat src/x",
+            "cd",
+            "cd /",
+            leave,
+        ] {
+            assert_eq!(
+                gate(command, false),
+                Decision::Prompt(PromptKind::Exec),
+                "{command}"
+            );
             assert_eq!(gate(command, true), start, "{command}");
         }
         // Out of the root it is the home again.
@@ -1742,8 +1817,16 @@ mod tests {
         for command in spellings {
             // Held in the home's parent after a confined `cd ..`; escalated,
             // that start dir alone is refused.
-            assert_eq!(gate(&project, command, false, Some(&home)), hidden, "{command}");
-            assert_eq!(gate(&project, command, true, Some(&home)), start, "{command}");
+            assert_eq!(
+                gate(&project, command, false, Some(&home)),
+                hidden,
+                "{command}"
+            );
+            assert_eq!(
+                gate(&project, command, true, Some(&home)),
+                start,
+                "{command}"
+            );
             // No held directory: the shell starts in the project root, here
             // the home itself.
             assert_eq!(gate(&home, command, true, None), hidden, "{command}");
@@ -1825,7 +1908,10 @@ mod tests {
             );
         }
         // A relative path climbing into `/proc` is the same link.
-        let climb = format!("/bin/cat {}proc/self/cwd/../.jan/config.toml", "../".repeat(12));
+        let climb = format!(
+            "/bin/cat {}proc/self/cwd/../.jan/config.toml",
+            "../".repeat(12)
+        );
         assert_eq!(gate(&climb, true, None), hidden);
         let _ = std::fs::remove_dir_all(&home);
     }
@@ -1877,8 +1963,16 @@ mod tests {
             "ls /dev/null",
             "cat /proc/self/cwd/README.md",
         ] {
-            assert_eq!(gate(command, true), Decision::Prompt(PromptKind::Escalate), "{command}");
-            assert_eq!(gate(command, false), Decision::Prompt(PromptKind::Exec), "{command}");
+            assert_eq!(
+                gate(command, true),
+                Decision::Prompt(PromptKind::Escalate),
+                "{command}"
+            );
+            assert_eq!(
+                gate(command, false),
+                Decision::Prompt(PromptKind::Exec),
+                "{command}"
+            );
         }
         let _ = std::fs::remove_dir_all(&home);
     }
@@ -1915,7 +2009,11 @@ mod tests {
             let command = format!("cat /proc/..{}", "/*".repeat(n));
             assert_eq!(gate(&command), refused, "{n} globs");
         }
-        assert!(started.elapsed() < std::time::Duration::from_secs(2), "{:?}", started.elapsed());
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(2),
+            "{:?}",
+            started.elapsed()
+        );
         // A few globs are still resolved one by one, and name nothing hidden.
         let few = format!("cat /proc/..{}", "/*".repeat(4));
         assert_eq!(gate(&few), Decision::Prompt(PromptKind::Escalate));
@@ -1955,9 +2053,17 @@ mod tests {
         };
         for word in ["~-", "$OLDPWD", "${OLDPWD}"] {
             let one_up = format!("/bin/cat {word}/../.jan/config.toml");
-            assert_eq!(gate(&one_up, &held), Decision::Prompt(PromptKind::Escalate), "{one_up}");
+            assert_eq!(
+                gate(&one_up, &held),
+                Decision::Prompt(PromptKind::Escalate),
+                "{one_up}"
+            );
             let two_up = format!("/bin/cat {word}/../../.jan/config.toml");
-            assert_eq!(gate(&two_up, &sub), Decision::HardDeny(DenyReason::Hidden), "{two_up}");
+            assert_eq!(
+                gate(&two_up, &sub),
+                Decision::HardDeny(DenyReason::Hidden),
+                "{two_up}"
+            );
         }
         let _ = std::fs::remove_dir_all(&home);
         let _ = std::fs::remove_dir_all(&outside);

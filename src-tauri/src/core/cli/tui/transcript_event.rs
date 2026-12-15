@@ -135,7 +135,11 @@ impl TranscriptEvent {
         let held = if self.suffix.is_empty() {
             0
         } else {
-            self.suffix.iter().map(Span::width).sum::<usize>().max(ELAPSED_RESERVE)
+            self.suffix
+                .iter()
+                .map(Span::width)
+                .sum::<usize>()
+                .max(ELAPSED_RESERVE)
         };
         let max = (width.saturating_sub(TOOL_ROW_RESERVE) as usize)
             .saturating_sub(held)
@@ -150,7 +154,11 @@ impl TranscriptEvent {
         rows.last_mut()
             .expect("wrap_spans_hard yields at least one row")
             .extend(self.suffix.iter().cloned());
-        gutter_lines(rows, vec![self.marker.clone()], vec![Span::raw(" ".repeat(lead))])
+        gutter_lines(
+            rows,
+            vec![self.marker.clone()],
+            vec![Span::raw(" ".repeat(lead))],
+        )
     }
 }
 
@@ -239,7 +247,12 @@ impl EventRow {
     /// The detail as it hangs under the folded row: it opens the tree when the
     /// event has no summary, else carries the summary's tree on.
     pub(super) fn detail_lines(&self, width: u16) -> Vec<Line<'static>> {
-        tree_lines(&self.detail, Fit::Wrap, width, self.event.children.is_empty())
+        tree_lines(
+            &self.detail,
+            Fit::Wrap,
+            width,
+            self.event.children.is_empty(),
+        )
     }
 
     /// The row folded (its name and summary) or opened (the summary followed
@@ -261,7 +274,12 @@ mod tests {
     fn text(lines: &[Line<'_>]) -> String {
         lines
             .iter()
-            .map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect::<String>())
+            .map(|l| {
+                l.spans
+                    .iter()
+                    .map(|s| s.content.as_ref())
+                    .collect::<String>()
+            })
             .collect::<Vec<_>>()
             .join("\n")
     }
@@ -347,8 +365,10 @@ mod tests {
     /// under the tree, never past the width.
     #[test]
     fn a_narrow_terminal_wraps_title_and_children_inside_the_tree() {
-        let event = TranscriptEvent::new(bullet(), title("Compacted 12 messages into a summary"))
-            .child(Child::text("the prompt neared the context window", Style::new()));
+        let event =
+            TranscriptEvent::new(bullet(), title("Compacted 12 messages into a summary")).child(
+                Child::text("the prompt neared the context window", Style::new()),
+            );
         let lines = event.lines(24);
         assert_eq!(
             text(&lines),

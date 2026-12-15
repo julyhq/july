@@ -352,7 +352,11 @@ pub fn logs_proto(origin: &Origin, records: &[LogRecord]) -> Vec<u8> {
         pb_fixed64(&mut record, 1, r.time_unix_nano);
         pb_varint(&mut record, 2, r.severity_number as u64);
         pb_str(&mut record, 3, r.severity_text);
-        pb_bytes(&mut record, 5, &any_pb(&AnyValue::Str(r.event_name.clone())));
+        pb_bytes(
+            &mut record,
+            5,
+            &any_pb(&AnyValue::Str(r.event_name.clone())),
+        );
         attrs_pb(&mut record, 6, &r.attrs);
         pb_fixed64(&mut record, 11, r.time_unix_nano);
         pb_str(&mut record, 12, &r.event_name);
@@ -601,7 +605,8 @@ mod tests {
     #[test]
     fn spans_json_writes_ids_as_hex() {
         let v: Value =
-            serde_json::from_slice(&spans_json(&origin(), &[span(Some("x"), Some([1; 8]))])).unwrap();
+            serde_json::from_slice(&spans_json(&origin(), &[span(Some("x"), Some([1; 8]))]))
+                .unwrap();
         let s = &v["resourceSpans"][0]["scopeSpans"][0]["spans"][0];
         assert_eq!(s["traceId"], "ab".repeat(16));
         assert_eq!(s["spanId"], "cd".repeat(8));

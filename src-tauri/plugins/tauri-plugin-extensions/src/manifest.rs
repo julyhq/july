@@ -118,7 +118,9 @@ pub const RESERVED_PUBLISHER: &str = "jan";
 
 /// True for an id whose publisher part is [`RESERVED_PUBLISHER`].
 pub fn is_reserved_id(value: &str) -> bool {
-    value.split_once('.').is_some_and(|(publisher, _)| publisher == RESERVED_PUBLISHER)
+    value
+        .split_once('.')
+        .is_some_and(|(publisher, _)| publisher == RESERVED_PUBLISHER)
 }
 
 /// The grammar of a command, status item or provider id and of a tool name
@@ -140,10 +142,7 @@ fn is_numeric_id(s: &str) -> bool {
 
 fn is_dotted_ids(s: &str) -> bool {
     s.split('.').all(|part| {
-        !part.is_empty()
-            && part
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        !part.is_empty() && part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
     })
 }
 
@@ -245,7 +244,13 @@ impl Checker {
         false
     }
 
-    fn string(&mut self, obj: &Map<String, Value>, field: &str, path: &str, optional: bool) -> bool {
+    fn string(
+        &mut self,
+        obj: &Map<String, Value>,
+        field: &str,
+        path: &str,
+        optional: bool,
+    ) -> bool {
         let value = obj.get(field);
         if value.is_none() && optional {
             return true;
@@ -253,7 +258,13 @@ impl Checker {
         non_empty(value) || self.fail(key(path, field), "must be a non-empty string")
     }
 
-    fn number(&mut self, obj: &Map<String, Value>, field: &str, path: &str, optional: bool) -> bool {
+    fn number(
+        &mut self,
+        obj: &Map<String, Value>,
+        field: &str,
+        path: &str,
+        optional: bool,
+    ) -> bool {
         let value = obj.get(field);
         if value.is_none() && optional {
             return true;
@@ -306,7 +317,13 @@ impl Checker {
         )
     }
 
-    fn unique(&mut self, seen: &mut BTreeSet<String>, obj: &Map<String, Value>, field: &str, path: &str) {
+    fn unique(
+        &mut self,
+        seen: &mut BTreeSet<String>,
+        obj: &Map<String, Value>,
+        field: &str,
+        path: &str,
+    ) {
         let Some(Value::String(value)) = obj.get(field) else {
             return;
         };
@@ -318,7 +335,10 @@ impl Checker {
 
 fn check_main(c: &mut Checker, main: Option<&Value>) {
     let path = "jan.main";
-    let Some(main) = main.and_then(Value::as_str).filter(|s| !s.trim().is_empty()) else {
+    let Some(main) = main
+        .and_then(Value::as_str)
+        .filter(|s| !s.trim().is_empty())
+    else {
         c.fail(path, "must be a non-empty string");
         return;
     };
@@ -385,9 +405,16 @@ fn check_control(c: &mut Checker, control: Option<&Value>, path: &str) {
     let def_path = format!("{path}.default");
     match control.get("type").and_then(Value::as_str) {
         Some("input") => {
-            c.known(control, &["type", "inputType", "placeholder", "default"], path);
+            c.known(
+                control,
+                &["type", "inputType", "placeholder", "default"],
+                path,
+            );
             if let Some(input_type) = control.get("inputType") {
-                if !input_type.as_str().is_some_and(|t| INPUT_TYPES.contains(&t)) {
+                if !input_type
+                    .as_str()
+                    .is_some_and(|t| INPUT_TYPES.contains(&t))
+                {
                     c.fail(
                         format!("{path}.inputType"),
                         format!("must be one of {}", INPUT_TYPES.join(", ")),
@@ -424,7 +451,8 @@ fn check_control(c: &mut Checker, control: Option<&Value>, path: &str) {
                 }
                 c.string(option, "label", option_path, false);
             });
-            let has_options = matches!(control.get("options"), Some(Value::Array(o)) if !o.is_empty());
+            let has_options =
+                matches!(control.get("options"), Some(Value::Array(o)) if !o.is_empty());
             if !has_options {
                 c.fail(format!("{path}.options"), "must list at least one option");
             } else if !def
@@ -620,11 +648,24 @@ fn check_contributions(c: &mut Checker, contributes: Option<&Value>, permissions
     });
 
     if contributes.contains_key("providers") && !permissions.iter().any(|p| p == "providers") {
-        c.fail(format!("{path}.providers"), "needs the permission 'providers'");
+        c.fail(
+            format!("{path}.providers"),
+            "needs the permission 'providers'",
+        );
     }
     let mut provider_ids = BTreeSet::new();
     c.list(contributes, "providers", path, |c, provider, p| {
-        c.known(provider, &["id", "displayName", "baseUrl", "apiKeySetting", "capabilities"], p);
+        c.known(
+            provider,
+            &[
+                "id",
+                "displayName",
+                "baseUrl",
+                "apiKeySetting",
+                "capabilities",
+            ],
+            p,
+        );
         c.contribution_id(provider, "id", p);
         c.unique(&mut provider_ids, provider, "id", p);
         c.string(provider, "displayName", p, false);
@@ -633,8 +674,12 @@ fn check_contributions(c: &mut Checker, contributes: Option<&Value>, permissions
                 check_provider_url(c, url, &format!("{p}.baseUrl"), permissions);
             }
         }
-        if provider.get("apiKeySetting").is_some() && c.string(provider, "apiKeySetting", p, false) {
-            let name = provider.get("apiKeySetting").and_then(Value::as_str).unwrap_or("");
+        if provider.get("apiKeySetting").is_some() && c.string(provider, "apiKeySetting", p, false)
+        {
+            let name = provider
+                .get("apiKeySetting")
+                .and_then(Value::as_str)
+                .unwrap_or("");
             if secret_settings.get(name) != Some(&true) {
                 c.fail(
                     format!("{p}.apiKeySetting"),
@@ -663,7 +708,10 @@ fn check_capabilities(c: &mut Checker, value: &Value, path: &str) {
                 }
             }
             _ => {
-                c.fail(item_path, format!("must be one of {}", MODEL_CAPABILITIES.join(", ")));
+                c.fail(
+                    item_path,
+                    format!("must be one of {}", MODEL_CAPABILITIES.join(", ")),
+                );
             }
         }
     }
@@ -689,7 +737,10 @@ fn localizable_strings(jan: &Map<String, Value>) -> Vec<(String, Option<&Value>)
             };
             match control.get("type").and_then(Value::as_str) {
                 Some("input") => {
-                    out.push((format!("{path}.control.placeholder"), control.get("placeholder")));
+                    out.push((
+                        format!("{path}.control.placeholder"),
+                        control.get("placeholder"),
+                    ));
                 }
                 Some("dropdown") => {
                     let Some(Value::Array(options)) = control.get("options") else {
@@ -780,7 +831,11 @@ pub fn validate(
         return Err(ManifestErrors(c.errors));
     };
     c.string(obj, "name", "", false);
-    if !obj.get("version").and_then(Value::as_str).is_some_and(is_semver) {
+    if !obj
+        .get("version")
+        .and_then(Value::as_str)
+        .is_some_and(is_semver)
+    {
         c.fail("version", "must be a semver version");
     }
     let jan_engine = obj
@@ -842,12 +897,25 @@ pub fn validate(
     if !c.errors.is_empty() {
         return Err(ManifestErrors(c.errors));
     }
-    let text = |k: &str| jan.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+    let text = |k: &str| {
+        jan.get(k)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string()
+    };
     let main = text("main");
     Ok(ValidatedManifest {
         id: text("id"),
-        name: obj.get("name").and_then(Value::as_str).unwrap_or_default().to_string(),
-        version: obj.get("version").and_then(Value::as_str).unwrap_or_default().to_string(),
+        name: obj
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string(),
+        version: obj
+            .get("version")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string(),
         display_name: text("displayName"),
         main: main.strip_prefix("./").unwrap_or(&main).to_string(),
         permissions,
@@ -858,7 +926,10 @@ pub fn validate(
 
 fn check_engine(c: &mut Checker, range: &str, app_version: &str) {
     let Ok(req) = semver::VersionReq::parse(range) else {
-        c.fail("engines.jan", format!("'{range}' is not a version range Jan can read"));
+        c.fail(
+            "engines.jan",
+            format!("'{range}' is not a version range Jan can read"),
+        );
         return;
     };
     // A development or nightly build carries a prerelease or build suffix;
@@ -980,14 +1051,30 @@ mod tests {
         for good in ["acme.hello", "a1.b-2", "jan-samples.hello-provider"] {
             assert!(is_extension_id(good), "{good}");
         }
-        for bad in ["acme", "a.hello", "Acme.hello", "-a.hello", "acme.hello.x", "acme._x", ""] {
+        for bad in [
+            "acme",
+            "a.hello",
+            "Acme.hello",
+            "-a.hello",
+            "acme.hello.x",
+            "acme._x",
+            "",
+        ] {
             assert!(!is_extension_id(bad), "{bad}");
         }
     }
 
     #[test]
     fn id_parts_cannot_be_windows_device_names() {
-        for bad in ["con.ab", "nul.xx", "aux.zz", "prn.hello", "acme.com1", "lpt9.hello", "acme.nul"] {
+        for bad in [
+            "con.ab",
+            "nul.xx",
+            "aux.zz",
+            "prn.hello",
+            "acme.com1",
+            "lpt9.hello",
+            "acme.nul",
+        ] {
             assert!(!is_extension_id(bad), "{bad}");
         }
         for good in ["cons.ab", "acme.com10", "acme.nul-x", "conx.hello"] {
@@ -1006,7 +1093,11 @@ mod tests {
             };
             assert_eq!(errors.len(), 1);
             assert_eq!(errors[0].path, "jan.id");
-            assert!(errors[0].message.contains("reserved"), "{}", errors[0].message);
+            assert!(
+                errors[0].message.contains("reserved"),
+                "{}",
+                errors[0].message
+            );
         }
         for free in ["acme.hello", "jan-samples.hello", "janx.hello", "acme.jan"] {
             assert!(!is_reserved_id(free), "{free}");
@@ -1081,20 +1172,38 @@ mod tests {
     fn permission_strings() {
         let mut pkg = sample();
         pkg["jan"]["permissions"] = json!([
-            "ui:notify", "network:*.example.com", "network:*", "ui:notify",
-            "network:Example.com", "network:a.com:443", "fs:read", "tools", "providers",
+            "ui:notify",
+            "network:*.example.com",
+            "network:*",
+            "ui:notify",
+            "network:Example.com",
+            "network:a.com:443",
+            "fs:read",
+            "tools",
+            "providers",
             "network:127.0.0.1"
         ]);
         assert_eq!(
             paths(&pkg),
-            vec!["jan.permissions[3]", "jan.permissions[4]", "jan.permissions[5]", "jan.permissions[6]"]
+            vec![
+                "jan.permissions[3]",
+                "jan.permissions[4]",
+                "jan.permissions[5]",
+                "jan.permissions[6]"
+            ]
         );
     }
 
     #[test]
     fn commands_execute_is_not_a_permission() {
         let mut pkg = sample();
-        pkg["jan"]["permissions"] = json!(["ui:notify", "tools", "providers", "network:127.0.0.1", "commands:execute"]);
+        pkg["jan"]["permissions"] = json!([
+            "ui:notify",
+            "tools",
+            "providers",
+            "network:127.0.0.1",
+            "commands:execute"
+        ]);
         assert_eq!(paths(&pkg), vec!["jan.permissions[4]"]);
     }
 
@@ -1152,8 +1261,14 @@ mod tests {
         pkg["jan"]["contributes"]["providers"][0]["capabilities"] = json!(["completion", "tools"]);
         assert!(paths(&pkg).is_empty());
         for (bad, path) in [
-            (json!(["tools", "teleport"]), "jan.contributes.providers[0].capabilities[1]"),
-            (json!(["tools", "tools"]), "jan.contributes.providers[0].capabilities[1]"),
+            (
+                json!(["tools", "teleport"]),
+                "jan.contributes.providers[0].capabilities[1]",
+            ),
+            (
+                json!(["tools", "tools"]),
+                "jan.contributes.providers[0].capabilities[1]",
+            ),
             (json!([]), "jan.contributes.providers[0].capabilities"),
             (json!("tools"), "jan.contributes.providers[0].capabilities"),
         ] {

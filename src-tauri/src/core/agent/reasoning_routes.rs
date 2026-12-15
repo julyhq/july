@@ -177,7 +177,10 @@ mod tests {
         assert!(seen, "the rejection recorded during the read wins");
         assert!(rejects(provider, "rr-lock-model"));
         assert!(lookup(route(provider, "rr-lock-fresh"), |_| true));
-        assert!(lookup(route(provider, "rr-lock-fresh"), |_| false), "read at most once");
+        assert!(
+            lookup(route(provider, "rr-lock-fresh"), |_| false),
+            "read at most once"
+        );
     }
 
     /// A route that rejected the field in an earlier process starts this one
@@ -201,7 +204,9 @@ mod tests {
     #[test]
     fn a_rejection_recorded_inside_a_runtime_merges_with_other_writes() {
         crate::core::agent::global_config::with_temp_home(|_| {
-            let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .build()
+                .unwrap();
             rt.block_on(async {
                 remember(Some("rr-merge-provider"), "rr-merge-model");
                 // A listing refresh lands right behind it.
@@ -213,7 +218,9 @@ mod tests {
             });
             let after = crate::core::cli::model_catalog::load();
             assert!(after.rejects_reasoning("rr-merge-provider", "rr-merge-model"));
-            assert!(after.get(Some("rr-merge-provider"), "rr-merge-model").is_some());
+            assert!(after
+                .get(Some("rr-merge-provider"), "rr-merge-model")
+                .is_some());
         });
     }
 
@@ -222,7 +229,10 @@ mod tests {
     #[test]
     fn remembering_a_rejection_persists_it() {
         crate::core::agent::global_config::with_temp_home(|_| {
-            remember(Some("rr-persist-provider"), "rr-persist-provider/rr-persist-model");
+            remember(
+                Some("rr-persist-provider"),
+                "rr-persist-provider/rr-persist-model",
+            );
             assert!(crate::core::cli::model_catalog::load()
                 .rejects_reasoning("rr-persist-provider", "rr-persist-model"));
         });

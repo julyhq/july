@@ -22,7 +22,6 @@ pub async fn cleanup_processes<R: Runtime>(app_handle: &tauri::AppHandle<R>) {
     if let Some(worker) = maybe_worker {
         worker.stop().await;
     }
-
 }
 
 #[tauri::command]

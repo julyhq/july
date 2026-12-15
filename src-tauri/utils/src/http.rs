@@ -3,7 +3,11 @@ pub fn extract_host_from_origin(origin: &str) -> String {
     // Origin format: scheme "://" host [ ":" port ]
     if let Some(after_scheme) = origin.split("://").nth(1) {
         // Take everything up to the first '/' (path), if any
-        after_scheme.split('/').next().unwrap_or(after_scheme).to_string()
+        after_scheme
+            .split('/')
+            .next()
+            .unwrap_or(after_scheme)
+            .to_string()
     } else {
         origin.to_string()
     }
@@ -228,7 +232,10 @@ fn is_same_or_app_origin_on(origin: &str, host_header: &str, tauri_localhost_is_
 /// apps, local HTML files) and `file://` are trusted only when that exact
 /// entry (`null` or `file://`) is listed. Anything malformed is untrusted.
 pub fn is_trusted_origin(origin: &str, host_header: &str, trusted_hosts: &[Vec<String>]) -> bool {
-    if trusted_hosts.iter().any(|hosts| hosts.iter().any(|h| h == "*")) {
+    if trusted_hosts
+        .iter()
+        .any(|hosts| hosts.iter().any(|h| h == "*"))
+    {
         return true;
     }
     if let Some(entry) = opaque_origin_entry(origin) {
@@ -244,7 +251,12 @@ pub fn is_trusted_origin(origin: &str, host_header: &str, trusted_hosts: &[Vec<S
         return false;
     };
     let is_http = scheme == "http" || scheme == "https";
-    if is_http && matches!(host_without_port(&authority), "localhost" | "127.0.0.1" | "::1") {
+    if is_http
+        && matches!(
+            host_without_port(&authority),
+            "localhost" | "127.0.0.1" | "::1"
+        )
+    {
         return true;
     }
     host_in_trusted_list(&authority, trusted_hosts)
@@ -299,7 +311,7 @@ mod tests {
         assert!(is_valid_host("172.16.4.4:8080", &trusted));
         assert!(is_valid_host("169.254.1.1", &trusted)); // link-local
         assert!(is_valid_host("[::1]:1337", &trusted)); // IPv6 loopback
-        // A public IP literal is NOT auto-trusted.
+                                                        // A public IP literal is NOT auto-trusted.
         assert!(!is_valid_host("8.8.8.8:1337", &trusted));
     }
 
@@ -355,7 +367,11 @@ mod tests {
     #[test]
     fn origin_port_must_be_a_valid_number() {
         let t = none();
-        assert!(is_trusted_origin("http://localhost:65535", "127.0.0.1:1337", &t));
+        assert!(is_trusted_origin(
+            "http://localhost:65535",
+            "127.0.0.1:1337",
+            &t
+        ));
         assert!(is_trusted_origin("http://[::1]", "127.0.0.1:1337", &t));
         // The same-origin case cannot be met with a non-numeric port either.
         assert!(!is_same_or_app_origin("http://evil:x", "evil:x"));
@@ -373,31 +389,67 @@ mod tests {
     fn origin_private_ip_untrusted_unless_listed() {
         let t = none();
         assert!(is_valid_host("192.168.1.20:3000", &t));
-        assert!(!is_trusted_origin("http://192.168.1.20:3000", "127.0.0.1:1337", &t));
+        assert!(!is_trusted_origin(
+            "http://192.168.1.20:3000",
+            "127.0.0.1:1337",
+            &t
+        ));
         assert!(!is_trusted_origin("http://10.0.0.5", "127.0.0.1:1337", &t));
 
         let listed = vec![vec!["192.168.1.20".to_string()]];
-        assert!(is_trusted_origin("http://192.168.1.20:3000", "127.0.0.1:1337", &listed));
-        assert!(!is_trusted_origin("http://192.168.1.21:3000", "127.0.0.1:1337", &listed));
+        assert!(is_trusted_origin(
+            "http://192.168.1.20:3000",
+            "127.0.0.1:1337",
+            &listed
+        ));
+        assert!(!is_trusted_origin(
+            "http://192.168.1.21:3000",
+            "127.0.0.1:1337",
+            &listed
+        ));
     }
 
     #[test]
     fn origin_same_as_host_trusted() {
         let t = none();
         // API docs page opened over the LAN.
-        assert!(is_trusted_origin("http://192.168.1.10:1337", "192.168.1.10:1337", &t));
+        assert!(is_trusted_origin(
+            "http://192.168.1.10:1337",
+            "192.168.1.10:1337",
+            &t
+        ));
         // Same IP, different port: a different site.
-        assert!(!is_trusted_origin("http://192.168.1.10:8080", "192.168.1.10:1337", &t));
+        assert!(!is_trusted_origin(
+            "http://192.168.1.10:8080",
+            "192.168.1.10:1337",
+            &t
+        ));
     }
 
     #[test]
     fn same_or_app_origin_only() {
         assert!(is_same_or_app_origin("tauri://localhost", ""));
         assert!(is_same_or_app_origin_on("http://tauri.localhost", "", true));
-        assert!(is_same_or_app_origin_on("https://tauri.localhost", "", true));
-        assert!(!is_same_or_app_origin_on("http://tauri.localhost", "", false));
-        assert!(!is_same_or_app_origin_on("https://tauri.localhost", "", false));
-        assert!(!is_same_or_app_origin_on("tauri://tauri.localhost", "", true));
+        assert!(is_same_or_app_origin_on(
+            "https://tauri.localhost",
+            "",
+            true
+        ));
+        assert!(!is_same_or_app_origin_on(
+            "http://tauri.localhost",
+            "",
+            false
+        ));
+        assert!(!is_same_or_app_origin_on(
+            "https://tauri.localhost",
+            "",
+            false
+        ));
+        assert!(!is_same_or_app_origin_on(
+            "tauri://tauri.localhost",
+            "",
+            true
+        ));
         assert_eq!(
             is_same_or_app_origin("http://tauri.localhost", ""),
             cfg!(any(windows, target_os = "android"))
@@ -406,20 +458,42 @@ mod tests {
             is_trusted_origin("http://tauri.localhost", "127.0.0.1:1337", &none()),
             cfg!(any(windows, target_os = "android"))
         );
-        assert!(is_same_or_app_origin("http://127.0.0.1:1337", "127.0.0.1:1337"));
-        assert!(!is_same_or_app_origin("http://localhost:3000", "127.0.0.1:1337"));
+        assert!(is_same_or_app_origin(
+            "http://127.0.0.1:1337",
+            "127.0.0.1:1337"
+        ));
+        assert!(!is_same_or_app_origin(
+            "http://localhost:3000",
+            "127.0.0.1:1337"
+        ));
         assert!(!is_same_or_app_origin("http://127.0.0.1:1337", ""));
     }
 
     #[test]
     fn origin_listed_hosts_and_wildcard() {
         let listed = vec![vec!["myapp.local".to_string(), "abcdef".to_string()]];
-        assert!(is_trusted_origin("https://myapp.local:8443", "127.0.0.1:1337", &listed));
-        assert!(is_trusted_origin("chrome-extension://abcdef", "127.0.0.1:1337", &listed));
-        assert!(!is_trusted_origin("https://other.local", "127.0.0.1:1337", &listed));
+        assert!(is_trusted_origin(
+            "https://myapp.local:8443",
+            "127.0.0.1:1337",
+            &listed
+        ));
+        assert!(is_trusted_origin(
+            "chrome-extension://abcdef",
+            "127.0.0.1:1337",
+            &listed
+        ));
+        assert!(!is_trusted_origin(
+            "https://other.local",
+            "127.0.0.1:1337",
+            &listed
+        ));
 
         let wildcard = vec![vec!["*".to_string()]];
-        assert!(is_trusted_origin("https://evil.com", "127.0.0.1:1337", &wildcard));
+        assert!(is_trusted_origin(
+            "https://evil.com",
+            "127.0.0.1:1337",
+            &wildcard
+        ));
     }
 
     #[test]

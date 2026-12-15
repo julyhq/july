@@ -152,7 +152,10 @@ mod tests {
 
     #[test]
     fn a_message_with_images_is_text_first_then_image_parts() {
-        let message = build_user_message("what is this?", &[image("a.png", "data:image/png;base64,AA")]);
+        let message = build_user_message(
+            "what is this?",
+            &[image("a.png", "data:image/png;base64,AA")],
+        );
         assert_eq!(
             message,
             serde_json::json!({

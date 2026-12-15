@@ -153,7 +153,9 @@ mod imp {
         }
         // SAFETY: the shim malloc()s a NUL-terminated string and we hand the
         // same pointer back to its free.
-        let json = unsafe { CStr::from_ptr(raw) }.to_string_lossy().into_owned();
+        let json = unsafe { CStr::from_ptr(raw) }
+            .to_string_lossy()
+            .into_owned();
         unsafe { jan_llama_string_free(raw) };
         Ok(json)
     }
@@ -179,7 +181,10 @@ mod imp {
     impl Engine {
         /// Starts from llama-server's own flag set, so callers reuse the
         /// upstream arg table instead of mirroring `common_params`.
-        pub fn start(args: &[String], on_state: Option<StateCallback>) -> Result<Self, EngineError> {
+        pub fn start(
+            args: &[String],
+            on_state: Option<StateCallback>,
+        ) -> Result<Self, EngineError> {
             let owned: Vec<CString> = args
                 .iter()
                 .map(|a| CString::new(a.as_str()).unwrap_or_default())
@@ -302,7 +307,9 @@ mod imp {
             if raw.is_null() {
                 return Err(EngineError::Unavailable);
             }
-            let json = unsafe { CStr::from_ptr(raw) }.to_string_lossy().into_owned();
+            let json = unsafe { CStr::from_ptr(raw) }
+                .to_string_lossy()
+                .into_owned();
             unsafe { jan_llama_string_free(raw) };
             Ok(json)
         }
@@ -318,7 +325,9 @@ mod imp {
             if raw.is_null() {
                 return Err(EngineError::Unavailable);
             }
-            let json = unsafe { CStr::from_ptr(raw) }.to_string_lossy().into_owned();
+            let json = unsafe { CStr::from_ptr(raw) }
+                .to_string_lossy()
+                .into_owned();
             unsafe { jan_llama_string_free(raw) };
             Ok(json)
         }
@@ -331,8 +340,8 @@ mod imp {
         ///
         /// Registers nothing: call `load_backend_modules` first.
         pub fn diag_run(req: &DiagRunRequest, on_event: DiagSink) -> Result<bool, EngineError> {
-            let backend =
-                CString::new(req.backend.as_str()).map_err(|e| EngineError::Diagnostic(e.to_string()))?;
+            let backend = CString::new(req.backend.as_str())
+                .map_err(|e| EngineError::Diagnostic(e.to_string()))?;
             let ops = req
                 .op_filter
                 .as_deref()

@@ -6,10 +6,10 @@ use std::{
 use tauri::{AppHandle, Runtime, State};
 
 use super::constants::{CONFIGURATION_FILE_NAME, TAURI_BUNDLE_IDENTIFIER};
-use super::models::AppConfiguration;
-use super::paths;
 #[cfg(not(feature = "cli"))]
 use super::helpers::copy_dir_recursive;
+use super::models::AppConfiguration;
+use super::paths;
 #[cfg(not(feature = "cli"))]
 use crate::core::state::AppState;
 
@@ -401,8 +401,20 @@ fn system_dirs() -> Vec<PathBuf> {
         dirs
     } else {
         [
-            "/System", "/Library", "/Applications", "/usr", "/bin", "/sbin", "/etc", "/dev",
-            "/proc", "/sys", "/boot", "/lib", "/lib64", "/private/etc",
+            "/System",
+            "/Library",
+            "/Applications",
+            "/usr",
+            "/bin",
+            "/sbin",
+            "/etc",
+            "/dev",
+            "/proc",
+            "/sys",
+            "/boot",
+            "/lib",
+            "/lib64",
+            "/private/etc",
         ]
         .iter()
         .map(PathBuf::from)
@@ -450,7 +462,12 @@ fn validate_new_data_folder(path: &Path, home: Option<&Path>) -> Result<(), Stri
     if !path.is_absolute() || path.components().any(|c| matches!(c, Component::ParentDir)) {
         return Err("The data folder must be an absolute path".to_string());
     }
-    let refuse = || Err(format!("{} cannot be used as the data folder", path.display()));
+    let refuse = || {
+        Err(format!(
+            "{} cannot be used as the data folder",
+            path.display()
+        ))
+    };
     for candidate in [path.to_path_buf(), resolve_existing_prefix(path)] {
         if candidate.parent().is_none() {
             return refuse();
@@ -499,19 +516,37 @@ mod tests {
         ];
         if cfg!(windows) {
             bad.extend(
-                [r"C:\", r"D:\", r"C:\Windows", r"c:\windows\jan", r"C:\Program Files\Jan"]
-                    .map(PathBuf::from),
+                [
+                    r"C:\",
+                    r"D:\",
+                    r"C:\Windows",
+                    r"c:\windows\jan",
+                    r"C:\Program Files\Jan",
+                ]
+                .map(PathBuf::from),
             );
         } else {
             bad.extend(
-                ["/", "/usr", "/usr/local/jan", "/etc/jan", "/System", "/Library/Jan", "/bin"]
-                    .map(PathBuf::from),
+                [
+                    "/",
+                    "/usr",
+                    "/usr/local/jan",
+                    "/etc/jan",
+                    "/System",
+                    "/Library/Jan",
+                    "/bin",
+                ]
+                .map(PathBuf::from),
             );
         }
         for p in bad {
             assert!(validate_new_data_folder(&p, Some(&home)).is_err(), "{p:?}");
         }
-        for ok in [home.join("jan-data"), home.join("Documents").join("Jan"), tmp.path().join("elsewhere")] {
+        for ok in [
+            home.join("jan-data"),
+            home.join("Documents").join("Jan"),
+            tmp.path().join("elsewhere"),
+        ] {
             assert!(validate_new_data_folder(&ok, Some(&home)).is_ok(), "{ok:?}");
         }
     }

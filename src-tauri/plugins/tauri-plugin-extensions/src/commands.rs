@@ -32,7 +32,10 @@ where
 
 #[tauri::command]
 async fn stage_bundle(state: Shared<'_>, path: String) -> Result<StagedInstall> {
-    blocking(&state, move |s| install::stage_bundle(s, &PathBuf::from(path))).await
+    blocking(&state, move |s| {
+        install::stage_bundle(s, &PathBuf::from(path))
+    })
+    .await
 }
 
 #[tauri::command]
@@ -41,7 +44,10 @@ async fn confirm_install(
     stage_id: String,
     granted: Vec<String>,
 ) -> Result<InstalledExtension> {
-    blocking(&state, move |s| install::confirm_install(s, &stage_id, &granted)).await
+    blocking(&state, move |s| {
+        install::confirm_install(s, &stage_id, &granted)
+    })
+    .await
 }
 
 #[tauri::command]

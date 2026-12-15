@@ -119,7 +119,10 @@ mod tests {
 
         let opts = options_for(&project, &ServeFlags::default()).expect("options");
         assert_eq!(opts.served, ServedTools::default());
-        assert!(opts.sandbox, "sandbox stays on unless agent.toml says otherwise");
+        assert!(
+            opts.sandbox,
+            "sandbox stays on unless agent.toml says otherwise"
+        );
         assert!(!opts.allow_network);
         assert_eq!(
             opts.store_root,
@@ -152,8 +155,8 @@ mod tests {
         )
         .expect("write agent.toml");
 
-        let opts = options_for(&dir.path().to_string_lossy(), &ServeFlags::default())
-            .expect("options");
+        let opts =
+            options_for(&dir.path().to_string_lossy(), &ServeFlags::default()).expect("options");
         assert!(!opts.sandbox);
         assert!(opts.allow_network);
         assert_eq!(opts.enabled_skills, vec!["jan".to_string()]);

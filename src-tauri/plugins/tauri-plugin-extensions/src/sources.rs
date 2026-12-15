@@ -137,8 +137,8 @@ pub fn https_url(url: &str) -> Result<Url> {
     if url.len() > MAX_URL_BYTES {
         return Err(Error::Invalid("the URL is too long".into()));
     }
-    let parsed =
-        Url::parse(url.trim()).map_err(|_| Error::Invalid(format!("'{url}' is not an absolute URL")))?;
+    let parsed = Url::parse(url.trim())
+        .map_err(|_| Error::Invalid(format!("'{url}' is not an absolute URL")))?;
     if parsed.scheme() != "https" {
         return Err(Error::Invalid(format!("'{url}' must use https")));
     }
@@ -146,7 +146,9 @@ pub fn https_url(url: &str) -> Result<Url> {
         return Err(Error::Invalid(format!("'{url}' has no host")));
     }
     if !parsed.username().is_empty() || parsed.password().is_some() {
-        return Err(Error::Invalid(format!("'{url}' must not contain credentials")));
+        return Err(Error::Invalid(format!(
+            "'{url}' must not contain credentials"
+        )));
     }
     Ok(parsed)
 }
@@ -156,14 +158,23 @@ fn entry_problem(entry: &IndexSourceEntry) -> Option<String> {
     if let Err(e) = https_url(&entry.url) {
         return Some(e.to_string());
     }
-    if entry.public_key.as_deref().is_some_and(|k| !is_public_key(k)) {
+    if entry
+        .public_key
+        .as_deref()
+        .is_some_and(|k| !is_public_key(k))
+    {
         return Some("its pinned key is not a valid ed25519 public key".into());
     }
     None
 }
 
 fn dropped(value: &serde_json::Value, reason: String) -> DroppedSource {
-    let field = |name: &str| value.get(name).and_then(serde_json::Value::as_str).map(str::to_string);
+    let field = |name: &str| {
+        value
+            .get(name)
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string)
+    };
     DroppedSource {
         name: field("name"),
         url: field("url"),
@@ -182,7 +193,11 @@ impl Sources {
             match serde_json::from_value::<IndexSourceEntry>(value.clone()) {
                 Ok(entry) => match entry_problem(&entry) {
                     Some(reason) => bad.push(dropped(&value, reason)),
-                    None if sources.sources.iter().any(|s| s.id == entry.id || s.url == entry.url) => {
+                    None if sources
+                        .sources
+                        .iter()
+                        .any(|s| s.id == entry.id || s.url == entry.url) =>
+                    {
                         bad.push(dropped(&value, "it repeats another source".into()))
                     }
                     None => sources.sources.push(entry),
@@ -217,10 +232,18 @@ impl Sources {
     /// Adds a source. The URL must be https and not already added; the name
     /// is trimmed, 1-64 characters, no control characters; the key, when
     /// given, must be a base64 32-byte ed25519 public key.
-    pub fn add(&mut self, url: &str, name: &str, public_key: Option<&str>) -> Result<IndexSourceEntry> {
+    pub fn add(
+        &mut self,
+        url: &str,
+        name: &str,
+        public_key: Option<&str>,
+    ) -> Result<IndexSourceEntry> {
         let url = https_url(url)?.to_string();
         let name = name.trim();
-        if name.is_empty() || name.chars().count() > MAX_NAME_CHARS || name.chars().any(char::is_control) {
+        if name.is_empty()
+            || name.chars().count() > MAX_NAME_CHARS
+            || name.chars().any(char::is_control)
+        {
             return Err(Error::Invalid(format!(
                 "the name must be 1-{MAX_NAME_CHARS} characters"
             )));
@@ -238,7 +261,9 @@ impl Sources {
             return Err(Error::Invalid(format!("{url} is already added")));
         }
         if self.sources.len() >= MAX_SOURCES {
-            return Err(Error::Denied(format!("at most {MAX_SOURCES} sources can be added")));
+            return Err(Error::Denied(format!(
+                "at most {MAX_SOURCES} sources can be added"
+            )));
         }
         // Pinning a key again settles the earlier removal; adding without
         // one keeps the pin on record, so the next add still warns.
@@ -337,7 +362,9 @@ pub fn load_reporting(root: &Path) -> Result<(Sources, Option<SourcesNotice>)> {
     let file = path(root);
     let bytes = match fs::read(&file) {
         Ok(bytes) => bytes,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((Sources::default(), None)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Ok((Sources::default(), None))
+        }
         Err(e) => return Err(e.into()),
     };
     let (sources, dropped) = match serde_json::from_slice::<RawSources>(&bytes) {
@@ -387,15 +414,22 @@ mod tests {
     fn adds_removes_and_persists() {
         let dir = tempfile::tempdir().unwrap();
         let mut sources = load(dir.path()).unwrap();
-        let a = sources.add("https://ext.example.com/index.json", " Example ", Some(KEY)).unwrap();
+        let a = sources
+            .add("https://ext.example.com/index.json", " Example ", Some(KEY))
+            .unwrap();
         assert_eq!(a.name, "Example");
         assert_eq!(a.public_key.as_deref(), Some(KEY));
-        let b = sources.add("https://other.example.org/i.json", "Other", None).unwrap();
+        let b = sources
+            .add("https://other.example.org/i.json", "Other", None)
+            .unwrap();
         save(dir.path(), &sources).unwrap();
 
         let mut loaded = load(dir.path()).unwrap();
         assert_eq!(loaded, sources);
-        assert_eq!(loaded.get(&b.id).unwrap().url, "https://other.example.org/i.json");
+        assert_eq!(
+            loaded.get(&b.id).unwrap().url,
+            "https://other.example.org/i.json"
+        );
         loaded.remove(&a.id).unwrap();
         assert!(matches!(loaded.remove(&a.id), Err(Error::NotFound(_))));
         assert_eq!(loaded.sources.len(), 1);
@@ -412,13 +446,24 @@ mod tests {
             "not a url",
             "",
         ] {
-            assert!(matches!(sources.add(url, "x", None), Err(Error::Invalid(_))), "{url}");
+            assert!(
+                matches!(sources.add(url, "x", None), Err(Error::Invalid(_))),
+                "{url}"
+            );
         }
         assert!(sources.add("https://a.example.com/", "", None).is_err());
-        assert!(sources.add("https://a.example.com/", "x\u{7}", None).is_err());
-        assert!(sources.add("https://a.example.com/", &"n".repeat(65), None).is_err());
-        assert!(sources.add("https://a.example.com/", "x", Some("not-base64!")).is_err());
-        assert!(sources.add("https://a.example.com/", "x", Some("AAAA")).is_err());
+        assert!(sources
+            .add("https://a.example.com/", "x\u{7}", None)
+            .is_err());
+        assert!(sources
+            .add("https://a.example.com/", &"n".repeat(65), None)
+            .is_err());
+        assert!(sources
+            .add("https://a.example.com/", "x", Some("not-base64!"))
+            .is_err());
+        assert!(sources
+            .add("https://a.example.com/", "x", Some("AAAA"))
+            .is_err());
         sources.add("https://a.example.com/", "x", None).unwrap();
         assert!(sources.add("https://a.example.com/", "y", None).is_err());
         assert!(sources.sources.len() == 1);
@@ -428,13 +473,30 @@ mod tests {
     fn rotates_only_a_pinned_key_still_in_place() {
         const NEXT: &str = "PUAXw+hDiVqStwqnTRt+vJyYLM8uxJaMwM1V8Sr0Zgw=";
         let mut sources = Sources::default();
-        let keyed = sources.add("https://a.example.com/", "a", Some(KEY)).unwrap();
+        let keyed = sources
+            .add("https://a.example.com/", "a", Some(KEY))
+            .unwrap();
         let open = sources.add("https://b.example.com/", "b", None).unwrap();
-        assert!(matches!(sources.rotate_key(&open.id, KEY, NEXT), Err(Error::Denied(_))));
-        assert!(matches!(sources.rotate_key(&keyed.id, NEXT, NEXT), Err(Error::Denied(_))));
-        assert!(matches!(sources.rotate_key(&keyed.id, KEY, "AAAA"), Err(Error::Invalid(_))));
-        assert!(matches!(sources.rotate_key("nope", KEY, NEXT), Err(Error::NotFound(_))));
-        assert_eq!(sources.get(&keyed.id).unwrap().public_key.as_deref(), Some(KEY));
+        assert!(matches!(
+            sources.rotate_key(&open.id, KEY, NEXT),
+            Err(Error::Denied(_))
+        ));
+        assert!(matches!(
+            sources.rotate_key(&keyed.id, NEXT, NEXT),
+            Err(Error::Denied(_))
+        ));
+        assert!(matches!(
+            sources.rotate_key(&keyed.id, KEY, "AAAA"),
+            Err(Error::Invalid(_))
+        ));
+        assert!(matches!(
+            sources.rotate_key("nope", KEY, NEXT),
+            Err(Error::NotFound(_))
+        ));
+        assert_eq!(
+            sources.get(&keyed.id).unwrap().public_key.as_deref(),
+            Some(KEY)
+        );
         let rotated = sources.rotate_key(&keyed.id, KEY, NEXT).unwrap();
         assert_eq!(rotated.public_key.as_deref(), Some(NEXT));
         assert_eq!(sources.get(&keyed.id).unwrap(), &rotated);
@@ -444,14 +506,19 @@ mod tests {
     fn a_weak_key_is_not_pinned() {
         let mut sources = Sources::default();
         let zero = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
-        assert!(matches!(sources.add("https://a.example.com/", "a", Some(zero)), Err(Error::Invalid(_))));
+        assert!(matches!(
+            sources.add("https://a.example.com/", "a", Some(zero)),
+            Err(Error::Invalid(_))
+        ));
     }
 
     #[test]
     fn caps_the_number_of_sources() {
         let mut sources = Sources::default();
         for i in 0..MAX_SOURCES {
-            sources.add(&format!("https://s{i}.example.com/"), "s", None).unwrap();
+            sources
+                .add(&format!("https://s{i}.example.com/"), "s", None)
+                .unwrap();
         }
         assert!(matches!(
             sources.add("https://more.example.com/", "s", None),
@@ -462,7 +529,9 @@ mod tests {
     #[test]
     fn writes_the_documented_layout() {
         let mut sources = Sources::default();
-        sources.add("https://ext.example.com/index.json", "Example", Some(KEY)).unwrap();
+        sources
+            .add("https://ext.example.com/index.json", "Example", Some(KEY))
+            .unwrap();
         let value = serde_json::to_value(&sources).unwrap();
         let entry = &value["sources"][0];
         assert_eq!(value["schema"], 1);
@@ -485,7 +554,13 @@ mod tests {
         assert_eq!(load(dir.path()).unwrap(), Sources::default());
         let aside = fs::read_dir(dir.path())
             .unwrap()
-            .filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().contains(".corrupt-"))
+            .filter(|e| {
+                e.as_ref()
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .contains(".corrupt-")
+            })
             .count();
         assert_eq!(aside, 2);
     }

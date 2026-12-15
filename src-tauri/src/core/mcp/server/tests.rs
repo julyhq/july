@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use rmcp::model::CallToolRequestParams;
-use rmcp::{ServiceExt, ServerHandler};
+use rmcp::{ServerHandler, ServiceExt};
 
 use super::http::{authorized, generate_token};
 use super::{JanToolServer, ServeOptions, ServedTools};
@@ -18,7 +18,11 @@ fn options(root: &std::path::Path) -> ServeOptions {
 }
 
 fn tool_names(server: &JanToolServer) -> Vec<String> {
-    server.tools().into_iter().map(|t| t.name.to_string()).collect()
+    server
+        .tools()
+        .into_iter()
+        .map(|t| t.name.to_string())
+        .collect()
 }
 
 #[test]
@@ -173,7 +177,10 @@ async fn grep_cannot_search_outside_the_root() {
         )
         .await;
     assert!(content.starts_with("ERROR"), "{content}");
-    assert!(content.contains("escapes the served project root"), "{content}");
+    assert!(
+        content.contains("escapes the served project root"),
+        "{content}"
+    );
 }
 
 #[tokio::test]
@@ -201,7 +208,10 @@ async fn escaping_read_path_is_refused() {
         )
         .await;
     assert!(content.starts_with("ERROR"), "{content}");
-    assert!(content.contains("escapes the served project root"), "{content}");
+    assert!(
+        content.contains("escapes the served project root"),
+        "{content}"
+    );
     assert!(!content.contains("classified"));
 }
 
@@ -221,8 +231,14 @@ async fn the_jan_home_is_refused_even_unsandboxed() {
     opts.served.allow_write = true;
     let server = JanToolServer::new(opts);
     for (tool, args) in [
-        ("read", serde_json::json!({ "path": jan.join("config.toml").to_string_lossy() })),
-        ("grep", serde_json::json!({ "pattern": "classified", "path": jan.to_string_lossy() })),
+        (
+            "read",
+            serde_json::json!({ "path": jan.join("config.toml").to_string_lossy() }),
+        ),
+        (
+            "grep",
+            serde_json::json!({ "pattern": "classified", "path": jan.to_string_lossy() }),
+        ),
         (
             "write",
             serde_json::json!({
@@ -256,7 +272,10 @@ async fn escaping_write_path_is_refused_even_when_write_is_served() {
         )
         .await;
     assert!(content.starts_with("ERROR"), "{content}");
-    assert!(content.contains("escapes the served project root"), "{content}");
+    assert!(
+        content.contains("escapes the served project root"),
+        "{content}"
+    );
     assert!(!target.exists());
 }
 
@@ -322,20 +341,29 @@ fn bearer_scheme_is_case_insensitive_but_the_token_is_not() {
             hyper::header::AUTHORIZATION,
             hyper::header::HeaderValue::from_str(&format!("{scheme} {token}")).unwrap(),
         );
-        assert!(authorized(&headers, &token), "scheme {scheme} must be accepted");
+        assert!(
+            authorized(&headers, &token),
+            "scheme {scheme} must be accepted"
+        );
     }
 
     headers.insert(
         hyper::header::AUTHORIZATION,
         hyper::header::HeaderValue::from_str(&format!("Bearer {}", token.to_uppercase())).unwrap(),
     );
-    assert!(!authorized(&headers, &token), "the credential is case-sensitive");
+    assert!(
+        !authorized(&headers, &token),
+        "the credential is case-sensitive"
+    );
 
     headers.insert(
         hyper::header::AUTHORIZATION,
         hyper::header::HeaderValue::from_str(&format!("Basic {token}")).unwrap(),
     );
-    assert!(!authorized(&headers, &token), "a different scheme is not a bearer");
+    assert!(
+        !authorized(&headers, &token),
+        "a different scheme is not a bearer"
+    );
 }
 
 /// The end-to-end shape an external agent sees: initialize, `tools/list`,
@@ -463,16 +491,27 @@ async fn served_skill_tools_reach_user_and_plugin_skills() {
     let root = std::env::temp_dir().join(format!(
         "jan_mcp_skills_{}_{}",
         std::process::id(),
-        std::time::SystemTime::UNIX_EPOCH.elapsed().unwrap().as_nanos()
+        std::time::SystemTime::UNIX_EPOCH
+            .elapsed()
+            .unwrap()
+            .as_nanos()
     ));
     std::fs::create_dir_all(&root).unwrap();
     let plugin = crate::core::agent::skills::plugins_dir(&root).join("rel/skills/prep394");
     std::fs::create_dir_all(&plugin).unwrap();
-    std::fs::write(plugin.join("SKILL.md"), "---\ndescription: prep\n---\nplugin body\n").unwrap();
+    std::fs::write(
+        plugin.join("SKILL.md"),
+        "---\ndescription: prep\n---\nplugin body\n",
+    )
+    .unwrap();
     let user_dir = crate::core::agent::skills::user_skills_dir().unwrap();
     let user_skill = user_dir.join("mcp394-user");
     std::fs::create_dir_all(&user_skill).unwrap();
-    std::fs::write(user_skill.join("SKILL.md"), "---\ndescription: mine\n---\nuser body\n").unwrap();
+    std::fs::write(
+        user_skill.join("SKILL.md"),
+        "---\ndescription: mine\n---\nuser body\n",
+    )
+    .unwrap();
 
     let server = JanToolServer::new(options(&root));
     let (list, _) = server.dispatch("skill_list", &serde_json::json!({})).await;

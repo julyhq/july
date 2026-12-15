@@ -356,12 +356,18 @@ pub async fn begin(server: &str, url: &str) -> Result<PendingAuth, String> {
     let OAuthState::Unauthorized(manager) = state else {
         return Err("OAuth discovery did not create an authorization manager".into());
     };
-    let resolution = manager.resolve_metadata().await
+    let resolution = manager
+        .resolve_metadata()
+        .await
         .map_err(|e| format!("'{server}' does not offer OAuth we can use: {e}"))?;
     let metadata = resolution.metadata;
     let endpoint = metadata.registration_endpoint.as_deref()
         .ok_or_else(|| format!("'{server}' requires a pre-registered OAuth client; no registration endpoint was advertised"))?;
-    for advertised in [&metadata.authorization_endpoint, &metadata.token_endpoint, endpoint] {
+    for advertised in [
+        &metadata.authorization_endpoint,
+        &metadata.token_endpoint,
+        endpoint,
+    ] {
         if !is_allowed_oauth_url(advertised) {
             return Err(format!(
                 "'{server}' advertised the OAuth endpoint '{advertised}', which Jan will not use: \
@@ -372,8 +378,10 @@ pub async fn begin(server: &str, url: &str) -> Result<PendingAuth, String> {
     let http = reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
         .redirect(reqwest::redirect::Policy::none())
-        .build().map_err(|e| e.to_string())?;
-    let response = http.post(endpoint)
+        .build()
+        .map_err(|e| e.to_string())?;
+    let response = http
+        .post(endpoint)
         .header(reqwest::header::ACCEPT, "application/json")
         .json(&serde_json::json!({
             "client_name": CLIENT_NAME,
@@ -383,12 +391,20 @@ pub async fn begin(server: &str, url: &str) -> Result<PendingAuth, String> {
             "token_endpoint_auth_method": "none",
             "application_type": "native",
         }))
-        .send().await
+        .send()
+        .await
         .map_err(|e| format!("OAuth client registration for '{server}' failed: {e}"))?;
     let status = response.status();
     if !status.is_success() {
         let body = response.text().await.unwrap_or_default();
-        let detail: String = body.lines().next().unwrap_or("").trim().chars().take(200).collect();
+        let detail: String = body
+            .lines()
+            .next()
+            .unwrap_or("")
+            .trim()
+            .chars()
+            .take(200)
+            .collect();
         return Err(format!(
             "OAuth client registration for '{server}' was rejected (POST {endpoint}: HTTP {status}): {detail}. \
              The provider must issue or approve a client ID for Jan before browser sign-in can work."
@@ -399,25 +415,39 @@ pub async fn begin(server: &str, url: &str) -> Result<PendingAuth, String> {
         client_id: String,
         client_secret: Option<String>,
     }
-    let registration: Registration = response.json().await
-        .map_err(|_| format!("OAuth registration for '{server}' returned no usable client credentials"))?;
+    let registration: Registration = response.json().await.map_err(|_| {
+        format!("OAuth registration for '{server}' returned no usable client credentials")
+    })?;
     let client_id = registration.client_id.trim().to_string();
     if client_id.is_empty() {
-        return Err(format!("OAuth registration for '{server}' returned an empty client ID"));
+        return Err(format!(
+            "OAuth registration for '{server}' returned an empty client ID"
+        ));
     }
-    let client_secret = registration.client_secret.filter(|s| !s.is_empty()).map(oauth2::ClientSecret::new);
+    let client_secret = registration
+        .client_secret
+        .filter(|s| !s.is_empty())
+        .map(oauth2::ClientSecret::new);
     let mut client = oauth2::basic::BasicClient::new(oauth2::ClientId::new(client_id.clone()))
-        .set_auth_uri(oauth2::AuthUrl::new(metadata.authorization_endpoint).map_err(|e| e.to_string())?)
+        .set_auth_uri(
+            oauth2::AuthUrl::new(metadata.authorization_endpoint).map_err(|e| e.to_string())?,
+        )
         .set_token_uri(oauth2::TokenUrl::new(metadata.token_endpoint).map_err(|e| e.to_string())?)
-        .set_redirect_uri(oauth2::RedirectUrl::new(redirect_uri.clone()).map_err(|e| e.to_string())?);
+        .set_redirect_uri(
+            oauth2::RedirectUrl::new(redirect_uri.clone()).map_err(|e| e.to_string())?,
+        );
     if let Some(secret) = &client_secret {
         client = client.set_client_secret(secret.clone());
     }
     let (challenge, verifier) = oauth2::PkceCodeChallenge::new_random_sha256();
-    let (authorization_url, csrf) = client.authorize_url(oauth2::CsrfToken::new_random)
-        .set_pkce_challenge(challenge).url();
+    let (authorization_url, csrf) = client
+        .authorize_url(oauth2::CsrfToken::new_random)
+        .set_pkce_challenge(challenge)
+        .url();
     if !is_allowed_oauth_url(authorization_url.as_str()) {
-        return Err(format!("'{server}' produced a sign-in URL Jan will not open"));
+        return Err(format!(
+            "'{server}' produced a sign-in URL Jan will not open"
+        ));
     }
 
     Ok(PendingAuth {
@@ -449,10 +479,12 @@ impl PendingAuth {
             return Err("OAuth callback state did not match this sign-in attempt".into());
         }
         use oauth2::TokenResponse;
-        let exchanged = self.client
+        let exchanged = self
+            .client
             .exchange_code(oauth2::AuthorizationCode::new(callback.code))
             .set_pkce_verifier(self.verifier)
-            .request_async(&self.http).await
+            .request_async(&self.http)
+            .await
             .map_err(|e| format!("could not exchange the authorization code: {e}"))?;
         // rmcp's token response carries its own extra-fields type; the `oauth2`
         // client returns the empty one, so restate the fields it did fill in.
@@ -677,7 +709,8 @@ pub async fn authorized_client(
             .await
             .map_err(|e| format!("refresh for '{name}' returned no tokens: {e}"))?;
         if let Some(tokens) = tokens {
-            let mut refreshed = StoredCredentials::from_exchange(client_id, tokens, url.to_string());
+            let mut refreshed =
+                StoredCredentials::from_exchange(client_id, tokens, url.to_string());
             refreshed.client_secret = stored.client_secret.clone();
             save(data_folder, name, &refreshed)?;
         }
@@ -742,51 +775,63 @@ mod tests {
                 let mut buf = [0; 4096];
                 loop {
                     let n = socket.read(&mut buf).await.unwrap();
-                    if n == 0 { break; }
+                    if n == 0 {
+                        break;
+                    }
                     bytes.extend_from_slice(&buf[..n]);
                     if let Some(end) = bytes.windows(4).position(|b| b == b"\r\n\r\n") {
                         let headers = String::from_utf8_lossy(&bytes[..end]);
-                        let length = headers.lines().find_map(|line| {
-                            let (key, value) = line.split_once(':')?;
-                            key.eq_ignore_ascii_case("content-length")
-                                .then(|| value.trim().parse::<usize>().unwrap())
-                        }).unwrap_or(0);
-                        if bytes.len() >= end + 4 + length { break; }
+                        let length = headers
+                            .lines()
+                            .find_map(|line| {
+                                let (key, value) = line.split_once(':')?;
+                                key.eq_ignore_ascii_case("content-length")
+                                    .then(|| value.trim().parse::<usize>().unwrap())
+                            })
+                            .unwrap_or(0);
+                        if bytes.len() >= end + 4 + length {
+                            break;
+                        }
                     }
                 }
                 let registration = bytes.starts_with(b"POST /register ");
-                let (code, body) = if registration {
-                    (status, registration_body.to_string())
-                } else if bytes.starts_with(b"POST /token ") {
-                    let request = String::from_utf8_lossy(&bytes).to_ascii_lowercase();
-                    assert!(request.contains("authorization: basic "));
-                    let refreshed = request.contains("grant_type=refresh_token");
-                    if !refreshed {
-                        assert!(request.contains("code_verifier="));
-                    }
-                    (200, json!({
+                let (code, body) =
+                    if registration {
+                        (status, registration_body.to_string())
+                    } else if bytes.starts_with(b"POST /token ") {
+                        let request = String::from_utf8_lossy(&bytes).to_ascii_lowercase();
+                        assert!(request.contains("authorization: basic "));
+                        let refreshed = request.contains("grant_type=refresh_token");
+                        if !refreshed {
+                            assert!(request.contains("code_verifier="));
+                        }
+                        (200, json!({
                         "access_token": if refreshed { "refreshed" } else { "issued" },
                         "token_type": "Bearer", "expires_in": 3600, "refresh_token": "refresh",
                     }).to_string())
-                } else if bytes.starts_with(b"GET /mcp ") {
-                    // A 200 here is read as the RFC 9728 protected-resource
-                    // document, whose `resource` rmcp 3.2 requires to match.
-                    (200, json!({
-                        "resource": format!("{origin}/mcp"),
-                        "authorization_servers": [origin.clone()],
-                    }).to_string())
-                } else {
-                    let mut metadata = json!({
-                        "issuer": origin.clone(),
-                        "authorization_endpoint": format!("{origin}/authorize"),
-                        "token_endpoint": format!("{origin}/token"),
-                        "registration_endpoint": format!("{origin}/register"),
-                    });
-                    if let Some((field, value)) = metadata_override {
-                        metadata[field] = json!(value);
-                    }
-                    (200, metadata.to_string())
-                };
+                    } else if bytes.starts_with(b"GET /mcp ") {
+                        // A 200 here is read as the RFC 9728 protected-resource
+                        // document, whose `resource` rmcp 3.2 requires to match.
+                        (
+                            200,
+                            json!({
+                                "resource": format!("{origin}/mcp"),
+                                "authorization_servers": [origin.clone()],
+                            })
+                            .to_string(),
+                        )
+                    } else {
+                        let mut metadata = json!({
+                            "issuer": origin.clone(),
+                            "authorization_endpoint": format!("{origin}/authorize"),
+                            "token_endpoint": format!("{origin}/token"),
+                            "registration_endpoint": format!("{origin}/register"),
+                        });
+                        if let Some((field, value)) = metadata_override {
+                            metadata[field] = json!(value);
+                        }
+                        (200, metadata.to_string())
+                    };
                 let reply = format!(
                     "HTTP/1.1 {code} Response\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                     body.len(),
@@ -813,30 +858,50 @@ mod tests {
     #[tokio::test]
     async fn registered_client_completes_pkce_and_retains_secret_for_refresh() {
         let (base, task) = registration_server(
-            201, r#"{"client_id":"registered","client_secret":"registration-secret"}"#,
-        ).await;
+            201,
+            r#"{"client_id":"registered","client_secret":"registration-secret"}"#,
+        )
+        .await;
         let url = format!("{base}/mcp");
         let pending = begin("server", &url).await.unwrap();
         let auth_url = reqwest::Url::parse(&pending.authorization_url).unwrap();
         let params: BTreeMap<_, _> = auth_url.query_pairs().into_owned().collect();
         assert_eq!(params["client_id"], "registered");
         assert_eq!(params["code_challenge_method"], "S256");
-        let callback = format!("{}?code=issued-code&state={}", pending.redirect_uri, params["state"]);
+        let callback = format!(
+            "{}?code=issued-code&state={}",
+            pending.redirect_uri, params["state"]
+        );
         let dir = tempfile::tempdir().unwrap();
         let folder = dir.path().to_path_buf();
         let completion = tokio::spawn(async move { pending.complete(&folder).await });
-        reqwest::get(callback).await.unwrap().error_for_status().unwrap();
+        reqwest::get(callback)
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap();
         let mut stored = completion.await.unwrap().unwrap();
         assert_eq!(stored.tokens.access_token().secret(), "issued");
         assert!(!format!("{stored:?}").contains("registration-secret"));
         stored.expires_at = Some(0);
         save(dir.path(), "server", &stored).unwrap();
         let client = authorized_client(
-            dir.path(), "server", &url, &json!({}), reqwest13::Client::new(),
-        ).await.unwrap().unwrap();
+            dir.path(),
+            "server",
+            &url,
+            &json!({}),
+            reqwest13::Client::new(),
+        )
+        .await
+        .unwrap()
+        .unwrap();
         assert_eq!(client.get_access_token().await.unwrap(), "refreshed");
         assert_eq!(
-            load(dir.path(), "server").unwrap().client_secret.unwrap().secret(),
+            load(dir.path(), "server")
+                .unwrap()
+                .client_secret
+                .unwrap()
+                .secret(),
             "registration-secret",
         );
         task.abort();
@@ -1100,13 +1165,18 @@ mod tests {
 
     #[tokio::test]
     async fn begin_accepts_a_plain_http_lan_authorization_endpoint() {
-        let (base, task) =
-            metadata_server("authorization_endpoint", "http://192.168.1.50:8080/authorize").await;
+        let (base, task) = metadata_server(
+            "authorization_endpoint",
+            "http://192.168.1.50:8080/authorize",
+        )
+        .await;
         let pending = begin("lan", &format!("{base}/mcp")).await;
         task.abort();
         let pending = pending.expect("http on the LAN is accepted");
         assert!(
-            pending.authorization_url.starts_with("http://192.168.1.50:8080/authorize?"),
+            pending
+                .authorization_url
+                .starts_with("http://192.168.1.50:8080/authorize?"),
             "{}",
             pending.authorization_url
         );

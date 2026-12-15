@@ -27,7 +27,10 @@ fn nsis_block<'a>(template: &'a str, opener: &str, end: &str) -> &'a str {
         .find(|&i| {
             let at_line_start = i == 0 || template.as_bytes()[i - 1] == b'\n';
             let after = &template[i + opener.len()..];
-            at_line_start && after.trim_start_matches([' ', '\t']).starts_with(['\r', '\n'])
+            at_line_start
+                && after
+                    .trim_start_matches([' ', '\t'])
+                    .starts_with(['\r', '\n'])
         })
         .unwrap_or_else(|| panic!("`{opener}` not found in the NSIS template"));
     let rest = &template[offset..];

@@ -191,7 +191,10 @@ mod tests {
     #[test]
     fn a_catalog_model_gets_its_window_and_an_unknown_one_none() {
         assert_eq!(catalog_window("claude-haiku-4-5"), Some(200_000));
-        assert_eq!(catalog_window("anthropic/claude-sonnet-4-6"), Some(1_000_000));
+        assert_eq!(
+            catalog_window("anthropic/claude-sonnet-4-6"),
+            Some(1_000_000)
+        );
         // The 128K fallback is a guess, not a window.
         assert_eq!(catalog_window("qwen3-8b-q4"), None);
     }
@@ -215,8 +218,14 @@ mod tests {
 
     #[test]
     fn n_ctx_reads_the_slot_context_and_rejects_nonsense() {
-        assert_eq!(n_ctx(&json!({"default_generation_settings": {"n_ctx": 8192}})), Some(8192));
-        assert_eq!(n_ctx(&json!({"default_generation_settings": {"n_ctx": 0}})), None);
+        assert_eq!(
+            n_ctx(&json!({"default_generation_settings": {"n_ctx": 8192}})),
+            Some(8192)
+        );
+        assert_eq!(
+            n_ctx(&json!({"default_generation_settings": {"n_ctx": 0}})),
+            None
+        );
         assert_eq!(n_ctx(&json!({})), None);
     }
 
@@ -338,11 +347,16 @@ mod tests {
         let base = silent_engine();
         let client = tauri_plugin_llamacpp::engine::worker::loopback_client();
         let started = std::time::Instant::now();
-        let window = tokio::time::timeout(PROBE_TIMEOUT * 3, engine_window(&client, &base, "k", "a"))
-            .await
-            .expect("the probe bounds itself");
+        let window =
+            tokio::time::timeout(PROBE_TIMEOUT * 3, engine_window(&client, &base, "k", "a"))
+                .await
+                .expect("the probe bounds itself");
         assert_eq!(window, None);
-        assert!(started.elapsed() < PROBE_TIMEOUT * 2, "{:?}", started.elapsed());
+        assert!(
+            started.elapsed() < PROBE_TIMEOUT * 2,
+            "{:?}",
+            started.elapsed()
+        );
     }
 
     fn provider(name: &str, base_url: Option<&str>, models: &[&str]) -> (String, ProviderConfig) {
@@ -366,8 +380,12 @@ mod tests {
             {"id": "a", "status": {"value": "loaded"}},
         ]}));
         let port: u16 = base.rsplit(':').next().unwrap().parse().unwrap();
-        let pc: HashMap<_, _> =
-            [provider("remote", Some("https://api.example.com/v1"), &["a"])].into();
+        let pc: HashMap<_, _> = [provider(
+            "remote",
+            Some("https://api.example.com/v1"),
+            &["a"],
+        )]
+        .into();
         let client = tauri_plugin_llamacpp::engine::worker::loopback_client();
         let budget = resolve_with(
             "a",
@@ -378,7 +396,11 @@ mod tests {
         )
         .await;
         assert!(budget.is_none());
-        assert!(seen.lock().unwrap().is_empty(), "{:?}", seen.lock().unwrap());
+        assert!(
+            seen.lock().unwrap().is_empty(),
+            "{:?}",
+            seen.lock().unwrap()
+        );
     }
 
     /// Only a model routed to the engine is probed: one with no HTTP provider
@@ -403,7 +425,10 @@ mod tests {
         )
         .await;
         assert!(mlx.is_none());
-        assert!(seen.lock().unwrap().is_empty(), "an MLX route is not probed");
+        assert!(
+            seen.lock().unwrap().is_empty(),
+            "an MLX route is not probed"
+        );
 
         let local: HashMap<_, _> = [provider("llamacpp", None, &["a"])].into();
         for pc in [HashMap::new(), local] {
@@ -419,7 +444,9 @@ mod tests {
     async fn an_unknown_window_stays_unknown() {
         let state = LlamacppState::default();
         let client = tauri_plugin_llamacpp::engine::worker::loopback_client();
-        assert!(resolve("qwen3-8b-q4", "", &HashMap::new(), &state, &client).await.is_none());
+        assert!(resolve("qwen3-8b-q4", "", &HashMap::new(), &state, &client)
+            .await
+            .is_none());
     }
 
     #[tokio::test]

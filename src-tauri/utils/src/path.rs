@@ -29,8 +29,8 @@ pub fn normalize_path(path: &Path) -> PathBuf {
             }
             Prefix::VerbatimUNC(server, share) => {
                 components.next(); // skip this prefix
-                // Re-add it as a plain UNC prefix (\\server\share), not a
-                // relative `UNC\server\share`.
+                                   // Re-add it as a plain UNC prefix (\\server\share), not a
+                                   // relative `UNC\server\share`.
                 PathBuf::from(format!(
                     r"\\{}\{}",
                     server.to_string_lossy(),
@@ -82,7 +82,10 @@ pub fn strip_verbatim_prefix(path: &str) -> String {
     let Some(rest) = path.strip_prefix(r"\\?\") else {
         return path.to_string();
     };
-    if rest.get(..4).is_some_and(|p| p.eq_ignore_ascii_case(r"UNC\")) {
+    if rest
+        .get(..4)
+        .is_some_and(|p| p.eq_ignore_ascii_case(r"UNC\"))
+    {
         return format!(r"\\{}", &rest[4..]);
     }
     let b = rest.as_bytes();

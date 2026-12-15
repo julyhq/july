@@ -524,7 +524,10 @@ pub(crate) fn migrate_legacy_store(project_root: &Path) -> Option<String> {
     static SEEN: Mutex<Option<HashSet<PathBuf>>> = Mutex::new(None);
     {
         let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
-        if !seen.get_or_insert_with(HashSet::new).insert(project_root.to_path_buf()) {
+        if !seen
+            .get_or_insert_with(HashSet::new)
+            .insert(project_root.to_path_buf())
+        {
             return None;
         }
     }
@@ -532,7 +535,10 @@ pub(crate) fn migrate_legacy_store(project_root: &Path) -> Option<String> {
     let store = store_root(project_root);
     let outcome =
         crate::core::agent::store_migration::migrate_on_launch(project_root, &store, Some(&home));
-    if matches!(outcome, crate::core::agent::store_migration::Outcome::Moved { .. }) {
+    if matches!(
+        outcome,
+        crate::core::agent::store_migration::Outcome::Moved { .. }
+    ) {
         // A migrated store has notes but no indexes yet, and the root index
         // should point at it straight away.
         let _ = tauri_plugin_agent_tools::workspace::write_project_meta(&store, project_root);
@@ -937,8 +943,14 @@ mod tests {
         let store = ensure_project(&root).expect("scaffold project");
 
         assert_eq!(store, store_root(&root));
-        assert!(!store.starts_with(&root), "the store must live outside the project");
-        assert!(!root.join(".jan").exists(), "nothing is written into the project");
+        assert!(
+            !store.starts_with(&root),
+            "the store must live outside the project"
+        );
+        assert!(
+            !root.join(".jan").exists(),
+            "nothing is written into the project"
+        );
         assert!(
             tauri_plugin_agent_tools::skills::skills_dir(&store).is_dir(),
             "skills dir the toolset reads is not the one ensure_project created"
@@ -960,10 +972,17 @@ mod tests {
     #[test]
     fn a_tools_list_naming_bash_is_reported() {
         let root = unique_root("renamed_bash");
-        write_agent_toml(&root, "[tools]\ndeny = [\"bash\", \"web_*\"]\nallow = [\"shell\"]\n");
+        write_agent_toml(
+            &root,
+            "[tools]\ndeny = [\"bash\", \"web_*\"]\nallow = [\"shell\"]\n",
+        );
         let notices = run_settings(&root).tool_notices;
         assert_eq!(notices.len(), 1, "{notices:?}");
-        assert!(notices[0].starts_with("[tools] deny names `bash`"), "{}", notices[0]);
+        assert!(
+            notices[0].starts_with("[tools] deny names `bash`"),
+            "{}",
+            notices[0]
+        );
     }
 
     /// A `[tools]` entry on an old memory tool name still applies, to the
@@ -974,7 +993,11 @@ mod tests {
         write_agent_toml(&root, "[tools]\ndeny = [\"memory_write\"]\n");
         let notices = run_settings(&root).tool_notices;
         assert_eq!(notices.len(), 1, "{notices:?}");
-        assert!(notices[0].starts_with("[tools] deny names `memory_write`"), "{}", notices[0]);
+        assert!(
+            notices[0].starts_with("[tools] deny names `memory_write`"),
+            "{}",
+            notices[0]
+        );
         let cfg = load_agent_config(&root).unwrap();
         assert!(permissions_from(&cfg).is_denied("memory"));
         let _ = std::fs::remove_dir_all(&root);
@@ -1101,7 +1124,10 @@ mod tests {
         ensure_project(&root).expect("scaffold");
         assert_eq!(load_agent_config(&root).unwrap().telemetry.enabled, None);
         std::fs::write(agent_toml_path(&root), "[telemetry]\nenabled = false\n").unwrap();
-        assert_eq!(load_agent_config(&root).unwrap().telemetry.enabled, Some(false));
+        assert_eq!(
+            load_agent_config(&root).unwrap().telemetry.enabled,
+            Some(false)
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1218,10 +1244,16 @@ mod tests {
         set_subagent_model(&path, "code-reviewer", Some("gpt-x")).expect("write");
         let raw = std::fs::read_to_string(&path).unwrap();
         assert!(raw.contains("[subagents.explorer]"), "{raw}");
-        assert!(raw.contains("[agent]"), "the rest of the file is kept: {raw}");
+        assert!(
+            raw.contains("[agent]"),
+            "the rest of the file is kept: {raw}"
+        );
         let cfg = load_agent_config(&root).expect("load");
         assert_eq!(cfg.subagents["explorer"].model.as_deref(), Some("smol"));
-        assert_eq!(cfg.subagents["code-reviewer"].model.as_deref(), Some("gpt-x"));
+        assert_eq!(
+            cfg.subagents["code-reviewer"].model.as_deref(),
+            Some("gpt-x")
+        );
 
         set_subagent_model(&path, "explorer", None).expect("unset");
         set_subagent_model(&path, "code-reviewer", Some(" ")).expect("blank unsets");
@@ -1234,8 +1266,11 @@ mod tests {
 
         // A hand-written inline entry is edited in place, not refused.
         let raw = std::fs::read_to_string(&path).unwrap();
-        std::fs::write(&path, format!("{raw}\n[subagents]\nexplorer = {{ model = \"a\" }}\n"))
-            .unwrap();
+        std::fs::write(
+            &path,
+            format!("{raw}\n[subagents]\nexplorer = {{ model = \"a\" }}\n"),
+        )
+        .unwrap();
         set_subagent_model(&path, "explorer", Some("b")).expect("inline write");
         let cfg = load_agent_config(&root).expect("load");
         assert_eq!(cfg.subagents["explorer"].model.as_deref(), Some("b"));
@@ -1249,11 +1284,19 @@ mod tests {
     fn subagent_build_cache_cap_reads_the_project_key_in_gb() {
         let root = unique_root("build_cache_cap");
         ensure_project(&root).expect("scaffold");
-        assert_eq!(subagent_build_cache_cap(&root), 20 << 30, "template leaves it unset");
+        assert_eq!(
+            subagent_build_cache_cap(&root),
+            20 << 30,
+            "template leaves it unset"
+        );
         let path = agent_toml_path(&root);
         for (value, bytes) in [(3i64, 3u64 << 30), (0, 0)] {
-            set_agent_key(&path, "subagent_build_cache_max_gb", Some(toml_edit::value(value)))
-                .expect("set");
+            set_agent_key(
+                &path,
+                "subagent_build_cache_max_gb",
+                Some(toml_edit::value(value)),
+            )
+            .expect("set");
             assert_eq!(subagent_build_cache_cap(&root), bytes, "{value}");
         }
         let _ = std::fs::remove_dir_all(&root);
@@ -1292,10 +1335,14 @@ mod tests {
     #[test]
     fn subagent_worktrees_parses_and_defaults_to_none() {
         let cfg: AgentToml = toml::from_str(AGENT_TOML_TEMPLATE).expect("scaffold template parses");
-        assert_eq!(cfg.agent.subagent_worktrees, None, "template leaves it unset");
+        assert_eq!(
+            cfg.agent.subagent_worktrees, None,
+            "template leaves it unset"
+        );
         let on: AgentToml = toml::from_str("[agent]\nsubagent_worktrees = true\n").expect("parses");
         assert_eq!(on.agent.subagent_worktrees, Some(true));
-        let off: AgentToml = toml::from_str("[agent]\nsubagent_worktrees = false\n").expect("parses");
+        let off: AgentToml =
+            toml::from_str("[agent]\nsubagent_worktrees = false\n").expect("parses");
         assert_eq!(off.agent.subagent_worktrees, Some(false));
     }
 
@@ -1308,7 +1355,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(store_root(&root));
         ensure_project(&root).expect("scaffold");
         let cfg = load_agent_config(&root).expect("load");
-        assert_eq!(cfg.agent.thread_retention_days, None, "template leaves it unset");
+        assert_eq!(
+            cfg.agent.thread_retention_days, None,
+            "template leaves it unset"
+        );
         assert_eq!(cfg.agent.max_threads, None);
 
         let path = agent_toml_path(&root);
@@ -1316,7 +1366,11 @@ mod tests {
         set_agent_key(&path, "max_threads", Some(toml_edit::value(0))).expect("write");
         let cfg = load_agent_config(&root).expect("load");
         assert_eq!(cfg.agent.thread_retention_days, Some(30));
-        assert_eq!(cfg.agent.max_threads, Some(0), "0 is a real value: it disables the cap");
+        assert_eq!(
+            cfg.agent.max_threads,
+            Some(0),
+            "0 is a real value: it disables the cap"
+        );
         set_agent_key(&path, "thread_retention_days", None).expect("unset");
         let cfg = load_agent_config(&root).expect("load");
         assert_eq!(cfg.agent.thread_retention_days, None);
@@ -1332,7 +1386,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(store_root(&root));
         ensure_project(&root).expect("scaffold");
         let written = std::fs::read_to_string(agent_toml_path(&root)).unwrap();
-        assert!(written.contains("# thread_retention_days = 90"), "{written}");
+        assert!(
+            written.contains("# thread_retention_days = 90"),
+            "{written}"
+        );
         assert!(written.contains("# max_threads = 500"), "{written}");
         let _ = std::fs::remove_dir_all(store_root(&root));
         let _ = std::fs::remove_dir_all(&root);

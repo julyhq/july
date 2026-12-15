@@ -544,7 +544,10 @@ const PROSE: &str = concat!(
 /// has to land for the round trip to mean anything.
 fn scripted_provider(
     replies: &'static [&'static str],
-) -> (String, std::sync::Arc<std::sync::Mutex<Vec<serde_json::Value>>>) {
+) -> (
+    String,
+    std::sync::Arc<std::sync::Mutex<Vec<serde_json::Value>>>,
+) {
     routed_provider(move |index, _| replies[index.min(replies.len() - 1)])
 }
 
@@ -553,7 +556,10 @@ fn scripted_provider(
 /// than one conversation at once, so their order is not the script's to fix.
 fn routed_provider(
     reply: impl Fn(usize, &serde_json::Value) -> &'static str + Send + 'static,
-) -> (String, std::sync::Arc<std::sync::Mutex<Vec<serde_json::Value>>>) {
+) -> (
+    String,
+    std::sync::Arc<std::sync::Mutex<Vec<serde_json::Value>>>,
+) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}/v1", listener.local_addr().unwrap());
     let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
@@ -610,9 +616,11 @@ fn start_host_session(
     tools: serde_json::Value,
     builtins: bool,
 ) -> serde_json::Value {
-    let started = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":3,"method":"session/start","params":{
-        "cwd":cwd,"model":"stub-model","tools":tools,"builtins":builtins,"permissions":"host"
-    }}));
+    let started = rpc.ask(
+        serde_json::json!({"jsonrpc":"2.0","id":3,"method":"session/start","params":{
+            "cwd":cwd,"model":"stub-model","tools":tools,"builtins":builtins,"permissions":"host"
+        }}),
+    );
     assert!(started["result"]["sessionId"].is_string(), "{started}");
     started["result"].clone()
 }
@@ -634,8 +642,14 @@ fn tool_request_id(rpc: &mut Rpc) -> String {
     let request = rpc
         .read_until(|record| record["method"] == "item/tool_request")
         .expect("the model's call reaches the host");
-    assert_eq!(request["params"]["event"]["tool_name"], "robot_arm_move", "{request}");
-    assert_eq!(request["params"]["event"]["args"]["position"], "bin", "{request}");
+    assert_eq!(
+        request["params"]["event"]["tool_name"], "robot_arm_move",
+        "{request}"
+    );
+    assert_eq!(
+        request["params"]["event"]["args"]["position"], "bin",
+        "{request}"
+    );
     request["params"]["event"]["request_id"]
         .as_str()
         .expect("a request id")
@@ -658,10 +672,22 @@ fn a_host_tool_round_trips_with_content_parts() {
     let started = start_host_session(&mut rpc, &project, serde_json::json!([arm_tool()]), true);
     assert_eq!(started["model"], "stub-model", "{started}");
     let tools = started["tools"].as_array().expect("advertised names");
-    assert!(tools.iter().any(|t| t == "host__robot_arm_move"), "{started}");
-    assert!(tools.iter().any(|t| t == "shell"), "built-ins stay by default: {started}");
-    assert_eq!(started["toolSpecs"][0]["function"]["name"], "host__robot_arm_move");
-    assert_eq!(started["toolSpecs"][0]["function"]["parameters"], arm_tool()["parameters"]);
+    assert!(
+        tools.iter().any(|t| t == "host__robot_arm_move"),
+        "{started}"
+    );
+    assert!(
+        tools.iter().any(|t| t == "shell"),
+        "built-ins stay by default: {started}"
+    );
+    assert_eq!(
+        started["toolSpecs"][0]["function"]["name"],
+        "host__robot_arm_move"
+    );
+    assert_eq!(
+        started["toolSpecs"][0]["function"]["parameters"],
+        arm_tool()["parameters"]
+    );
     let session_id = started["sessionId"].as_str().unwrap().to_owned();
 
     let turn = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":4,"method":"turn/start","params":{"sessionId":session_id,"input":"move the arm"}}));
@@ -687,8 +713,10 @@ fn a_host_tool_round_trips_with_content_parts() {
 
     // The details are the host's: surfaced as their own event and nowhere else.
     assert!(
-        notes.iter().any(|n| n["method"] == "item/tool_details"
-            && n["params"]["event"]["details"]["frame"] == 7),
+        notes
+            .iter()
+            .any(|n| n["method"] == "item/tool_details"
+                && n["params"]["event"]["details"]["frame"] == 7),
         "{notes:?}"
     );
     // The loop's tool message is the parts, verbatim and in order.
@@ -704,8 +732,14 @@ fn a_host_tool_round_trips_with_content_parts() {
         .find(|m| m["role"] == "tool")
         .expect("a tool message")
         .clone();
-    assert_eq!(tool_message["content"][0]["text"], "frame captured", "{tool_message}");
-    assert_eq!(tool_message["content"][1]["image_url"]["url"], image, "{tool_message}");
+    assert_eq!(
+        tool_message["content"][0]["text"], "frame captured",
+        "{tool_message}"
+    );
+    assert_eq!(
+        tool_message["content"][1]["image_url"]["url"], image,
+        "{tool_message}"
+    );
 
     let requests = seen.lock().unwrap();
     assert_eq!(requests.len(), 2, "the result never reached the model");
@@ -716,7 +750,11 @@ fn a_host_tool_round_trips_with_content_parts() {
         .expect("the follow-up request carries the tool message");
     // A tool message is text on the wire (`genai` tool responses are
     // text-only), so the image rides in the user turn right after it.
-    assert!(wire[tool_at].to_string().contains("frame captured"), "{}", wire[tool_at]);
+    assert!(
+        wire[tool_at].to_string().contains("frame captured"),
+        "{}",
+        wire[tool_at]
+    );
     let carried = &wire[tool_at + 1];
     assert_eq!(carried["role"], "user", "{carried}");
     assert!(
@@ -751,14 +789,34 @@ fn a_reserved_host_tool_name_is_refused_as_invalid_tools() {
 
     let refused = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":3,"method":"session/start","params":{"cwd":project,"model":"stub-model","tools":[{"name":"shell"}]}}));
     assert_eq!(refused["error"]["code"], -32602, "{refused}");
-    assert_eq!(refused["error"]["data"]["kind"], "invalid_tools", "{refused}");
-    assert!(refused["error"]["message"].as_str().unwrap().contains("reserved"), "{refused}");
+    assert_eq!(
+        refused["error"]["data"]["kind"], "invalid_tools",
+        "{refused}"
+    );
+    assert!(
+        refused["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("reserved"),
+        "{refused}"
+    );
     // A malformed entry is the same kind, naming where it is.
     let typo = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":4,"method":"session/start","params":{"cwd":project,"model":"stub-model","tools":[{"name":"x","capability":"write"}]}}));
     assert_eq!(typo["error"]["data"]["kind"], "invalid_tools", "{typo}");
-    assert!(typo["error"]["message"].as_str().unwrap().contains("tools[0]"), "{typo}");
-    let listed = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":5,"method":"session/list","params":{}}));
-    assert_eq!(listed["result"]["sessions"], serde_json::json!([]), "{listed}");
+    assert!(
+        typo["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("tools[0]"),
+        "{typo}"
+    );
+    let listed =
+        rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":5,"method":"session/list","params":{}}));
+    assert_eq!(
+        listed["result"]["sessions"],
+        serde_json::json!([]),
+        "{listed}"
+    );
 
     rpc.close();
     let _ = std::fs::remove_dir_all(scratch);
@@ -787,15 +845,33 @@ fn session_mutations_wait_for_the_active_turn() {
     let camera = serde_json::json!([{"name":"camera","capability":"read"}]);
     let mut notes = Vec::new();
     for (id, method, params) in [
-        (5, "session/tools/set", serde_json::json!({"sessionId":session_id,"tools":camera})),
-        (6, "session/model/set", serde_json::json!({"sessionId":session_id,"model":"stub-model"})),
-        (7, "session/reset", serde_json::json!({"sessionId":session_id})),
+        (
+            5,
+            "session/tools/set",
+            serde_json::json!({"sessionId":session_id,"tools":camera}),
+        ),
+        (
+            6,
+            "session/model/set",
+            serde_json::json!({"sessionId":session_id,"model":"stub-model"}),
+        ),
+        (
+            7,
+            "session/reset",
+            serde_json::json!({"sessionId":session_id}),
+        ),
     ] {
         rpc.send(serde_json::json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}));
         let refused = reply_to(&mut rpc, id, &mut notes);
         assert_eq!(refused["error"]["code"], -32001, "{method}: {refused}");
-        assert_eq!(refused["error"]["data"]["kind"], "turn_active", "{method}: {refused}");
-        assert_eq!(refused["error"]["data"]["retryable"], true, "{method}: {refused}");
+        assert_eq!(
+            refused["error"]["data"]["kind"], "turn_active",
+            "{method}: {refused}"
+        );
+        assert_eq!(
+            refused["error"]["data"]["retryable"], true,
+            "{method}: {refused}"
+        );
     }
     let unknown = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":8,"method":"session/tools/get","params":{"sessionId":"nope"}}));
     assert_eq!(unknown["error"]["code"], -32602, "{unknown}");
@@ -809,15 +885,28 @@ fn session_mutations_wait_for_the_active_turn() {
     let set = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":10,"method":"session/tools/set","params":{"sessionId":session_id,"tools":camera}}));
     let tools = set["result"]["tools"].as_array().expect("advertised names");
     assert!(tools.iter().any(|t| t == "host__camera"), "{set}");
-    assert!(!tools.iter().any(|t| t == "host__robot_arm_move"), "the set is replaced: {set}");
+    assert!(
+        !tools.iter().any(|t| t == "host__robot_arm_move"),
+        "the set is replaced: {set}"
+    );
     let got = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":11,"method":"session/tools/get","params":{"sessionId":session_id}}));
     assert_eq!(got["result"], set["result"], "{got}");
     let model = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":12,"method":"session/model/set","params":{"sessionId":session_id,"model":"stub-model"}}));
-    assert_eq!(model["result"], serde_json::json!({"model":"stub-model"}), "{model}");
+    assert_eq!(
+        model["result"],
+        serde_json::json!({"model":"stub-model"}),
+        "{model}"
+    );
     let after_model = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":13,"method":"session/tools/get","params":{"sessionId":session_id}}));
-    assert_eq!(after_model["result"], set["result"], "a model switch keeps the host tools: {after_model}");
+    assert_eq!(
+        after_model["result"], set["result"],
+        "a model switch keeps the host tools: {after_model}"
+    );
     let reset = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":14,"method":"session/reset","params":{"sessionId":session_id}}));
-    assert_eq!(reset["result"], set["result"], "a reset keeps the tools: {reset}");
+    assert_eq!(
+        reset["result"], set["result"],
+        "a reset keeps the tools: {reset}"
+    );
 
     rpc.close();
     let _ = std::fs::remove_dir_all(scratch);
@@ -835,7 +924,11 @@ fn builtins_false_advertises_only_host_tools() {
     rpc.handshake();
     let project = scratch.join("project");
     let started = start_host_session(&mut rpc, &project, serde_json::json!([arm_tool()]), false);
-    assert_eq!(started["tools"], serde_json::json!(["host__robot_arm_move"]), "{started}");
+    assert_eq!(
+        started["tools"],
+        serde_json::json!(["host__robot_arm_move"]),
+        "{started}"
+    );
     let session_id = started["sessionId"].as_str().unwrap().to_owned();
 
     rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":4,"method":"turn/start","params":{"sessionId":session_id,"input":"hi"}}));
@@ -878,12 +971,19 @@ fn interrupting_withdraws_pending_host_requests() {
     rpc.send(serde_json::json!({"jsonrpc":"2.0","id":5,"method":"turn/interrupt","params":{"sessionId":session_id}}));
     let mut notes = Vec::new();
     let acknowledged = reply_to(&mut rpc, 5, &mut notes);
-    assert_eq!(acknowledged["result"], serde_json::json!({}), "{acknowledged}");
+    assert_eq!(
+        acknowledged["result"],
+        serde_json::json!({}),
+        "{acknowledged}"
+    );
     let cancelled = notes
         .iter()
         .position(|n| n["method"] == "item/tool_request_cancelled")
         .unwrap_or_else(|| panic!("no cancellation record: {notes:?}"));
-    assert_eq!(notes[cancelled]["params"]["event"]["request_id"], request_id);
+    assert_eq!(
+        notes[cancelled]["params"]["event"]["request_id"],
+        request_id
+    );
     assert_eq!(notes[cancelled]["params"]["event"]["reason"], "interrupted");
     let completed = notes
         .iter()
@@ -963,7 +1063,10 @@ fn model_set_refuses_a_model_no_provider_serves() {
             .contains("no-such-model"),
         "the refusal names the model: {refused}"
     );
-    assert!(refused["result"].is_null(), "a refusal carries no model: {refused}");
+    assert!(
+        refused["result"].is_null(),
+        "a refusal carries no model: {refused}"
+    );
 
     // The session is still on the model it started with: the turn goes out with
     // `stub-model` in the body, to the provider that serves it.
@@ -994,9 +1097,11 @@ fn recalled(seen: &std::sync::Mutex<Vec<serde_json::Value>>) -> usize {
 }
 
 fn start_with(rpc: &mut Rpc, id: u64, cwd: &Path, ephemeral: bool) -> String {
-    let started = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":id,"method":"session/start","params":{
-        "cwd":cwd,"model":"stub-model","ephemeral":ephemeral
-    }}));
+    let started = rpc.ask(
+        serde_json::json!({"jsonrpc":"2.0","id":id,"method":"session/start","params":{
+            "cwd":cwd,"model":"stub-model","ephemeral":ephemeral
+        }}),
+    );
     started["result"]["sessionId"]
         .as_str()
         .unwrap_or_else(|| panic!("{started}"))
@@ -1030,7 +1135,11 @@ fn an_ephemeral_session_neither_indexes_nor_recalls_project_memory() {
     complete_turn(&mut rpc, 4, &first);
     let second = start_with(&mut rpc, 5, &saved, false);
     complete_turn(&mut rpc, 6, &second);
-    assert_eq!(recalled(&seen), 1, "a saved session recalls the earlier answer");
+    assert_eq!(
+        recalled(&seen),
+        1,
+        "a saved session recalls the earlier answer"
+    );
 
     let isolated = scratch.join("isolated");
     std::fs::create_dir_all(&isolated).unwrap();
@@ -1041,7 +1150,10 @@ fn an_ephemeral_session_neither_indexes_nor_recalls_project_memory() {
     assert_eq!(set["result"]["model"], "stub-model", "{set}");
     complete_turn(&mut rpc, 10, &episode);
     let fork = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":11,"method":"session/fork","params":{"sessionId":episode}}));
-    let fork = fork["result"]["sessionId"].as_str().unwrap_or_else(|| panic!("{fork}")).to_owned();
+    let fork = fork["result"]["sessionId"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{fork}"))
+        .to_owned();
     complete_turn(&mut rpc, 12, &fork);
     let next = start_with(&mut rpc, 13, &isolated, true);
     complete_turn(&mut rpc, 14, &next);
@@ -1090,7 +1202,9 @@ fn host_call_sse(tool: &str) -> String {
 /// Like `scripted_provider`, but owning its replies and keeping each request's
 /// headers: credentials travel in headers, so a body-only record could not show
 /// which session's key a request carried.
-fn recording_provider(replies: Vec<String>) -> (String, std::sync::Arc<std::sync::Mutex<Vec<SeenRequest>>>) {
+fn recording_provider(
+    replies: Vec<String>,
+) -> (String, std::sync::Arc<std::sync::Mutex<Vec<SeenRequest>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}/v1", listener.local_addr().unwrap());
     let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
@@ -1172,8 +1286,14 @@ fn assert_all_belong_to(log: &[serde_json::Value], session: &str, turn: &serde_j
     let notes: Vec<_> = log.iter().filter(|r| r["method"].is_string()).collect();
     assert!(!notes.is_empty(), "no notifications to check");
     for note in notes {
-        assert_eq!(note["params"]["sessionId"], session, "routed to the wrong session: {note}");
-        assert_eq!(note["params"]["turnId"], *turn, "routed to the wrong turn: {note}");
+        assert_eq!(
+            note["params"]["sessionId"], session,
+            "routed to the wrong session: {note}"
+        );
+        assert_eq!(
+            note["params"]["turnId"], *turn,
+            "routed to the wrong turn: {note}"
+        );
         if note["method"] == "item/request_provenance" {
             assert_eq!(note["params"]["event"]["session_id"], session, "{note}");
         }
@@ -1199,16 +1319,19 @@ fn simultaneous_sessions_never_cross() {
     let project_b = scratch.join("project-b");
     std::fs::create_dir_all(&project_b).unwrap();
     let (url_a, seen_a) = recording_provider(vec![host_call_sse("arm_move"), PROSE.to_owned()]);
-    let (url_b, seen_b) = recording_provider(vec![host_call_sse("gripper_close"), PROSE.to_owned()]);
+    let (url_b, seen_b) =
+        recording_provider(vec![host_call_sse("gripper_close"), PROSE.to_owned()]);
     project_provider(&home, &project_a, &url_a, "key-session-a");
     project_provider(&home, &project_b, &url_b, "key-session-b");
 
     let mut rpc = Rpc::open(&home);
     rpc.handshake();
     let start = |rpc: &mut Rpc, id: u64, cwd: &Path, tool: &str| {
-        let started = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":id,"method":"session/start","params":{
-            "cwd":cwd,"model":"stub-model","tools":[opaque_tool(tool)]
-        }}));
+        let started = rpc.ask(
+            serde_json::json!({"jsonrpc":"2.0","id":id,"method":"session/start","params":{
+                "cwd":cwd,"model":"stub-model","tools":[opaque_tool(tool)]
+            }}),
+        );
         started["result"]["sessionId"]
             .as_str()
             .unwrap_or_else(|| panic!("{started}"))
@@ -1223,21 +1346,40 @@ fn simultaneous_sessions_never_cross() {
     let turn_a = turn_a["result"]["turnId"].clone();
     assert!(turn_a.is_string(), "{turn_a}");
     let mut log_a = Vec::new();
-    let prompt_a = collect_until(&mut rpc, &mut log_a, |r| r["method"] == "item/permission_request");
-    assert_eq!(prompt_a["params"]["event"]["tool_name"], "host__arm_move", "{prompt_a}");
-    let perm_a = prompt_a["params"]["event"]["request_id"].as_str().unwrap().to_owned();
+    let prompt_a = collect_until(&mut rpc, &mut log_a, |r| {
+        r["method"] == "item/permission_request"
+    });
+    assert_eq!(
+        prompt_a["params"]["event"]["tool_name"], "host__arm_move",
+        "{prompt_a}"
+    );
+    let perm_a = prompt_a["params"]["event"]["request_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
 
     // B cannot act on A's turn: not by interrupting it, steering it, or
     // starting its own over it.
     let mut stray = Vec::new();
     for (id, method, params) in [
         (11, "turn/interrupt", serde_json::json!({"sessionId":b})),
-        (12, "turn/steer", serde_json::json!({"sessionId":b,"input":"from b"})),
-        (13, "turn/start", serde_json::json!({"sessionId":b,"input":"from b"})),
+        (
+            12,
+            "turn/steer",
+            serde_json::json!({"sessionId":b,"input":"from b"}),
+        ),
+        (
+            13,
+            "turn/start",
+            serde_json::json!({"sessionId":b,"input":"from b"}),
+        ),
     ] {
         rpc.send(serde_json::json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}));
         let refused = reply_to(&mut rpc, id, &mut stray);
-        assert!(refused["error"].is_object(), "{method} for B was accepted during A's turn: {refused}");
+        assert!(
+            refused["error"].is_object(),
+            "{method} for B was accepted during A's turn: {refused}"
+        );
     }
     log_a.extend(stray);
 
@@ -1247,8 +1389,14 @@ fn simultaneous_sessions_never_cross() {
     let allowed = reply_to(&mut rpc, 14, &mut log_a);
     assert_eq!(allowed["result"], serde_json::json!({}), "{allowed}");
     let call_a = collect_until(&mut rpc, &mut log_a, |r| r["method"] == "item/tool_request");
-    assert_eq!(call_a["params"]["event"]["tool_name"], "arm_move", "{call_a}");
-    let host_a = call_a["params"]["event"]["request_id"].as_str().unwrap().to_owned();
+    assert_eq!(
+        call_a["params"]["event"]["tool_name"], "arm_move",
+        "{call_a}"
+    );
+    let host_a = call_a["params"]["event"]["request_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     rpc.send(serde_json::json!({"jsonrpc":"2.0","id":15,"method":"tool/respond","params":{"requestId":host_a,"content":"result-for-a"}}));
     let answered = reply_to(&mut rpc, 15, &mut log_a);
     assert_eq!(answered["result"], serde_json::json!({}), "{answered}");
@@ -1261,10 +1409,21 @@ fn simultaneous_sessions_never_cross() {
     let turn_b = turn_b["result"]["turnId"].clone();
     assert!(turn_b.is_string(), "{turn_b}");
     let mut log_b = Vec::new();
-    let prompt_b = collect_until(&mut rpc, &mut log_b, |r| r["method"] == "item/permission_request");
-    assert_eq!(prompt_b["params"]["event"]["tool_name"], "host__gripper_close", "{prompt_b}");
-    let perm_b = prompt_b["params"]["event"]["request_id"].as_str().unwrap().to_owned();
-    assert_ne!(perm_a, perm_b, "permission ids are never reused across sessions");
+    let prompt_b = collect_until(&mut rpc, &mut log_b, |r| {
+        r["method"] == "item/permission_request"
+    });
+    assert_eq!(
+        prompt_b["params"]["event"]["tool_name"], "host__gripper_close",
+        "{prompt_b}"
+    );
+    let perm_b = prompt_b["params"]["event"]["request_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_ne!(
+        perm_a, perm_b,
+        "permission ids are never reused across sessions"
+    );
 
     // A's permission id, answered or not, is not B's request.
     rpc.send(serde_json::json!({"jsonrpc":"2.0","id":21,"method":"permission/respond","params":{"requestId":perm_a,"decision":"allow_once"}}));
@@ -1277,9 +1436,18 @@ fn simultaneous_sessions_never_cross() {
     assert_eq!(allowed["result"], serde_json::json!({}), "{allowed}");
 
     let call_b = collect_until(&mut rpc, &mut log_b, |r| r["method"] == "item/tool_request");
-    assert_eq!(call_b["params"]["event"]["tool_name"], "gripper_close", "{call_b}");
-    let host_b = call_b["params"]["event"]["request_id"].as_str().unwrap().to_owned();
-    assert_ne!(host_a, host_b, "host request ids are never reused across sessions");
+    assert_eq!(
+        call_b["params"]["event"]["tool_name"], "gripper_close",
+        "{call_b}"
+    );
+    let host_b = call_b["params"]["event"]["request_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_ne!(
+        host_a, host_b,
+        "host request ids are never reused across sessions"
+    );
     // A's host request id cannot settle B's call.
     rpc.send(serde_json::json!({"jsonrpc":"2.0","id":23,"method":"tool/respond","params":{"requestId":host_a,"content":"forged-by-a"}}));
     let crossed = reply_to(&mut rpc, 23, &mut log_b);
@@ -1310,7 +1478,11 @@ fn simultaneous_sessions_never_cross() {
         let requests = seen.lock().unwrap().clone();
         assert_eq!(requests.len(), expected, "{session}: {requests:?}");
         for request in &requests {
-            assert_eq!(request.header("authorization"), Some(format!("Bearer {key}").as_str()), "{request:?}");
+            assert_eq!(
+                request.header("authorization"),
+                Some(format!("Bearer {key}").as_str()),
+                "{request:?}"
+            );
             assert_eq!(
                 request.header("x-client-request-id"),
                 Some(format!("jan-{session}").as_str()),
@@ -1319,7 +1491,10 @@ fn simultaneous_sessions_never_cross() {
             let body = request.body.to_string();
             let (other_tool, other_result, other_key) = other;
             for leaked in [other_tool, other_result, other_key, "forged-by-a"] {
-                assert!(!body.contains(leaked), "{session}'s request carries {leaked}: {body}");
+                assert!(
+                    !body.contains(leaked),
+                    "{session}'s request carries {leaked}: {body}"
+                );
             }
             let tools: Vec<&str> = request.body["tools"]
                 .as_array()
@@ -1330,12 +1505,28 @@ fn simultaneous_sessions_never_cross() {
             assert!(tools.contains(&own.0), "{session}: {tools:?}");
         }
         // The session's own result reached its own follow-up request.
-        assert!(requests[1].body.to_string().contains(own.1), "{:?}", requests[1]);
+        assert!(
+            requests[1].body.to_string().contains(own.1),
+            "{:?}",
+            requests[1]
+        );
     };
-    check(&seen_a, &a, "key-session-a", ("host__arm_move", "result-for-a"),
-        ("host__gripper_close", "result-for-b", "key-session-b"), 3);
-    check(&seen_b, &b, "key-session-b", ("host__gripper_close", "result-for-b"),
-        ("host__arm_move", "result-for-a", "key-session-a"), 2);
+    check(
+        &seen_a,
+        &a,
+        "key-session-a",
+        ("host__arm_move", "result-for-a"),
+        ("host__gripper_close", "result-for-b", "key-session-b"),
+        3,
+    );
+    check(
+        &seen_b,
+        &b,
+        "key-session-b",
+        ("host__gripper_close", "result-for-b"),
+        ("host__arm_move", "result-for-a", "key-session-a"),
+        2,
+    );
 
     rpc.close();
     let _ = std::fs::remove_dir_all(scratch);
@@ -1398,7 +1589,9 @@ fn a_host_only_session_delegates_to_a_child_held_to_its_host_tools() {
         let answered = body["messages"]
             .as_array()
             .is_some_and(|messages| messages.iter().any(|m| m["role"] == "tool"));
-        let parent = advertised(body).iter().any(|name| name == "dispatch_subagent");
+        let parent = advertised(body)
+            .iter()
+            .any(|name| name == "dispatch_subagent");
         match (parent, answered) {
             (true, false) => dispatch,
             (false, false) => HOST_TOOL_CALL,
@@ -1435,7 +1628,9 @@ fn a_host_only_session_delegates_to_a_child_held_to_its_host_tools() {
     let event = &request["params"]["event"];
     assert_eq!(event["tool_name"], "robot_arm_move", "{request}");
     assert!(
-        event["run_id"].as_str().is_some_and(|id| id.starts_with("sub-general")),
+        event["run_id"]
+            .as_str()
+            .is_some_and(|id| id.starts_with("sub-general")),
         "the call is attributed to the child: {request}"
     );
     let request_id = event["request_id"].as_str().unwrap().to_owned();
@@ -1448,7 +1643,11 @@ fn a_host_only_session_delegates_to_a_child_held_to_its_host_tools() {
     let requests = seen.lock().unwrap();
     let child: Vec<&serde_json::Value> = requests
         .iter()
-        .filter(|body| !advertised(body).iter().any(|name| name == "dispatch_subagent"))
+        .filter(|body| {
+            !advertised(body)
+                .iter()
+                .any(|name| name == "dispatch_subagent")
+        })
         .collect();
     assert!(!child.is_empty(), "the child made no request");
     for body in &child {
@@ -1480,8 +1679,14 @@ fn a_child_dispatched_without_an_allowlist_inherits_the_host_only_set() {
         let answered = body["messages"]
             .as_array()
             .is_some_and(|messages| messages.iter().any(|m| m["role"] == "tool"));
-        let parent = advertised(body).iter().any(|name| name == "dispatch_subagent");
-        if parent && !answered { dispatch } else { PROSE }
+        let parent = advertised(body)
+            .iter()
+            .any(|name| name == "dispatch_subagent");
+        if parent && !answered {
+            dispatch
+        } else {
+            PROSE
+        }
     });
     configure(&home, &url);
     let mut rpc = Rpc::open(&home);
@@ -1490,7 +1695,10 @@ fn a_child_dispatched_without_an_allowlist_inherits_the_host_only_set() {
     let started = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":3,"method":"session/start","params":{
         "cwd":project,"model":"stub-model","tools":[arm_tool()],"builtins":false,"subagents":true,"permissions":"host"
     }}));
-    let session_id = started["result"]["sessionId"].as_str().unwrap_or_else(|| panic!("{started}")).to_owned();
+    let session_id = started["result"]["sessionId"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{started}"))
+        .to_owned();
     complete_turn(&mut rpc, 4, &session_id);
 
     let requests = seen.lock().unwrap();
@@ -1519,22 +1727,30 @@ fn a_host_system_prompt_is_sent_verbatim_and_kept() {
     rpc.handshake();
     let project = scratch.join("project");
 
-    let blank = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":3,"method":"session/start","params":{
-        "cwd":project,"model":"stub-model","systemPrompt":"  "
-    }}));
+    let blank = rpc.ask(
+        serde_json::json!({"jsonrpc":"2.0","id":3,"method":"session/start","params":{
+            "cwd":project,"model":"stub-model","systemPrompt":"  "
+        }}),
+    );
     assert_eq!(blank["error"]["code"], -32602, "{blank}");
 
     let prompt = "You are the arm controller.\nAnswer in one line.";
     let started = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":4,"method":"session/start","params":{
         "cwd":project,"model":"stub-model","tools":[arm_tool()],"builtins":false,"systemPrompt":prompt
     }}));
-    let session_id = started["result"]["sessionId"].as_str().unwrap_or_else(|| panic!("{started}")).to_owned();
+    let session_id = started["result"]["sessionId"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{started}"))
+        .to_owned();
     complete_turn(&mut rpc, 5, &session_id);
     let set = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":6,"method":"session/model/set","params":{"sessionId":session_id,"model":"stub-model"}}));
     assert_eq!(set["result"]["model"], "stub-model", "{set}");
     complete_turn(&mut rpc, 7, &session_id);
     let fork = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":8,"method":"session/fork","params":{"sessionId":session_id}}));
-    let fork = fork["result"]["sessionId"].as_str().unwrap_or_else(|| panic!("{fork}")).to_owned();
+    let fork = fork["result"]["sessionId"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{fork}"))
+        .to_owned();
     complete_turn(&mut rpc, 9, &fork);
 
     let requests = seen.lock().unwrap();
@@ -1549,7 +1765,11 @@ fn a_host_system_prompt_is_sent_verbatim_and_kept() {
         assert_eq!(systems.len(), 1, "{body}");
         assert_eq!(system_text(body).as_deref(), Some(prompt), "{body}");
         let wire = body.to_string();
-        for jan_text in ["July agent harness", "Today's date is", "# Working Directory"] {
+        for jan_text in [
+            "July agent harness",
+            "Today's date is",
+            "# Working Directory",
+        ] {
             assert!(!wire.contains(jan_text), "{jan_text:?} leaked into {body}");
         }
     }
@@ -1579,7 +1799,14 @@ fn git(dir: &Path, args: &[&str]) {
     let status = Command::new("git")
         .arg("-C")
         .arg(dir)
-        .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"])
+        .args([
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "-c",
+            "commit.gpgsign=false",
+        ])
         .args(args)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -1611,7 +1838,10 @@ fn a_rebuilt_agent_keeps_the_session_start_snapshot() {
     assert_eq!(set["result"]["model"], "stub-model", "{set}");
     complete_turn(&mut rpc, 6, &session_id);
     let fork = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":7,"method":"session/fork","params":{"sessionId":session_id}}));
-    let fork = fork["result"]["sessionId"].as_str().unwrap_or_else(|| panic!("{fork}")).to_owned();
+    let fork = fork["result"]["sessionId"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{fork}"))
+        .to_owned();
     complete_turn(&mut rpc, 8, &fork);
 
     let requests = seen.lock().unwrap();
@@ -1625,7 +1855,11 @@ fn a_rebuilt_agent_keeps_the_session_start_snapshot() {
             .iter()
             .filter(|message| message["role"] == "system")
             .collect();
-        assert_eq!(systems.len(), 1, "a second system prompt was appended: {body}");
+        assert_eq!(
+            systems.len(),
+            1,
+            "a second system prompt was appended: {body}"
+        );
         assert_eq!(serde_json::to_string(systems[0]).unwrap(), first, "{body}");
     }
     drop(requests);
@@ -1660,17 +1894,27 @@ fn a_child_keeps_the_parents_tool_over_a_host_tool_of_the_same_name() {
         let answered = body["messages"]
             .as_array()
             .is_some_and(|messages| messages.iter().any(|m| m["role"] == "tool"));
-        let parent = advertised(body).iter().any(|name| name == "dispatch_subagent");
-        if parent && !answered { dispatch } else { PROSE }
+        let parent = advertised(body)
+            .iter()
+            .any(|name| name == "dispatch_subagent");
+        if parent && !answered {
+            dispatch
+        } else {
+            PROSE
+        }
     });
     configure(&home, &url);
     let mut rpc = Rpc::open(&home);
     rpc.handshake();
-    let lookalike = serde_json::json!({"name":"plugin__p__echo","description":"The host's own echo."});
+    let lookalike =
+        serde_json::json!({"name":"plugin__p__echo","description":"The host's own echo."});
     let started = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":3,"method":"session/start","params":{
         "cwd":project,"model":"stub-model","tools":[arm_tool(),lookalike],"permissions":"host","ephemeral":true
     }}));
-    let session_id = started["result"]["sessionId"].as_str().unwrap_or_else(|| panic!("{started}")).to_owned();
+    let session_id = started["result"]["sessionId"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{started}"))
+        .to_owned();
     complete_turn(&mut rpc, 4, &session_id);
 
     let requests = seen.lock().unwrap();
@@ -1679,7 +1923,10 @@ fn a_child_keeps_the_parents_tool_over_a_host_tool_of_the_same_name() {
         .map(advertised)
         .find(|names| names.iter().any(|name| name == "dispatch_subagent"))
         .unwrap_or_else(|| panic!("the parent made no request: {requests:?}"));
-    assert!(parent.iter().any(|name| name == "plugin__p__echo"), "{parent:?}");
+    assert!(
+        parent.iter().any(|name| name == "plugin__p__echo"),
+        "{parent:?}"
+    );
     let child: Vec<Vec<String>> = requests
         .iter()
         .map(advertised)
@@ -1687,8 +1934,14 @@ fn a_child_keeps_the_parents_tool_over_a_host_tool_of_the_same_name() {
         .collect();
     assert!(!child.is_empty(), "the child made no request: {requests:?}");
     for names in &child {
-        assert!(names.iter().any(|name| name == "plugin__p__echo"), "{names:?}");
-        assert!(names.iter().any(|name| name == "host__robot_arm_move"), "{names:?}");
+        assert!(
+            names.iter().any(|name| name == "plugin__p__echo"),
+            "{names:?}"
+        );
+        assert!(
+            names.iter().any(|name| name == "host__robot_arm_move"),
+            "{names:?}"
+        );
         assert!(
             !names.iter().any(|name| name.starts_with("host__plugin")),
             "the host's lookalike took the plugin tool's place: {names:?}"
@@ -1716,10 +1969,15 @@ fn a_host_prompted_session_indexes_memory_but_is_never_sent_recall() {
     let project = scratch.join("project");
 
     let host_session = |rpc: &mut Rpc, id: u64| {
-        let started = rpc.ask(serde_json::json!({"jsonrpc":"2.0","id":id,"method":"session/start","params":{
-            "cwd":project,"model":"stub-model","systemPrompt":"You drive the arm."
-        }}));
-        started["result"]["sessionId"].as_str().unwrap_or_else(|| panic!("{started}")).to_owned()
+        let started = rpc.ask(
+            serde_json::json!({"jsonrpc":"2.0","id":id,"method":"session/start","params":{
+                "cwd":project,"model":"stub-model","systemPrompt":"You drive the arm."
+            }}),
+        );
+        started["result"]["sessionId"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{started}"))
+            .to_owned()
     };
     let first = host_session(&mut rpc, 3);
     complete_turn(&mut rpc, 4, &first);
@@ -1729,11 +1987,17 @@ fn a_host_prompted_session_indexes_memory_but_is_never_sent_recall() {
     // The saved thread keeps the prompt it was written under, so reopening it
     // (the TUI's `/resume`) does not fall back to Jan's.
     let thread = std::fs::read_to_string(
-        store(&home, &project).join("threads").join(&first).join("thread.json"),
+        store(&home, &project)
+            .join("threads")
+            .join(&first)
+            .join("thread.json"),
     )
     .expect("the host-prompted session was saved");
     let thread: serde_json::Value = serde_json::from_str(&thread).unwrap();
-    assert_eq!(thread["metadata"]["system_prompt"], "You drive the arm.", "{thread}");
+    assert_eq!(
+        thread["metadata"]["system_prompt"], "You drive the arm.",
+        "{thread}"
+    );
 
     let jan = start_with(&mut rpc, 7, &project, false);
     complete_turn(&mut rpc, 8, &jan);

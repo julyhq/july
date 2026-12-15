@@ -99,9 +99,7 @@ pub fn fit_owns_context(ini: &str, section: &str) -> bool {
         value("fit").as_deref(),
         Some("off" | "disabled" | "false" | "0")
     );
-    fit_on
-        && value("ctx-size").is_none()
-        && value("split-mode").as_deref() != Some("tensor")
+    fit_on && value("ctx-size").is_none() && value("split-mode").as_deref() != Some("tensor")
 }
 
 /// Load specs for every model in a preset.
@@ -241,7 +239,10 @@ embeddings = true
         // fit, so a smaller context is still advice that helps.
         assert!(!fit_owns_context("[*]\n[m]\nctx-size = 32768\n", "m"));
         assert!(!fit_owns_context("[*]\n[m]\nctx-size = 0\n", "m"));
-        assert!(fit_owns_context("[*]\n[m]\n[other]\nctx-size = 4096\n", "m"));
+        assert!(fit_owns_context(
+            "[*]\n[m]\n[other]\nctx-size = 4096\n",
+            "m"
+        ));
 
         // A model's own line overrides [*].
         assert!(fit_owns_context("[*]\nfit = off\n[m]\nfit = on\n", "m"));
@@ -265,10 +266,7 @@ embeddings = true
     // Key order within a section is an artifact of how the preset is written.
     #[test]
     fn key_order_within_a_section_does_not_count_as_a_change() {
-        let reordered = specs(
-            "/p.ini",
-            "[a]\nmodel = /m.gguf\nembeddings = true\n",
-        );
+        let reordered = specs("/p.ini", "[a]\nmodel = /m.gguf\nembeddings = true\n");
         let original = specs("/p.ini", "[a]\nembeddings = true\nmodel = /m.gguf\n");
         assert_eq!(original, reordered);
     }

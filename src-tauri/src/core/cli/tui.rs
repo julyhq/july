@@ -32,29 +32,28 @@ use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
-mod transcript_event;
 mod find;
 mod highlight;
 mod markdown;
 mod motion;
 mod theme;
+mod transcript_event;
 pub(super) use theme::fg_sgr;
 mod vibe_setting;
 
 use crate::core::agent::events::MAIN_AGENT;
-use transcript_event::{tree_lines, Child, EventRow, Fit, TranscriptEvent};
 use markdown::{
     answer_lines, live_assistant_lines, reasoning_detail_lines, reasoning_summary_row,
     reasoning_tail_lines,
 };
+use transcript_event::{tree_lines, Child, EventRow, Fit, TranscriptEvent};
 
 use super::agent_status::AgentStatusReporter;
 use super::brand;
-use crate::core::agent::session_log::{
-    self, DisplayEntry, NoteLevel, NoteTone, ReasoningSeg, SessionWriter,
-};
 use super::mcp::McpServerEntry;
-use super::user_message::{build_user_message, image_mime, image_mime_of, PendingImage, MAX_IMAGE_BYTES};
+use super::user_message::{
+    build_user_message, image_mime, image_mime_of, PendingImage, MAX_IMAGE_BYTES,
+};
 use super::worktree::Worktree;
 use super::{
     is_user_turn, sort_threads_recent, AgentSession, ResumeRequest, ResumeTarget,
@@ -67,6 +66,9 @@ use crate::core::agent::events::{
 use crate::core::agent::git;
 use crate::core::agent::r#loop::{
     run_orchestration_steered, OrchestrationArgs, PermissionRegistry, SteeringRequest,
+};
+use crate::core::agent::session_log::{
+    self, DisplayEntry, NoteLevel, NoteTone, ReasoningSeg, SessionWriter,
 };
 use serde_json::Value;
 use tauri_plugin_agent_tools::tools::gate::PermissionDecision;
@@ -343,7 +345,10 @@ type StopSignal = Option<std::convert::Infallible>;
 #[cfg(unix)]
 fn stop_signal() -> StopSignal {
     use tokio::signal::unix::{signal, SignalKind};
-    signal(SignalKind::from_raw(nix::sys::signal::Signal::SIGTSTP as i32)).ok()
+    signal(SignalKind::from_raw(
+        nix::sys::signal::Signal::SIGTSTP as i32,
+    ))
+    .ok()
 }
 #[cfg(not(unix))]
 fn stop_signal() -> StopSignal {
@@ -419,7 +424,10 @@ fn tty_input_stop_action() -> nix::sys::signal::SigAction {
 
 #[cfg(unix)]
 fn reset_tty_input_stop_handler() {
-    let old = TTY_INHERITED_TTIN.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let old = TTY_INHERITED_TTIN
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take();
     if let Some(old) = old {
         // SAFETY: restoring the disposition jan started with.
         let _ = unsafe { nix::sys::signal::sigaction(nix::sys::signal::Signal::SIGTTIN, &old) };
@@ -428,7 +436,10 @@ fn reset_tty_input_stop_handler() {
 
 #[cfg(unix)]
 fn tty_input_stop_installed() -> bool {
-    TTY_INHERITED_TTIN.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+    TTY_INHERITED_TTIN
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .is_some()
 }
 
 /// Whether jan's group is, positively, the terminal's foreground. Async-signal-
@@ -670,8 +681,7 @@ fn release_terminal() -> bool {
 /// claims the terminal for that thread (`TERMINAL_OWNER`). Does not call
 /// `std::process::exit`: unwinding continues exactly as it would have.
 fn install_panic_hook() {
-    *TERMINAL_OWNER.lock().unwrap_or_else(|e| e.into_inner()) =
-        Some(std::thread::current().id());
+    *TERMINAL_OWNER.lock().unwrap_or_else(|e| e.into_inner()) = Some(std::thread::current().id());
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         if release_terminal() {
@@ -810,8 +820,8 @@ enum NoticeKind {
 
 impl NoticeKind {
     fn of(headline: &str) -> Self {
-        use tauri_plugin_agent_tools::tools::monitor::{MATCHED_OUTCOME, TIMED_OUT_OUTCOME};
         use crate::core::agent::bg_shell::{FAILED_PREFIX, FINISHED_PREFIX};
+        use tauri_plugin_agent_tools::tools::monitor::{MATCHED_OUTCOME, TIMED_OUT_OUTCOME};
         let outcome = |word: &str| {
             headline
                 .strip_suffix(word)
@@ -1256,11 +1266,16 @@ impl Picker {
         let Some(search) = &self.search else { return };
         let query = search.query.to_lowercase();
         let terms: Vec<&str> = query.split_whitespace().collect();
-        self.items = search.all_items.iter().filter(|item| {
-            let searchable = format!("{} {}", item.label, item.hint.as_deref().unwrap_or(""))
-                .to_lowercase();
-            terms.iter().all(|term| searchable.contains(term))
-        }).cloned().collect();
+        self.items = search
+            .all_items
+            .iter()
+            .filter(|item| {
+                let searchable =
+                    format!("{} {}", item.label, item.hint.as_deref().unwrap_or("")).to_lowercase();
+                terms.iter().all(|term| searchable.contains(term))
+            })
+            .cloned()
+            .collect();
         self.selected = 0;
     }
 
@@ -1313,7 +1328,9 @@ impl Picker {
             }
             PickerKind::Todo => " ↑/↓ select   d done   x abandon   r remove   Esc close",
             PickerKind::PluginSelect => " ↑/↓ select   Space toggle   Enter install   Esc cancel",
-            PickerKind::PluginSetup => " Type to search   Up/Down select   Enter set up   Esc cancel",
+            PickerKind::PluginSetup => {
+                " Type to search   Up/Down select   Enter set up   Esc cancel"
+            }
             PickerKind::PluginConnect => " Up/Down select   Enter confirm   Esc cancel setup",
             PickerKind::McpServer => " ↑/↓ select   Enter run   Esc back",
             PickerKind::Agents => " \u{2191}/\u{2193} select   Enter view   x stop   Esc close",
@@ -1973,8 +1990,9 @@ impl GroupedCall {
     fn state(&self) -> ToolState {
         match &self.content {
             None => ToolState::Running,
-            Some(c) if self.command.is_some()
-                && tauri_plugin_agent_tools::tools::handlers::bash_result_backgrounded(c) =>
+            Some(c)
+                if self.command.is_some()
+                    && tauri_plugin_agent_tools::tools::handlers::bash_result_backgrounded(c) =>
             {
                 ToolState::Backgrounded
             }
@@ -2123,7 +2141,11 @@ impl ToolGroup {
             ToolState::Running
         } else if failed_calls(&self.calls) > 0 {
             ToolState::Failure
-        } else if self.calls.iter().any(|c| c.state() == ToolState::Backgrounded) {
+        } else if self
+            .calls
+            .iter()
+            .any(|c| c.state() == ToolState::Backgrounded)
+        {
             ToolState::Backgrounded
         } else if state == GroupRow::Aborted && self.is_running() {
             ToolState::Interrupted
@@ -2363,7 +2385,9 @@ const BANNER_HINTS: &[(&str, &str)] = &[
 
 fn banner_lines(banner: &Banner, width: u16) -> Vec<Line<'static>> {
     let (r, g, b) = brand::LOGO_RGB;
-    let accent = Style::new().fg(theme::Theme::current().fit(Color::Rgb(r, g, b))).bold();
+    let accent = Style::new()
+        .fg(theme::Theme::current().fit(Color::Rgb(r, g, b)))
+        .bold();
     let label = Style::new().dark_gray();
     let dim = Style::new().dim();
     let indent = " ".repeat(BANNER_INDENT as usize);
@@ -2578,9 +2602,14 @@ enum RowKind {
     /// A user turn: the `USER_GLYPH` gutter and the body wrapped beside it,
     /// in the filled bubble that reads as a distinct card the way the
     /// desktop's `bg-secondary` bubble does.
-    User { body: Vec<Span<'static>> },
+    User {
+        body: Vec<Span<'static>>,
+    },
     /// A tool call/summary row, re-wrapped at the draw width.
-    Tool { state: ToolState, label: String },
+    Tool {
+        state: ToolState,
+        label: String,
+    },
     /// A group of read-only exploration calls: an `Explored` header over one
     /// child row per action (see `explored_lines`).
     Explored {
@@ -2618,7 +2647,10 @@ enum RowKind {
     /// A standalone call row with its result drawn beneath it, in the call's
     /// slot. A batch emits every call before any result, so appending the
     /// result would strand it below the rows of later calls in the batch.
-    Resolved { call: Box<RowKind>, result: Box<RowKind> },
+    Resolved {
+        call: Box<RowKind>,
+        result: Box<RowKind>,
+    },
     /// A row about subagents: a dispatch or a finished child.
     Agent(Box<AgentRow>),
     /// Any other transcript event (a note, an error, a compaction, a memory
@@ -2689,7 +2721,11 @@ impl AgentRow {
         // A dispatch that names no child it can parse keeps a bare header, so
         // the error it is answered with still has a title above it.
         let bare = [RowChild::default()];
-        let children = if self.children.is_empty() { &bare[..] } else { &self.children[..] };
+        let children = if self.children.is_empty() {
+            &bare[..]
+        } else {
+            &self.children[..]
+        };
         let mut out = Vec::new();
         for child in children {
             let (name, brief) = (&child.name, &child.brief);
@@ -2733,7 +2769,11 @@ const STATUS_PREVIEW_WIDTH: usize = 72;
 /// text as its detail. Live, so it reads in full while the step that
 /// sent or took it is in progress, then folds with that step.
 fn agent_message_row(me: &str, from: &str, to: &str, text: &str) -> EventRow {
-    let (verb, other) = if from == me { ("Message to", to) } else { ("Message from", from) };
+    let (verb, other) = if from == me {
+        ("Message to", to)
+    } else {
+        ("Message from", from)
+    };
     message_row(verb, other, text)
 }
 
@@ -2741,7 +2781,10 @@ fn agent_message_row(me: &str, from: &str, to: &str, text: &str) -> EventRow {
 /// the other end title it.
 fn message_row(verb: &str, other: &str, text: &str) -> EventRow {
     let dim = Style::new().dim();
-    let mut lines = text.lines().map(str::trim_end).skip_while(|l| l.trim().is_empty());
+    let mut lines = text
+        .lines()
+        .map(str::trim_end)
+        .skip_while(|l| l.trim().is_empty());
     let first = lines.next().unwrap_or("").trim().to_string();
     let rest: Vec<&str> = lines.collect();
     let marker = Span::styled(TOOL_BULLET, Style::new().fg(theme::accent()));
@@ -2764,9 +2807,10 @@ fn note_row(glyph: &'static str, level: Level, text: &str) -> EventRow {
     let title = lines.next().unwrap_or("").to_string();
     let rest: Vec<Child> = lines.map(|l| Child::text(l, Style::new().dim())).collect();
     EventRow::plain(
-        TranscriptEvent::new(Span::styled(format!("{glyph} "), gutter), vec![Span::styled(
-            title, body,
-        )])
+        TranscriptEvent::new(
+            Span::styled(format!("{glyph} "), gutter),
+            vec![Span::styled(title, body)],
+        )
         .children(rest),
     )
 }
@@ -2784,7 +2828,10 @@ fn agent_note_row(agent: &str, tone: NoteTone, text: &str) -> EventRow {
             (Span::styled(format!("{WARN_GLYPH} "), gutter), body)
         }
         NoteTone::Monitor => (
-            Span::styled(format!("{MONITOR_GLYPH} "), Style::new().fg(theme::accent())),
+            Span::styled(
+                format!("{MONITOR_GLYPH} "),
+                Style::new().fg(theme::accent()),
+            ),
             Style::new(),
         ),
         NoteTone::Finished => (ToolState::Success.bullet(), Style::new()),
@@ -2840,7 +2887,10 @@ fn dispatch_row(args: &serde_json::Value, reported: Option<&[String]>) -> AgentR
     // Read the way dispatch groups them: a missing `phase` is 0, and only the
     // lowest phase starts with the call; the rest wait their turn.
     let phase = |s: &serde_json::Value| {
-        s.get("phase").and_then(|v| v.as_u64()).and_then(|n| u32::try_from(n).ok()).unwrap_or(0)
+        s.get("phase")
+            .and_then(|v| v.as_u64())
+            .and_then(|n| u32::try_from(n).ok())
+            .unwrap_or(0)
     };
     let first = workers.iter().map(|(_, s)| phase(s)).min().unwrap_or(0);
     let children = workers
@@ -3548,9 +3598,11 @@ impl Transcript {
                 // A mixed group is drawn call by call until it folds. Drawn as
                 // its running call alone, or its commands alone, it hid every
                 // other call: a memory read vanished under the next command.
-                Some(g) if g.worked() => {
-                    Segment::eager(Some(i), self.live_worked_panel(g, spinner_frame, width), width)
-                }
+                Some(g) if g.worked() => Segment::eager(
+                    Some(i),
+                    self.live_worked_panel(g, spinner_frame, width),
+                    width,
+                ),
                 Some(g) => {
                     // The open group's shell calls render live: a running command
                     // shows its header with elapsed and its streaming output tail; a
@@ -3579,11 +3631,7 @@ impl Transcript {
                         }
                         Segment::eager(Some(i), panel, width)
                     } else if g.is_running() {
-                        Segment::eager(
-                            Some(i),
-                            running_group_rows(g, spinner_frame, width),
-                            width,
-                        )
+                        Segment::eager(Some(i), running_group_rows(g, spinner_frame, width), width)
                     } else {
                         Segment {
                             idx: Some(i),
@@ -4154,13 +4202,14 @@ impl Transcript {
             match &call.content {
                 // Still running: the live output tail under the elapsed header.
                 None => {
-                    let output = self
-                        .live_output
-                        .get(&call.id)
-                        .map_or("", String::as_str);
+                    let output = self.live_output.get(&call.id).map_or("", String::as_str);
                     let elapsed = call.started.elapsed().as_secs();
                     out.extend(running_shell_lines(
-                        command, output, elapsed, spinner_frame, width,
+                        command,
+                        output,
+                        elapsed,
+                        spinner_frame,
+                        width,
                     ));
                 }
                 // Finished, but the group is still the current step: keep the
@@ -4191,7 +4240,11 @@ impl Transcript {
                     let output = self.live_output.get(&call.id).map_or("", String::as_str);
                     let elapsed = call.started.elapsed().as_secs();
                     out.extend(running_shell_lines(
-                        command, output, elapsed, spinner_frame, width,
+                        command,
+                        output,
+                        elapsed,
+                        spinner_frame,
+                        width,
                     ));
                 }
                 (Some(command), Some(content)) => {
@@ -4269,9 +4322,10 @@ impl Transcript {
             // dispatch actually named it, which only the result knows.
             RowKind::Agent(agent) => {
                 let reported = match &result {
-                    RowKind::Result { content: Some(text), .. } if !is_error => {
-                        crate::core::agent::subagent::worker_names_in(text)
-                    }
+                    RowKind::Result {
+                        content: Some(text),
+                        ..
+                    } if !is_error => crate::core::agent::subagent::worker_names_in(text),
                     _ => None,
                 };
                 let relabeled = dispatch_args
@@ -4294,8 +4348,14 @@ impl Transcript {
                 if is_error {
                     let mut event = (**event).clone();
                     event.event.marker = ToolState::Failure.bullet();
-                    if let RowKind::Result { content: Some(why), .. } = result {
-                        event.event.children.push(Child::text(why, result_style(true)));
+                    if let RowKind::Result {
+                        content: Some(why), ..
+                    } = result
+                    {
+                        event
+                            .event
+                            .children
+                            .push(Child::text(why, result_style(true)));
                     }
                     self.rows[row.idx] = RowKind::Event(Box::new(event)).into();
                 }
@@ -4334,7 +4394,10 @@ impl Transcript {
     /// reasoning has happened recently this turn.
     fn reasoning_status(&self) -> Option<(String, Style)> {
         if self.reasoning_open() {
-            Some(("thinking".to_string(), Style::new().fg(theme::warning()).bold()))
+            Some((
+                "thinking".to_string(),
+                Style::new().fg(theme::warning()).bold(),
+            ))
         } else {
             // The summary is transient: it lasts only `THOUGHT_FOR_TTL` after the
             // block closed, so a long tool call or answer prose falls back to the
@@ -4369,7 +4432,9 @@ impl Transcript {
             return;
         }
         let fully_open = all.iter().all(|i| self.expanded.contains(i))
-            && trace_starts.iter().all(|s| self.expanded_traces.contains(s));
+            && trace_starts
+                .iter()
+                .all(|s| self.expanded_traces.contains(s));
         if fully_open {
             self.expanded.clear();
             self.expanded_traces.clear();
@@ -4415,7 +4480,12 @@ impl Transcript {
                 // A dispatch row opens to its briefs, then the run of each child
                 // that finished, in the order they ended.
                 let runs = index.subagents.get(&i)?;
-                let mut out = self.rows.get(i)?.kind.event_detail(width).unwrap_or_default();
+                let mut out = self
+                    .rows
+                    .get(i)?
+                    .kind
+                    .event_detail(width)
+                    .unwrap_or_default();
                 for &pos in runs {
                     out.extend(self.subagent_blocks[pos].detail_lines(width));
                 }
@@ -4453,7 +4523,9 @@ impl Transcript {
             let briefs = self.rows.get(i)?.kind.event_detail(find::FLAT_WIDTH);
             // A finished child's own row has no briefs: its kept text is lent.
             if let (None, [pos]) = (&briefs, runs.as_slice()) {
-                return Some(Cow::Borrowed(self.subagent_blocks[*pos].flat_detail().as_slice()));
+                return Some(Cow::Borrowed(
+                    self.subagent_blocks[*pos].flat_detail().as_slice(),
+                ));
             }
             let mut out = briefs.map(|d| find::flat_text(&d)).unwrap_or_default();
             for &pos in runs {
@@ -4558,7 +4630,10 @@ impl Transcript {
     /// over the answer's first line, the rest as detail.
     fn collected(&mut self, agent: &str, content: &str, is_error: bool) {
         let style = result_style(is_error);
-        let mut lines = content.lines().map(str::trim_end).filter(|l| !l.trim().is_empty());
+        let mut lines = content
+            .lines()
+            .map(str::trim_end)
+            .filter(|l| !l.trim().is_empty());
         let first = lines.next().unwrap_or("(no answer)").to_string();
         let title = vec![
             Span::styled("Collected ", Style::new().bold()),
@@ -4683,7 +4758,9 @@ impl Transcript {
     /// buffer.
     fn native_reasoning_text(&self) -> String {
         let live = self.reasoning_segs.iter().map(|s| s.text.as_str());
-        std::iter::once(self.step_said.0.as_str()).chain(live).collect()
+        std::iter::once(self.step_said.0.as_str())
+            .chain(live)
+            .collect()
     }
 
     /// Render a user turn: the prompt line, then one dotted connector row per
@@ -4947,7 +5024,8 @@ impl PendingAsk {
     fn arrow(&mut self, delta: isize, over_detail: bool) {
         if over_detail {
             let other = self.question().options.len();
-            self.selected = detail_arrow(self.selected, self.row_count(), other, delta, self.picked);
+            self.selected =
+                detail_arrow(self.selected, self.row_count(), other, delta, self.picked);
         } else {
             self.move_selection(delta);
         }
@@ -5989,7 +6067,10 @@ impl SubagentPanel {
             return None;
         };
         let line = text.lines().map(str::trim).find(|l| !l.is_empty())?;
-        Some(line.trim_start_matches(['#', '*', '-', '>', ' ']).to_string())
+        Some(
+            line.trim_start_matches(['#', '*', '-', '>', ' '])
+                .to_string(),
+        )
     }
 }
 
@@ -6097,7 +6178,11 @@ fn agent_stats(panel: &SubagentPanel, context_window: u64) -> Vec<Span<'static>>
     }
     let mut out = vec![Span::styled(parts.join(" \u{b7} "), dim)];
     if let Some(pct) = panel.cache_hit_rate() {
-        let style = if pct == 0.0 { Style::new().red().bold() } else { dim };
+        let style = if pct == 0.0 {
+            Style::new().red().bold()
+        } else {
+            dim
+        };
         out.push(Span::styled(" \u{b7} ", dim));
         out.push(Span::styled(format!("{pct:.0}% cache hit"), style));
     }
@@ -6118,12 +6203,17 @@ fn internal_agent_stats(panel: &SubagentPanel) -> Vec<Span<'static>> {
     }
     if let Some(started) = panel.started {
         let end = panel.ended.unwrap_or_else(Instant::now);
-        parts.push(format_elapsed(end.saturating_duration_since(started).as_secs()));
+        parts.push(format_elapsed(
+            end.saturating_duration_since(started).as_secs(),
+        ));
     }
     if parts.is_empty() {
         return Vec::new();
     }
-    vec![Span::styled(parts.join(" \u{b7} "), Style::new().fg(theme::muted()))]
+    vec![Span::styled(
+        parts.join(" \u{b7} "),
+        Style::new().fg(theme::muted()),
+    )]
 }
 
 /// A subagent's name as `/agents` shows it: Jan's own agents carry a dim
@@ -6501,7 +6591,10 @@ impl App {
         let Some(args) = self.args.as_ref() else {
             return;
         };
-        let root = args.project_root.clone().unwrap_or_else(|| self.project_root.clone());
+        let root = args
+            .project_root
+            .clone()
+            .unwrap_or_else(|| self.project_root.clone());
         let start = crate::core::agent::context::SessionStart::capture(Some(&root));
         self.adopt_session_start(Some(start));
     }
@@ -6517,7 +6610,10 @@ impl App {
         let Some(start) = args.session_start.as_ref() else {
             return;
         };
-        let root = args.project_root.clone().unwrap_or_else(|| self.project_root.clone());
+        let root = args
+            .project_root
+            .clone()
+            .unwrap_or_else(|| self.project_root.clone());
         let fresh = start.with_fresh_memory(&root);
         self.adopt_session_start(Some(fresh));
     }
@@ -6843,7 +6939,10 @@ impl App {
         let body = text.to_string();
         match kind {
             NoticeKind::MonitorMatched => self.push_event(EventRow::plain(TranscriptEvent::new(
-                Span::styled(format!("{MONITOR_GLYPH} "), Style::new().fg(theme::accent())),
+                Span::styled(
+                    format!("{MONITOR_GLYPH} "),
+                    Style::new().fg(theme::accent()),
+                ),
                 vec![Span::raw(body)],
             ))),
             NoticeKind::MonitorTimedOut | NoticeKind::ShellFailed => {
@@ -7087,7 +7186,9 @@ impl App {
 
     /// The `/agents` detail is open: the composer is aimed at that child.
     fn agent_detail_open(&self) -> bool {
-        self.picker.as_ref().is_some_and(|p| p.kind == PickerKind::AgentDetail)
+        self.picker
+            .as_ref()
+            .is_some_and(|p| p.kind == PickerKind::AgentDetail)
     }
 
     /// Drill the open `/agents` list into `target`'s detail, handing the field
@@ -7204,7 +7305,10 @@ impl App {
             return Some(DetailAt::Block(i));
         }
         let internal = &self.internal_agents;
-        internal.iter().position(|a| a.panel.run_id == id).map(DetailAt::Internal)
+        internal
+            .iter()
+            .position(|a| a.panel.run_id == id)
+            .map(DetailAt::Internal)
     }
 
     /// The child the `/agents` detail shows, with its outcome once it ended.
@@ -7286,7 +7390,9 @@ impl App {
         // untold kept worktree is left for the next start to name.
         let settle = move || {
             batch.settle().report(&mut |notice| {
-                reports.as_ref().is_some_and(|reports| reports.send(notice).is_ok())
+                reports
+                    .as_ref()
+                    .is_some_and(|reports| reports.send(notice).is_ok())
             });
         };
         // A sync caller (a plain test) has no runtime, and no worktrees.
@@ -8494,7 +8600,8 @@ impl App {
             && self.pending_queue.is_empty()
             && self.ask_queue.is_empty()
             && !self.want_start;
-        self.shell_detach.send_if_modified(|on| std::mem::replace(on, waiting) != waiting);
+        self.shell_detach
+            .send_if_modified(|on| std::mem::replace(on, waiting) != waiting);
     }
 
     /// Dequeue the next message from the queue and submit it. Called after
@@ -8676,7 +8783,10 @@ impl App {
         // Persist metadata when snapshots, a goal, or plan mode are present; each
         // must survive restart/resume even in a non-git project (no snapshots).
         let planning = self.run_mode == crate::core::agent::plan::RunMode::Plan;
-        let host_prompt = self.args.as_ref().and_then(|a| a.host_system_prompt.clone());
+        let host_prompt = self
+            .args
+            .as_ref()
+            .and_then(|a| a.host_system_prompt.clone());
         if self.base_snapshot.is_none()
             && self.goal.is_none()
             && !planning
@@ -8691,7 +8801,10 @@ impl App {
         // Metadata is replaced whole on save, so a prompt a host wrote the
         // thread under is carried or it is lost.
         if let Some(prompt) = host_prompt {
-            meta.insert(super::SYSTEM_PROMPT_KEY.to_string(), serde_json::json!(prompt));
+            meta.insert(
+                super::SYSTEM_PROMPT_KEY.to_string(),
+                serde_json::json!(prompt),
+            );
         }
         if let Some(workspace) = self.workspace_record.as_ref() {
             meta.insert(
@@ -8970,7 +9083,11 @@ impl App {
     /// reported, used when the configuration does not name one. `None` when the
     /// configuration cannot be read right now (its lock is held), so a caller
     /// that already has an answer can keep it.
-    fn think_tags_for_provider(&self, provider: Option<&str>, api_type: Option<&str>) -> Option<bool> {
+    fn think_tags_for_provider(
+        &self,
+        provider: Option<&str>,
+        api_type: Option<&str>,
+    ) -> Option<bool> {
         let (configured_api_type, base_url) = match (provider, self.args.as_ref()) {
             (Some(name), Some(args)) => {
                 let pc = args.provider_configs.try_lock().ok()?;
@@ -9507,7 +9624,9 @@ impl App {
                     .iter()
                     .position(|p| p.run_id == run_id)
                     .or_else(|| {
-                        self.subagents.iter().position(|p| p.pending && p.name == name)
+                        self.subagents
+                            .iter()
+                            .position(|p| p.pending && p.name == name)
                     });
                 let panel = match at {
                     Some(at) => self.subagents.remove(at),
@@ -9656,21 +9775,32 @@ impl App {
         // content streams. That is how a child learns its own tag setting: a
         // definition can name a model another provider serves, and its content
         // must follow that provider's default, not the main model's.
-        if let StreamEvent::RequestProvenance { provider, api_type, model, .. } = &event {
+        if let StreamEvent::RequestProvenance {
+            provider,
+            api_type,
+            model,
+            ..
+        } = &event
+        {
             if let Some(panel) = self.subagents.iter_mut().find(|p| p.run_id == run_id) {
                 panel.model = Some(model.clone());
             }
             // An unreadable config (another run holds the lock) leaves the
             // child's gate as it was: guessing without the endpoint can read an
             // `openai`-named entry pointed at vLLM as the official API.
-            if let Some(gate) = self.think_tags_for_provider(provider.as_deref(), api_type.as_deref()) {
+            if let Some(gate) =
+                self.think_tags_for_provider(provider.as_deref(), api_type.as_deref())
+            {
                 if let Some(panel) = self.subagents.iter_mut().find(|p| p.run_id == run_id) {
                     panel.transcript.parse_think_tags = gate;
                 }
             }
             return;
         }
-        let (show, stream) = (self.transcript.show_reasoning, self.transcript.stream_reasoning);
+        let (show, stream) = (
+            self.transcript.show_reasoning,
+            self.transcript.stream_reasoning,
+        );
         let mut panel = self.subagents.iter_mut().find(|p| p.run_id == run_id);
         // A child's reasoning reads the way the parent's does, including after
         // `/settings` changes it mid-session.
@@ -9692,7 +9822,9 @@ impl App {
                     // Stored untruncated; the dock clamps it to the draw width.
                     let done = tool_finished(&tool, &args);
                     panel.record_call(&tool, &args, done.clone());
-                    panel.in_flight.push((id.clone(), tool_activity(&tool, &args), done));
+                    panel
+                        .in_flight
+                        .push((id.clone(), tool_activity(&tool, &args), done));
                     panel.settled = None;
                     panel.transcript.tool_call(id, &tool, &args);
                     panel.transcript.cap_rows(CHILD_ROWS_MAX);
@@ -9843,9 +9975,7 @@ impl App {
             // The live countdown belongs to the parent's request; a child's
             // retry gets the same one-line note the parent's first retry does.
             StreamEvent::Retry {
-                attempt: 2,
-                reason,
-                ..
+                attempt: 2, reason, ..
             } => {
                 self.agent_note(name, NoteTone::Info, &format!("{reason}; retrying"));
             }
@@ -9909,7 +10039,10 @@ impl App {
                 self.end_compaction_agent(child, None, SubagentOutcome::Finished, folded, report);
                 self.transcript.finalize_tool_group();
                 self.transcript.flush_assistant();
-                say(self, format!("compacted {folded} messages into a summary: {why}"));
+                say(
+                    self,
+                    format!("compacted {folded} messages into a summary: {why}"),
+                );
             }
             CompactionPhase::Failed => {
                 if child.is_none() {
@@ -9919,7 +10052,10 @@ impl App {
                 self.end_compaction_agent(child, None, failed, 0, None);
                 self.transcript.finalize_tool_group();
                 self.transcript.flush_assistant();
-                say(self, format!("compaction failed ({why}); history unchanged"));
+                say(
+                    self,
+                    format!("compaction failed ({why}); history unchanged"),
+                );
             }
         }
     }
@@ -10028,7 +10164,8 @@ impl App {
         if may_ring {
             self.agent_status.set_state(state, prompt.as_deref());
         } else {
-            self.agent_status.set_state_quietly(state, prompt.as_deref());
+            self.agent_status
+                .set_state_quietly(state, prompt.as_deref());
         }
     }
 
@@ -10315,7 +10452,8 @@ impl App {
 
     /// Window held back behind that trigger, for the `/context` breakdown.
     fn autocompact_buffer(&self) -> u64 {
-        self.context_window.saturating_sub(self.compaction_trigger())
+        self.context_window
+            .saturating_sub(self.compaction_trigger())
     }
 
     /// Queue a compaction and a retry for a context-overflow error, reporting
@@ -10783,10 +10921,7 @@ fn usage_lines(
     for row in &rows[..shown] {
         out.push(vec![
             indent(),
-            Span::styled(
-                format!("{:<width$}  ", row.label),
-                Style::new().cyan(),
-            ),
+            Span::styled(format!("{:<width$}  ", row.label), Style::new().cyan()),
             Span::styled(
                 match row.cost {
                     Some(c) => format!("~{}", format_usd(c)),
@@ -10825,7 +10960,10 @@ fn usage_counts(usage: &super::model_catalog::TokenUsage) -> String {
         format_tokens(usage.prompt_tokens)
     );
     if usage.cached_tokens > 0 {
-        line.push_str(&format!(" ({} cache hit)", format_tokens(usage.cached_tokens)));
+        line.push_str(&format!(
+            " ({} cache hit)",
+            format_tokens(usage.cached_tokens)
+        ));
     }
     line.push_str(&format!(
         " \u{b7} {} out",
@@ -11044,8 +11182,7 @@ fn cache_summary_lines(report: &ContextReport) -> Vec<(String, Style)> {
             report.session_prompt_tokens,
             report.session_cache_write_tokens,
         );
-        let hit_pct =
-            cache_hit_percent(report.session_cached_tokens, report.session_prompt_tokens);
+        let hit_pct = cache_hit_percent(report.session_cached_tokens, report.session_prompt_tokens);
         let style = if hit_pct == 0.0 {
             Style::new().red().bold()
         } else {
@@ -11235,9 +11372,9 @@ fn overview_lines(
                         payload,
                         super::usage_view::Fold::Folded,
                     )
-                        .iter()
-                        .flat_map(|line| wrap_text(line, Style::new(), width))
-                        .map(Line::from),
+                    .iter()
+                    .flat_map(|line| wrap_text(line, Style::new(), width))
+                    .map(Line::from),
                 ),
             }
         }
@@ -11292,12 +11429,12 @@ fn readout_lines(app: &App, readout: &Readout, width: usize) -> Vec<Line<'static
             payload,
             super::usage_view::Fold::docked(*all_rows),
         )
-            .iter()
-            // Hard-wrapped rather than clipped: a truncated money figure is a
-            // wrong money figure.
-            .flat_map(|line| wrap_text(line, Style::new(), width))
-            .map(Line::from)
-            .collect(),
+        .iter()
+        // Hard-wrapped rather than clipped: a truncated money figure is a
+        // wrong money figure.
+        .flat_map(|line| wrap_text(line, Style::new(), width))
+        .map(Line::from)
+        .collect(),
         Readout::ReportedError { message, .. } => wrap_text(message, Style::new(), width)
             .into_iter()
             .map(Line::from)
@@ -11802,9 +11939,7 @@ fn diff_lines_in(
         .unwrap_or(0);
     let num_col = if num_w > 0 { num_w + 1 } else { 0 };
     // The sign, and a column of margin so a band never touches the frame edge.
-    let max = width
-        .saturating_sub(indent.width() + num_col + 2)
-        .max(1);
+    let max = width.saturating_sub(indent.width() + num_col + 2).max(1);
 
     // Truncate before highlighting so the width arithmetic is unchanged.
     // Highlight the bodies as one block so a multi-line string or comment keeps
@@ -11856,10 +11991,7 @@ fn diff_lines_in(
         let bg = change.and_then(|c| diff_band(c == Color::Green, t));
         let mut spans = vec![Span::raw(indent)];
         if num_w > 0 {
-            spans.push(Span::styled(
-                format!("{:>num_w$} ", num.unwrap_or("")),
-                dim,
-            ));
+            spans.push(Span::styled(format!("{:>num_w$} ", num.unwrap_or("")), dim));
         }
         let mut code: Vec<Span<'static>> = Vec::with_capacity(2);
         // On a tinted row the sign takes the strong colour and the code keeps
@@ -12037,8 +12169,10 @@ fn collapse_command(cmd: &str) -> String {
 /// for a fan-out. Every name is listed, since once the live dock has scrolled
 /// away this row is the only on-screen account of what was dispatched.
 fn dispatched_subagents_label(verb: &str, args: &serde_json::Value) -> String {
-    let names: Vec<String> =
-        dispatched_workers(args, None).into_iter().map(|(name, _)| name).collect();
+    let names: Vec<String> = dispatched_workers(args, None)
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
     match names.as_slice() {
         [] => format!("{verb} subagent"),
         [one] => format!("{verb} subagent {one}"),
@@ -12416,7 +12550,10 @@ impl StartingCall {
     fn activity_label(&mut self) -> String {
         self.refresh_preview();
         let mut args = serde_json::Map::new();
-        for (key, value) in [("path", &self.preview.path), ("command", &self.preview.command)] {
+        for (key, value) in [
+            ("path", &self.preview.path),
+            ("command", &self.preview.command),
+        ] {
             if let Some(value) = value.as_deref().filter(|v| !v.trim().is_empty()) {
                 args.insert(key.to_string(), value.into());
             }
@@ -12617,7 +12754,10 @@ fn tool_row_spans(
     width: u16,
     suffix: Vec<Span<'static>>,
 ) -> Vec<Line<'static>> {
-    TranscriptEvent::new(bullet, label).suffix(suffix).capped().lines(width)
+    TranscriptEvent::new(bullet, label)
+        .suffix(suffix)
+        .capped()
+        .lines(width)
 }
 
 /// `label` split into a bold verb (its first word) and the plain rest.
@@ -12703,7 +12843,10 @@ fn group_detail_lines(group: &ToolGroup, width: u16) -> Vec<Line<'static>> {
                     Child::text(content.clone(), result_style(call.is_error))
                 }
             });
-            let diff = call.diff.clone().map(|diff| Child::Diff { diff, lang: None });
+            let diff = call
+                .diff
+                .clone()
+                .map(|diff| Child::Diff { diff, lang: None });
             let body = output.into_iter().chain(diff);
             if show_headers {
                 let head = verb_first_spans(&call.settled_label());
@@ -12844,8 +12987,7 @@ fn explore_actions(calls: &[GroupedCall]) -> Vec<ExploreAction> {
         let outcome = match &call.content {
             Some(_) if call.is_error => ExploreOutcome::Failed,
             Some(content)
-                if matches!(explore, Explore::Search { .. })
-                    && content.trim() == "No matches." =>
+                if matches!(explore, Explore::Search { .. }) && content.trim() == "No matches." =>
             {
                 ExploreOutcome::Empty
             }
@@ -12864,9 +13006,10 @@ fn explore_actions(calls: &[GroupedCall]) -> Vec<ExploreAction> {
             Explore::List { target } => ("List", None, target.clone(), None),
         };
         if verb == "Read" && outcome == ExploreOutcome::Ok {
-            if let Some(last) = out.last_mut().filter(|a| {
-                a.verb == "Read" && a.noun == noun && a.outcome == ExploreOutcome::Ok
-            }) {
+            if let Some(last) = out
+                .last_mut()
+                .filter(|a| a.verb == "Read" && a.noun == noun && a.outcome == ExploreOutcome::Ok)
+            {
                 if !last.items.contains(&item) {
                     last.items.push(item);
                 }
@@ -12902,7 +13045,10 @@ fn explored_lines(
 ) -> Vec<Line<'static>> {
     let mut head = vec![Span::styled(verb, Style::new().bold())];
     if failed > 0 {
-        head.push(Span::styled(format!(" \u{b7} {failed} failed"), Style::new().red()));
+        head.push(Span::styled(
+            format!(" \u{b7} {failed} failed"),
+            Style::new().red(),
+        ));
     }
     let dim = Style::new().dark_gray();
     let rows = actions.iter().take(EXPLORE_MAX_ROWS).map(|action| {
@@ -12945,21 +13091,25 @@ fn explored_lines(
 /// directory", never "Read" for a note that was written). Each clause counts
 /// and pluralizes its nouns in first-seen order.
 fn group_summary(nouns: &[(&str, ToolOp)]) -> String {
-    let clauses = [(ToolOp::Read, "read"), (ToolOp::Update, "updated"), (ToolOp::Run, "ran")]
-        .into_iter()
-        .filter_map(|(op, verb)| {
-            let mut counts: Vec<(&str, usize)> = Vec::new();
-            for &(noun, _) in nouns.iter().filter(|(_, o)| *o == op) {
-                match counts.iter_mut().find(|(n, _)| *n == noun) {
-                    Some((_, c)) => *c += 1,
-                    None => counts.push((noun, 1)),
-                }
+    let clauses = [
+        (ToolOp::Read, "read"),
+        (ToolOp::Update, "updated"),
+        (ToolOp::Run, "ran"),
+    ]
+    .into_iter()
+    .filter_map(|(op, verb)| {
+        let mut counts: Vec<(&str, usize)> = Vec::new();
+        for &(noun, _) in nouns.iter().filter(|(_, o)| *o == op) {
+            match counts.iter_mut().find(|(n, _)| *n == noun) {
+                Some((_, c)) => *c += 1,
+                None => counts.push((noun, 1)),
             }
-            let items: Vec<String> = counts.iter().map(|(n, c)| pluralize(n, *c)).collect();
-            (!items.is_empty()).then(|| format!("{verb} {}", items.join(", ")))
-        })
-        .collect::<Vec<_>>()
-        .join("; ");
+        }
+        let items: Vec<String> = counts.iter().map(|(n, c)| pluralize(n, *c)).collect();
+        (!items.is_empty()).then(|| format!("{verb} {}", items.join(", ")))
+    })
+    .collect::<Vec<_>>()
+    .join("; ");
     let mut chars = clauses.chars();
     chars
         .next()
@@ -12997,19 +13147,15 @@ fn worked_lines(
 /// there is no present-tense header form. A run that called tools hangs what
 /// those calls did under the header (`Read 4 files; ran 3 commands`, from its
 /// groups' `nouns`), cut to one row; a reasoning-only run has nothing to add.
-fn trace_header_lines(
-    run: &TraceRun,
-    nouns: &[(&str, ToolOp)],
-    width: u16,
-) -> Vec<Line<'static>> {
+fn trace_header_lines(run: &TraceRun, nouns: &[(&str, ToolOp)], width: u16) -> Vec<Line<'static>> {
     let verb = if run.tool_ran { "Worked" } else { "Thought" };
     let unit = if run.steps == 1 { "step" } else { "steps" };
     let head = vec![
         Span::styled(verb, Style::new().dim().bold()),
         Span::styled(format!(" \u{b7} {} {unit}", run.steps), Style::new().dim()),
     ];
-    let summary = (!nouns.is_empty())
-        .then(|| Child::text(group_summary(nouns), Style::new().dim()));
+    let summary =
+        (!nouns.is_empty()).then(|| Child::text(group_summary(nouns), Style::new().dim()));
     TranscriptEvent::new(Span::styled(TOOL_BULLET, Style::new().dim()), head)
         .children(summary)
         .clipped()
@@ -13053,7 +13199,12 @@ fn running_group_rows(group: &ToolGroup, spinner_frame: usize, width: u16) -> Ve
             width,
         );
     }
-    tool_row_lines(running_bullet(spinner_frame), &group.activity(), width, badge)
+    tool_row_lines(
+        running_bullet(spinner_frame),
+        &group.activity(),
+        width,
+        badge,
+    )
 }
 
 /// Live output kept per running command. Past this the front is dropped: the
@@ -13181,7 +13332,10 @@ fn shell_output_width(width: u16) -> usize {
 /// A running command's elapsed badge, set as chrome rather than as another
 /// argument of the command it ends.
 fn elapsed_badge(secs: u64) -> Span<'static> {
-    Span::styled(format!(" ({})", format_elapsed(secs)), Style::new().dark_gray())
+    Span::styled(
+        format!(" ({})", format_elapsed(secs)),
+        Style::new().dark_gray(),
+    )
 }
 
 /// The newest `take` rows of a running command's output, cut to `max`, behind a
@@ -13277,7 +13431,10 @@ fn exit_badge(marker: Option<Option<i32>>) -> Option<String> {
 fn shells_hint(state: ToolState) -> Vec<Span<'static>> {
     match state {
         ToolState::Backgrounded => {
-            vec![Span::styled(" \u{b7} /shells to view", Style::new().dark_gray())]
+            vec![Span::styled(
+                " \u{b7} /shells to view",
+                Style::new().dark_gray(),
+            )]
         }
         _ => Vec::new(),
     }
@@ -13335,8 +13492,12 @@ fn finished_shell_lines(
     is_error: bool,
     width: u16,
 ) -> Vec<Line<'static>> {
-    let (state, suffix, rows) =
-        settled_shell_rows(output, is_error, SHELL_PREVIEW_LINES, shell_output_width(width));
+    let (state, suffix, rows) = settled_shell_rows(
+        output,
+        is_error,
+        SHELL_PREVIEW_LINES,
+        shell_output_width(width),
+    );
     let verb = if state == ToolState::Backgrounded {
         "Running"
     } else {
@@ -13369,7 +13530,9 @@ fn shell_group_lines(
         bullet,
         Span::styled("Shell", Style::new().bold()),
     ])];
-    let max = (width as usize).saturating_sub(TREE_NESTED.len() + 2).max(1);
+    let max = (width as usize)
+        .saturating_sub(TREE_NESTED.len() + 2)
+        .max(1);
     // Only the newest settled commands are listed; one without a result is
     // never folded, so a long-running early command keeps its clock and tail
     // in the live panel. The fold line takes the corner so the tree still
@@ -13395,7 +13558,10 @@ fn shell_group_lines(
         out.push(Line::from(vec![
             child_prefix(true),
             Span::styled(
-                truncate(&note, (width as usize).saturating_sub(TREE_FIRST.len()).max(1)),
+                truncate(
+                    &note,
+                    (width as usize).saturating_sub(TREE_FIRST.len()).max(1),
+                ),
                 Style::new().dark_gray(),
             ),
         ]));
@@ -13461,7 +13627,13 @@ fn shell_group_lines(
 /// output beneath -- the command itself does not move. Shown even before the
 /// first command byte, so a shell call never sits on a "Preparing bash" row.
 fn typing_shell_lines(command: &str, spinner_frame: usize, width: u16) -> Vec<Line<'static>> {
-    shell_header_rows(running_bullet(spinner_frame), "Running", command, None, width)
+    shell_header_rows(
+        running_bullet(spinner_frame),
+        "Running",
+        command,
+        None,
+        width,
+    )
 }
 
 /// "3 memory notes", "1 skill", "2 searches", "1 directory".
@@ -13899,7 +14071,13 @@ fn live_leading_kind(prose: &str, segs: &[ReasoningSeg], parse_tags: bool) -> Op
     assistant_runs(prose, segs, parse_tags)
         .into_iter()
         .find(|(_, seg)| !seg.trim().is_empty())
-        .map(|(reasoning, _)| if reasoning { Kind::Reasoning } else { Kind::Prose })
+        .map(|(reasoning, _)| {
+            if reasoning {
+                Kind::Reasoning
+            } else {
+                Kind::Prose
+            }
+        })
 }
 
 /// `Kind` of the last non-empty run the live tail renders, so a row appended
@@ -13910,7 +14088,13 @@ fn live_trailing_kind(prose: &str, segs: &[ReasoningSeg], parse_tags: bool) -> O
         .into_iter()
         .rev()
         .find(|(_, seg)| !seg.trim().is_empty())
-        .map(|(reasoning, _)| if reasoning { Kind::Reasoning } else { Kind::Prose })
+        .map(|(reasoning, _)| {
+            if reasoning {
+                Kind::Reasoning
+            } else {
+                Kind::Prose
+            }
+        })
 }
 
 /// Regex matching `<system>`, `<system-notice>`, `<system-directive>`,
@@ -13963,10 +14147,7 @@ async fn await_monitor_ping(set: &Arc<MonitorSet>, idle: bool) {
 /// Await a backgrounded-shell ping the TUI must deliver itself, on the same
 /// terms as [`await_monitor_ping`]: only between runs, since a running loop
 /// drains the same registry at the top of each turn.
-async fn await_shell_ping(
-    set: &Arc<crate::core::agent::bg_shell::BackgroundShells>,
-    idle: bool,
-) {
+async fn await_shell_ping(set: &Arc<crate::core::agent::bg_shell::BackgroundShells>, idle: bool) {
     if !idle || !set.has_pending_work() {
         return pending().await;
     }
@@ -14346,8 +14527,7 @@ fn finish_plugin_install(
                 if p.hooks > 0 || p.tools > 0 {
                     let dir =
                         crate::core::agent::skills::plugins_dir(&app.project_root).join(&p.name);
-                    for hook in
-                        tauri_plugin_agent_tools::tools::hooks::plugin_hook_entries(&dir).0
+                    for hook in tauri_plugin_agent_tools::tools::hooks::plugin_hook_entries(&dir).0
                     {
                         app.system_detail_text(&format!(
                             "hook {} ({}): {}",
@@ -14456,7 +14636,9 @@ pub async fn run(
     args.subagent_bg = Some(subagent_set.clone());
     // The project cache folder the run keys its scratch under, with the id.
     let session_scratch = args.session_id.clone().zip(
-        args.project_root.as_deref().map(crate::core::agent::project::project_cache_dir),
+        args.project_root
+            .as_deref()
+            .map(crate::core::agent::project::project_cache_dir),
     );
     let args = Arc::new(args);
 
@@ -14550,11 +14732,19 @@ pub async fn run(
     // Weak, so exit's drain never waits on a startup sweep still fetching.
     // The sweep runs on a thread exit does not join: a process that exits
     // mid-sweep leaves the rest for the next start.
-    if let Some(reports) = app.cleanup_reports.as_ref().map(mpsc::UnboundedSender::downgrade) {
+    if let Some(reports) = app
+        .cleanup_reports
+        .as_ref()
+        .map(mpsc::UnboundedSender::downgrade)
+    {
         crate::core::agent::child_workspace::spawn_startup_sweep(
             app.project_root.clone(),
             args.session_id.clone(),
-            move |kept| reports.upgrade().is_some_and(|reports| reports.send(kept).is_ok()),
+            move |kept| {
+                reports
+                    .upgrade()
+                    .is_some_and(|reports| reports.send(kept).is_ok())
+            },
         );
     }
     app.args = Some(args.clone());
@@ -15320,9 +15510,8 @@ async fn chat_loop<B: Backend>(
         }
         // An output-only change held back by the frame cap is drawn once the
         // cap has passed, not on whatever wakes the loop next.
-        let deferred = (!draw_now && gate.dirty).then(|| {
-            FRAME_MIN_INTERVAL.saturating_sub(gate.since_last.unwrap_or_default())
-        });
+        let deferred = (!draw_now && gate.dirty)
+            .then(|| FRAME_MIN_INTERVAL.saturating_sub(gate.since_last.unwrap_or_default()));
         // Every arm but a bare tick changed something; the tick only counts
         // when it carried input.
         let mut idle_tick = false;
@@ -16016,7 +16205,9 @@ fn route_paste_event(app: &mut App, event: Event) {
         prompt.paste(&text);
     } else if let Some(picker) = app.picker.as_mut().filter(|picker| picker.search.is_some()) {
         if let Some(search) = picker.search.as_mut() {
-            search.query.extend(text.chars().filter(|c| !c.is_control()));
+            search
+                .query
+                .extend(text.chars().filter(|c| !c.is_control()));
         }
         picker.refresh_search();
     } else if let Some(prompt) = app.settings_prompt.as_mut() {
@@ -16099,7 +16290,10 @@ async fn handle_ask_mouse(
     };
     // The wheel still scrolls the child's run under the question, so the user
     // can read what it did before answering (`detail_key_under_prompt`).
-    let wheel = matches!(mouse.kind, MouseEventKind::ScrollUp | MouseEventKind::ScrollDown);
+    let wheel = matches!(
+        mouse.kind,
+        MouseEventKind::ScrollUp | MouseEventKind::ScrollDown
+    );
     if over_detail && wheel {
         return false;
     }
@@ -16351,23 +16545,29 @@ fn open_plugin_setup(app: &mut App) -> bool {
         app.note("no plugins installed - use /plugin install <git-url> first");
         return false;
     }
-    app.picker = Some(Picker {
-        kind: PickerKind::PluginSetup,
-        search: None,
-        items: plugins.into_iter().map(|(directory, plugin)| PickerItem {
-            label: if directory == plugin.name {
-                directory.clone()
-            } else {
-                format!("{directory} ({})", plugin.name)
-            },
-            value: directory,
-            hint: (!plugin.description.is_empty()).then_some(plugin.description),
-            checkbox: None,
-            spans: None,
-        }).collect(),
-        selected: 0,
-        armed_delete: None,
-    }.with_search());
+    app.picker = Some(
+        Picker {
+            kind: PickerKind::PluginSetup,
+            search: None,
+            items: plugins
+                .into_iter()
+                .map(|(directory, plugin)| PickerItem {
+                    label: if directory == plugin.name {
+                        directory.clone()
+                    } else {
+                        format!("{directory} ({})", plugin.name)
+                    },
+                    value: directory,
+                    hint: (!plugin.description.is_empty()).then_some(plugin.description),
+                    checkbox: None,
+                    spans: None,
+                })
+                .collect(),
+            selected: 0,
+            armed_delete: None,
+        }
+        .with_search(),
+    );
     true
 }
 
@@ -16381,8 +16581,12 @@ fn next_plugin_setup(app: &mut App) -> bool {
 }
 
 fn open_plugin_setup_for(app: &mut App, plugin: &str) -> bool {
-    let Some((directory, _)) = crate::core::agent::plugins::find_installed(&app.project_root, plugin) else {
-        app.note(&format!("plugin '{plugin}' is not installed - use /plugin install <git-url> first"));
+    let Some((directory, _)) =
+        crate::core::agent::plugins::find_installed(&app.project_root, plugin)
+    else {
+        app.note(&format!(
+            "plugin '{plugin}' is not installed - use /plugin install <git-url> first"
+        ));
         return false;
     };
     let entries = crate::core::agent::plugins::declared_plugin_env(&app.project_root, &directory)
@@ -16398,12 +16602,16 @@ fn open_plugin_setup_for(app: &mut App, plugin: &str) -> bool {
 fn open_plugin_mcp_setup(app: &mut App, plugin: &str) -> bool {
     match crate::core::agent::plugins::plugin_mcp_servers(&app.project_root, plugin) {
         Ok(servers) if servers.is_empty() => {
-            app.note(&format!("plugin '{plugin}' is ready - no connection required"));
+            app.note(&format!(
+                "plugin '{plugin}' is ready - no connection required"
+            ));
             false
         }
         Ok(servers) => {
-            app.plugin_mcp_pending = servers.into_iter()
-                .map(|(name, config)| (format!("{plugin}:{name}"), config)).collect();
+            app.plugin_mcp_pending = servers
+                .into_iter()
+                .map(|(name, config)| (format!("{plugin}:{name}"), config))
+                .collect();
             show_next_plugin_connection(app);
             true
         }
@@ -16421,12 +16629,16 @@ fn show_next_plugin_connection(app: &mut App) {
     };
     let target = if let Some(url) = config.get("url").and_then(serde_json::Value::as_str) {
         // Do not put URL credentials, query strings or headers in the transcript.
-        reqwest::Url::parse(url).ok()
+        reqwest::Url::parse(url)
+            .ok()
             .and_then(|u| u.host_str().map(str::to_owned))
             .unwrap_or_else(|| "remote MCP server".to_string())
     } else {
-        config.get("command").and_then(serde_json::Value::as_str)
-            .unwrap_or("local MCP process").to_string()
+        config
+            .get("command")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("local MCP process")
+            .to_string()
     };
     app.picker = Some(Picker {
         kind: PickerKind::PluginConnect,
@@ -16454,7 +16666,9 @@ fn show_next_plugin_connection(app: &mut App) {
 
 fn confirm_plugin_connection(app: &mut App, connect: bool) {
     app.picker = None;
-    let Some((name, mut config)) = app.plugin_mcp_pending.pop_front() else { return };
+    let Some((name, mut config)) = app.plugin_mcp_pending.pop_front() else {
+        return;
+    };
     if !connect {
         show_next_plugin_connection(app);
         return;
@@ -16468,7 +16682,9 @@ fn confirm_plugin_connection(app: &mut App, connect: bool) {
             existing.as_object_mut().map(|o| o.remove("active"));
             config.as_object_mut().map(|o| o.remove("active"));
             if existing != config {
-                return Err(format!("MCP server '{name}' already has different settings; review it in /mcp"));
+                return Err(format!(
+                    "MCP server '{name}' already has different settings; review it in /mcp"
+                ));
             }
         }
         config["active"] = true.into();
@@ -16479,7 +16695,9 @@ fn confirm_plugin_connection(app: &mut App, connect: bool) {
         show_next_plugin_connection(app);
         return;
     }
-    app.note(&format!("connecting '{name}' - sign-in will open if required..."));
+    app.note(&format!(
+        "connecting '{name}' - sign-in will open if required..."
+    ));
     app.plugin_mcp_connecting = Some(name.clone());
     app.mcp_job_request = Some(McpJob::PluginConnect(name));
 }
@@ -16540,7 +16758,8 @@ fn handle_plugin_setup_key(app: &mut App, key: KeyEvent, ctrl: bool) {
                 prompt.error = Some("nothing pasted - paste the key or press s to skip".into());
                 return;
             }
-            if let Err(e) = crate::core::agent::plugins::save_plugin_env(&plugin, &entry.key, &value)
+            if let Err(e) =
+                crate::core::agent::plugins::save_plugin_env(&plugin, &entry.key, &value)
             {
                 prompt.error = Some(e);
                 return;
@@ -16561,10 +16780,7 @@ fn handle_plugin_setup_key(app: &mut App, key: KeyEvent, ctrl: bool) {
         }
         KeyCode::Char('s') | KeyCode::Char('S') if !ctrl && prompt.input.is_empty() => {
             let plugin = prompt.plugin.clone();
-            let key_name = prompt
-                .entry()
-                .map(|e| e.key.clone())
-                .unwrap_or_default();
+            let key_name = prompt.entry().map(|e| e.key.clone()).unwrap_or_default();
             prompt.advance();
             let done = prompt.done();
             if done {
@@ -16865,7 +17081,11 @@ async fn handle_key_input(
             .expect("checked non-empty above");
         // Keys already on their way when the prompt landed over the detail,
         // or pressed in a burst, fall on it without effect.
-        if over_detail && !pending.pause.key_lands(key.code, Instant::now(), pending.picked) {
+        if over_detail
+            && !pending
+                .pause
+                .key_lands(key.code, Instant::now(), pending.picked)
+        {
             return;
         }
         let decision = match key.code {
@@ -17250,9 +17470,7 @@ async fn handle_key_input(
             KeyCode::Char('x') if picker.kind == PickerKind::BackgroundShells => {
                 let pid: Option<u32> = picker.items[picker.selected].value.parse().ok();
                 match pid {
-                    Some(pid)
-                        if tauri_plugin_agent_tools::tools::proc::kill(pid) =>
-                    {
+                    Some(pid) if tauri_plugin_agent_tools::tools::proc::kill(pid) => {
                         app.note(&format!("stopped background shell (pid {pid})"));
                     }
                     Some(pid) => app.note(&format!("shell {pid} already finished")),
@@ -17357,9 +17575,7 @@ async fn handle_key_input(
                                 ModelTarget::SmolModel,
                                 current.as_deref(),
                             );
-                        } else if let Some(def) =
-                            AGENT_SETTINGS.iter().find(|d| d.key == value)
-                        {
+                        } else if let Some(def) = AGENT_SETTINGS.iter().find(|d| d.key == value) {
                             let toml_path = app.agent_dir.join("agent.toml");
                             let current = current_setting_value(def, &toml_path);
                             app.settings_prompt =
@@ -17393,12 +17609,11 @@ async fn handle_key_input(
                     PickerKind::SubagentModels => {
                         // The watermark row (no subagents saved) has no name.
                         if !value.is_empty() {
-                            let current =
-                                crate::core::agent::subagent::SubagentRegistry::load(
-                                    &app.project_root,
-                                )
-                                .get(&value)
-                                .and_then(|d| d.model.clone());
+                            let current = crate::core::agent::subagent::SubagentRegistry::load(
+                                &app.project_root,
+                            )
+                            .get(&value)
+                            .and_then(|d| d.model.clone());
                             open_settings_model_picker(
                                 app,
                                 ModelTarget::Subagent(value),
@@ -17442,7 +17657,9 @@ async fn handle_key_input(
                 open_worktrees_picker(app);
             }
             // Likewise a shell's detail steps back to the `/shells` list.
-            KeyCode::Esc | KeyCode::Char('q') if !ctrl && picker.kind == PickerKind::ShellDetail => {
+            KeyCode::Esc | KeyCode::Char('q')
+                if !ctrl && picker.kind == PickerKind::ShellDetail =>
+            {
                 picker.kind = PickerKind::BackgroundShells;
                 app.shell_detail = None;
             }
@@ -18553,9 +18770,7 @@ fn usage_command(app: &mut App, arg: &str) {
                 .args
                 .as_ref()
                 .and_then(|args| args.session_id.as_deref())
-                .and_then(|id| {
-                    crate::core::agent::correlation::session_request_id(Some(id))
-                });
+                .and_then(|id| crate::core::agent::correlation::session_request_id(Some(id)));
             match correlation {
                 Some(id) => usage_command(app, &format!("correlate {id}")),
                 None => {
@@ -18656,7 +18871,6 @@ fn parse_usage_mode(arg: &str) -> UsageMode {
     }
 }
 
-
 /// The `/init` prompt. `/init` writes or updates the root instructions file and
 /// nothing else: skills and memory are the model's to grow as it works, and an
 /// onboarding pass that also invents them fills both with guesswork. Phrased as
@@ -18690,9 +18904,7 @@ const INSTRUCTIONS_WARN_CHARS: usize = 20_000;
 /// The startup warning for instructions that have grown too large: the loaded
 /// files together, since that total is what every turn pays for, naming each
 /// file so the user knows what to trim. `None` while under the limit.
-fn instructions_size_warning(
-    files: &[crate::core::agent::context::ContextFile],
-) -> Option<String> {
+fn instructions_size_warning(files: &[crate::core::agent::context::ContextFile]) -> Option<String> {
     let total: usize = files.iter().map(|f| f.content.chars().count()).sum();
     if total <= INSTRUCTIONS_WARN_CHARS {
         return None;
@@ -18751,9 +18963,7 @@ struct InitPlan {
 /// whose `[context].fallback_files` leaves `AGENTS.md` out gets `JAN.md`, the
 /// one name that is always read. A `CLAUDE.md` seeds a new file.
 fn init_plan(project_root: &std::path::Path) -> InitPlan {
-    use crate::core::agent::context::{
-        has_own_file, CONTEXT_FILE_NAME, DEFAULT_INSTRUCTIONS_FILE,
-    };
+    use crate::core::agent::context::{has_own_file, CONTEXT_FILE_NAME, DEFAULT_INSTRUCTIONS_FILE};
     let agents_read = crate::core::agent::project::context_fallback_files(project_root)
         .iter()
         .any(|name| name == DEFAULT_INSTRUCTIONS_FILE);
@@ -18790,7 +19000,9 @@ fn init_command(app: &mut App) {
     let plan = init_plan(&app.project_root);
     let file = plan.file;
     match (plan.seed, plan.existing) {
-        (_, true) => app.note(&format!("\u{25c8} init \u{b7} reviewing {file} for this project")),
+        (_, true) => app.note(&format!(
+            "\u{25c8} init \u{b7} reviewing {file} for this project"
+        )),
         (Some(seed), false) => app.note(&format!(
             "\u{25c8} init \u{b7} writing {file} from this project's {seed}"
         )),
@@ -18860,7 +19072,9 @@ fn memory_command(app: &mut App, arg: &str) {
             // The tidy child runs in normal mode, so without this it would
             // change memory that plan mode keeps read-only.
             if app.run_mode == crate::core::agent::plan::RunMode::Plan {
-                app.note("memory tidy is unavailable in plan mode (read only); /plan exit to leave");
+                app.note(
+                    "memory tidy is unavailable in plan mode (read only); /plan exit to leave",
+                );
                 return;
             }
             if app.tidy_running.is_some() || app.tidy_request.is_some() {
@@ -18884,7 +19098,9 @@ fn memory_command(app: &mut App, arg: &str) {
                 tauri_plugin_agent_tools::memory::INDEX_BUDGET_TOKENS
             ));
         }
-        other => app.note(&format!("unknown /memory option '{other}' (try /memory tidy)")),
+        other => app.note(&format!(
+            "unknown /memory option '{other}' (try /memory tidy)"
+        )),
     }
 }
 
@@ -18922,7 +19138,9 @@ fn begin_memory_tidy(
         TidyKind::Manual => "tidying memory in the background",
         TidyKind::Auto => "memory index is over its budget: tidying in the background",
     });
-    Some(tokio::spawn(crate::core::agent::subagent::gather_tidy_facts(root)))
+    Some(tokio::spawn(
+        crate::core::agent::subagent::gather_tidy_facts(root),
+    ))
 }
 
 /// Start the tidy [`begin_memory_tidy`] began, with its gathered `facts`, on
@@ -19009,7 +19227,11 @@ fn finish_memory_tidy(app: &mut App, result: Result<String, String>) {
             }
             app.note(&format!(
                 "memory tidied: {}",
-                if quiet { "no changes".to_string() } else { tidy_summary(report) }
+                if quiet {
+                    "no changes".to_string()
+                } else {
+                    tidy_summary(report)
+                }
             ));
         }
         Err(e) => app.note(&format!("memory tidy failed: {e}")),
@@ -19019,7 +19241,10 @@ fn finish_memory_tidy(app: &mut App, result: Result<String, String>) {
 /// The tidy's report, with a closing line when the harness refused changes
 /// past the cap: the model may not say so, and the user should know the store
 /// was only partly tidied.
-fn with_cap_note(report: String, budget: &tauri_plugin_agent_tools::memory::ChangeBudget) -> String {
+fn with_cap_note(
+    report: String,
+    budget: &tauri_plugin_agent_tools::memory::ChangeBudget,
+) -> String {
     if budget.refused() == 0 {
         return report;
     }
@@ -19044,7 +19269,11 @@ fn tidy_summary(report: &str) -> String {
         .filter(|l| TIDY_VERBS.iter().any(|v| l.starts_with(v)))
         .collect();
     let summary = if changes.is_empty() {
-        let first = report.lines().find(|l| !l.trim().is_empty()).unwrap_or("").trim();
+        let first = report
+            .lines()
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or("")
+            .trim();
         first.chars().take(160).collect()
     } else if changes.len() <= 3 {
         changes.join("; ")
@@ -19119,7 +19348,9 @@ type CompactResult = Result<
 
 /// Await an in-flight compaction, parking forever when none is running so this
 /// can sit in the loop's `select!` unconditionally.
-async fn await_compaction(task: &mut Option<tokio::task::JoinHandle<CompactResult>>) -> CompactResult {
+async fn await_compaction(
+    task: &mut Option<tokio::task::JoinHandle<CompactResult>>,
+) -> CompactResult {
     let joined = match task.as_mut() {
         Some(h) => h.await,
         None => return pending().await,
@@ -19156,7 +19387,9 @@ fn finish_compaction(app: &mut App, result: CompactResult, base_len: usize) {
             app.end_compaction_agent(None, since, SubagentOutcome::Finished, folded, report);
         }
         Ok(_) => app.drop_open_compaction_agent(),
-        Err(e) => app.end_compaction_agent(None, since, SubagentOutcome::Failed(e.clone()), 0, None),
+        Err(e) => {
+            app.end_compaction_agent(None, since, SubagentOutcome::Failed(e.clone()), 0, None)
+        }
     }
     match result.map(|(compacted, _)| compacted) {
         Ok(mut compacted) if compacted.len() < base_len => {
@@ -19518,7 +19751,11 @@ fn handle_agent_detail_key(app: &mut App, key: KeyEvent, ctrl: bool, newline: bo
         // With no draft to move through, Home jumps to the start of the
         // child's run and End follows it again.
         KeyCode::Home | KeyCode::End if app.input.is_empty() => {
-            app.agent_detail_scroll = if key.code == KeyCode::Home { u16::MAX } else { 0 };
+            app.agent_detail_scroll = if key.code == KeyCode::Home {
+                u16::MAX
+            } else {
+                0
+            };
         }
         // Up/Down recall what was sent to children (`App::steer_history`)
         // while there is a field to recall into; otherwise they scroll.
@@ -19563,7 +19800,8 @@ fn send_to_detail_child(app: &mut App) {
             app.input_clear();
             // One entry, when the user sends it: the child taking it later
             // adds nothing to the main transcript.
-            app.transcript.agent_message(MAIN_AGENT, MAIN_AGENT, &name, &text);
+            app.transcript
+                .agent_message(MAIN_AGENT, MAIN_AGENT, &name, &text);
             // Sending is a request to see the answer: follow the tail again.
             app.agent_detail_scroll = 0;
         }
@@ -19578,7 +19816,8 @@ fn send_to_detail_child(app: &mut App) {
 /// prompt stays queued and is drawn, with its own keys, where the user lands.
 fn detail_leave_key(key: &KeyEvent) -> bool {
     let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-    key.code == KeyCode::Esc || (ctrl && matches!(key.code, KeyCode::Char('c') | KeyCode::Char('d')))
+    key.code == KeyCode::Esc
+        || (ctrl && matches!(key.code, KeyCode::Char('c') | KeyCode::Char('d')))
 }
 
 /// The keys a prompt over a subagent's detail lets through to the detail:
@@ -19588,7 +19827,10 @@ fn detail_leave_key(key: &KeyEvent) -> bool {
 /// particular must not reach the prompt: on an `ask` they would switch the
 /// question and arm it, and a typo fixed then Enter would answer it.
 fn detail_key_under_prompt(key: &KeyEvent, cursor_keys: bool) -> bool {
-    let cursor = matches!(key.code, KeyCode::Left | KeyCode::Right | KeyCode::Home | KeyCode::End);
+    let cursor = matches!(
+        key.code,
+        KeyCode::Left | KeyCode::Right | KeyCode::Home | KeyCode::End
+    );
     detail_leave_key(key)
         || matches!(key.code, KeyCode::PageUp | KeyCode::PageDown)
         || (cursor_keys && cursor)
@@ -20153,17 +20395,28 @@ impl WebSearchPrompt {
         if !self.key_touched {
             return (
                 "api key",
-                if self.key_stored { "(stored)" } else { "(none)" }.to_string(),
+                if self.key_stored {
+                    "(stored)"
+                } else {
+                    "(none)"
+                }
+                .to_string(),
             );
         }
-        ("api key", super::secret_input::mask(self.api_key.chars().count()))
+        (
+            "api key",
+            super::secret_input::mask(self.api_key.chars().count()),
+        )
     }
 
     /// What the backend needs, worded like the desktop page.
     fn help(&self) -> String {
         let meta = self.meta();
         if meta.requires_endpoint {
-            format!("Required. The base URL of your {} instance, with the JSON API enabled.", meta.label)
+            format!(
+                "Required. The base URL of your {} instance, with the JSON API enabled.",
+                meta.label
+            )
         } else if meta.keyless {
             format!(
                 "Optional. A {} API key gives higher rate limits and structured results; \
@@ -20171,7 +20424,10 @@ impl WebSearchPrompt {
                 meta.label
             )
         } else {
-            format!("Required. {} needs an API key to return results.", meta.label)
+            format!(
+                "Required. {} needs an API key to return results.",
+                meta.label
+            )
         }
     }
 
@@ -20205,7 +20461,9 @@ fn handle_web_search_prompt_key(app: &mut App, key: KeyEvent, ctrl: bool) {
             Ok(()) => {
                 let label = prompt.meta().label;
                 app.web_search_prompt = None;
-                app.note(&format!("web search now uses {label}; takes effect on the next run"));
+                app.note(&format!(
+                    "web search now uses {label}; takes effect on the next run"
+                ));
                 reopen_settings_on(app, WEB_SEARCH_SETTINGS_ROW);
             }
             Err(e) => prompt.error = Some(e),
@@ -20248,9 +20506,17 @@ fn web_search_prompt_lines(prompt: &WebSearchPrompt, width: u16) -> Vec<Line<'st
     )];
     let (label, value) = prompt.value_row();
     lines.push(row(!on_provider, label, value, true));
-    lines.extend(wrap_text(&prompt.help(), dim, max).into_iter().map(Line::from));
+    lines.extend(
+        wrap_text(&prompt.help(), dim, max)
+            .into_iter()
+            .map(Line::from),
+    );
     if let Some(error) = &prompt.error {
-        lines.extend(wrap_text(error, Style::new().red(), max).into_iter().map(Line::from));
+        lines.extend(
+            wrap_text(error, Style::new().red(), max)
+                .into_iter()
+                .map(Line::from),
+        );
     }
     let hint = if on_provider {
         "\u{2190}/\u{2192} change provider \u{b7} \u{2191}/\u{2193} move \u{b7} Enter save \u{b7} Esc cancel"
@@ -20280,12 +20546,17 @@ fn web_search_prompt_rect(
 
 fn draw_web_search_prompt(f: &mut Frame, area: ratatui::layout::Rect, prompt: &WebSearchPrompt) {
     use ratatui::widgets::Clear;
-    let block = panel_block(theme::border_active())
-        .title(Span::styled(" web search ", title_style(theme::border_active())));
+    let block = panel_block(theme::border_active()).title(Span::styled(
+        " web search ",
+        title_style(theme::border_active()),
+    ));
     f.render_widget(Clear, area);
     let inner = block.inner(area);
     f.render_widget(block, area);
-    f.render_widget(Paragraph::new(web_search_prompt_lines(prompt, inner.width)), inner);
+    f.render_widget(
+        Paragraph::new(web_search_prompt_lines(prompt, inner.width)),
+        inner,
+    );
 }
 
 /// `/settings` hint for the web search row: the backend, and what it is
@@ -21385,7 +21656,9 @@ struct ReloadEntry {
 }
 
 /// Snapshot the installed-plugin summaries for `/reload plugin`'s diff.
-fn reload_plugin_entries(plugins: &[crate::core::agent::plugins::InstalledPlugin]) -> Vec<ReloadEntry> {
+fn reload_plugin_entries(
+    plugins: &[crate::core::agent::plugins::InstalledPlugin],
+) -> Vec<ReloadEntry> {
     plugins
         .iter()
         .map(|p| ReloadEntry {
@@ -21586,7 +21859,9 @@ fn reload_config(app: &mut App) {
     let cfg = match crate::core::agent::project::load_agent_config(&app.project_root) {
         Ok(cfg) => cfg,
         Err(e) => {
-            app.note(&format!("◈ reload · config · {e}; kept the current settings"));
+            app.note(&format!(
+                "◈ reload · config · {e}; kept the current settings"
+            ));
             return;
         }
     };
@@ -21638,7 +21913,10 @@ fn reload_config(app: &mut App) {
         app.system_detail_text("  budget.max_tokens ignored: --max-session-tokens was passed");
     }
     if !ratio_busy
-        && cfg.agent.compaction_ratio.is_some_and(|r| r != app.compaction_ratio)
+        && cfg
+            .agent
+            .compaction_ratio
+            .is_some_and(|r| r != app.compaction_ratio)
     {
         app.system_detail_text(
             "  compaction_ratio from agent.toml ignored: the serving provider sets its own",
@@ -21669,10 +21947,17 @@ fn reload_config_entries(app: &App) -> Vec<ReloadEntry> {
     vec![
         entry(
             "context_window",
-            format!("{} ({})", app.context_window, app.context_window_source.label()),
+            format!(
+                "{} ({})",
+                app.context_window,
+                app.context_window_source.label()
+            ),
         ),
         entry("compaction_ratio", app.compaction_ratio.to_string()),
-        entry("compaction_reserve_tokens", opt(app.compaction_reserve_tokens)),
+        entry(
+            "compaction_reserve_tokens",
+            opt(app.compaction_reserve_tokens),
+        ),
         entry("max_tokens", opt(app.max_tokens)),
         entry("budget.max_tokens", app.max_session_tokens.to_string()),
         entry("send_reasoning", app.send_reasoning.to_string()),
@@ -22077,7 +22362,10 @@ fn stop_background_shells(app: &mut App) {
     if stopped == 0 {
         app.note("no background shells running");
     } else {
-        app.note(&format!("Stopping {}.", pluralize("background shell", stopped)));
+        app.note(&format!(
+            "Stopping {}.",
+            pluralize("background shell", stopped)
+        ));
     }
 }
 
@@ -22200,7 +22488,10 @@ fn draw_shell_detail(f: &mut Frame, area: Rect, detail: Option<&ShellDetail>) {
         Line::from(vec![
             bullet,
             Span::styled(
-                truncate(&single_line(&detail.command), max.saturating_sub(TOOL_BULLET.len())),
+                truncate(
+                    &single_line(&detail.command),
+                    max.saturating_sub(TOOL_BULLET.len()),
+                ),
                 accent,
             ),
         ]),
@@ -22217,7 +22508,11 @@ fn draw_shell_detail(f: &mut Frame, area: Rect, detail: Option<&ShellDetail>) {
     let room = (inner.height as usize).saturating_sub(lines.len());
     let output: Vec<&str> = detail.output.lines().collect();
     if output.is_empty() {
-        let none = if detail.finished { "(no output)" } else { "(no output yet)" };
+        let none = if detail.finished {
+            "(no output)"
+        } else {
+            "(no output yet)"
+        };
         lines.push(Line::styled(none, dim));
     } else {
         let shown = &output[output.len().saturating_sub(room)..];
@@ -22340,7 +22635,10 @@ fn agent_picker_items(
 /// the rows as they are.
 fn replay_finished_agent(app: &mut App, run_id: &str) {
     let Some(scratch) = app.args.as_ref().and_then(|a| {
-        Some(crate::core::agent::project::scratch_dir(a.project_root.as_deref()?, a.session_id.as_deref()?))
+        Some(crate::core::agent::project::scratch_dir(
+            a.project_root.as_deref()?,
+            a.session_id.as_deref()?,
+        ))
     }) else {
         return;
     };
@@ -22353,7 +22651,13 @@ fn replay_finished_agent(app: &mut App, run_id: &str) {
         return;
     };
     match crate::core::agent::subagent_session::load(&scratch, &block.panel.name) {
-        Ok(loaded) if loaded.record.meta.as_ref().is_some_and(|m| m.run_id == run_id) => {
+        Ok(loaded)
+            if loaded
+                .record
+                .meta
+                .as_ref()
+                .is_some_and(|m| m.run_id == run_id) =>
+        {
             block.panel.replay_record(&loaded.record);
             block.flat = std::cell::OnceCell::new();
         }
@@ -22601,33 +22905,33 @@ fn mcp_detail_lines(
         vec![Span::styled(format!("{spinner} {label}"), busy)]
     } else {
         match &server.auth {
-        AuthStatus::NotApplicable => vec![Span::styled("- not required (stdio)", dim)],
-        AuthStatus::StaticHeader => {
-            vec![Span::styled("✓ Authorization header (configured)", good)]
-        }
-        AuthStatus::Authenticated { expires_at } => {
-            let mut spans = vec![Span::styled("✓ authenticated", good)];
-            if let Some(at) = expires_at {
-                spans.push(Span::styled(
-                    format!("  (expires in {})", until_label(*at)),
-                    dim,
-                ));
+            AuthStatus::NotApplicable => vec![Span::styled("- not required (stdio)", dim)],
+            AuthStatus::StaticHeader => {
+                vec![Span::styled("✓ Authorization header (configured)", good)]
             }
-            spans
-        }
-        AuthStatus::Expired { renewable, .. } => vec![Span::styled(
-            if *renewable {
-                "! expired (renewable)"
-            } else {
-                "! expired - re-authenticate"
-            },
-            warn,
-        )],
-        AuthStatus::StaleResource => vec![Span::styled(
-            "! tokens were issued for a different url",
-            warn,
-        )],
-        AuthStatus::Unauthenticated => vec![Span::styled("✗ not authenticated", bad)],
+            AuthStatus::Authenticated { expires_at } => {
+                let mut spans = vec![Span::styled("✓ authenticated", good)];
+                if let Some(at) = expires_at {
+                    spans.push(Span::styled(
+                        format!("  (expires in {})", until_label(*at)),
+                        dim,
+                    ));
+                }
+                spans
+            }
+            AuthStatus::Expired { renewable, .. } => vec![Span::styled(
+                if *renewable {
+                    "! expired (renewable)"
+                } else {
+                    "! expired - re-authenticate"
+                },
+                warn,
+            )],
+            AuthStatus::StaleResource => vec![Span::styled(
+                "! tokens were issued for a different url",
+                warn,
+            )],
+            AuthStatus::Unauthenticated => vec![Span::styled("✗ not authenticated", bad)],
         }
     };
     rows.push(("Auth", auth));
@@ -22686,10 +22990,7 @@ fn mcp_detail_lines(
             "Answer the browser prompt to finish signing in.",
             Style::new().bold(),
         )));
-        out.push(Line::from(Span::styled(
-            "Esc cancels the sign-in.",
-            dim,
-        )));
+        out.push(Line::from(Span::styled("Esc cancels the sign-in.", dim)));
     }
 
     out.push(Line::raw(""));
@@ -23206,7 +23507,11 @@ fn adopt_login_model(app: &mut App, login: &crate::core::cli::auth::LoginResult)
     }
     // The default the sign-in just settled on, when it wrote one: it is the
     // provider's own first-listed model, where `models` is merely sorted.
-    if let Some(model) = login.default_model.as_ref().or_else(|| login.models.first()) {
+    if let Some(model) = login
+        .default_model
+        .as_ref()
+        .or_else(|| login.models.first())
+    {
         app.model = model.clone();
         let _ = super::cli_set_project_model(&app.agent_dir, &app.model);
     }
@@ -23347,7 +23652,9 @@ async fn run_mcp_job(job: McpJob, servers: crate::core::state::SharedMcpServers)
             McpJobDone::Authorized { server, result }
         }
         McpJob::Connect(server) => {
-            let result = connect_mcp_server(&server, &servers).await.map_err(|e| e.to_string());
+            let result = connect_mcp_server(&server, &servers)
+                .await
+                .map_err(|e| e.to_string());
             McpJobDone::Connected { server, result }
         }
         McpJob::PluginConnect(server) => {
@@ -23446,23 +23753,26 @@ async fn finish_mcp_job(
                 open_mcp_detail(app, &server, mcp_servers).await;
             }
         }
-        McpJobDone::PluginConnected { server, result } => {
-            match result {
-                Err(super::mcp::ConnectError::NeedsAuth { .. }) => {
-                    app.note(&format!("'{server}' requires sign-in - preparing authorization..."));
-                    *job = Some(tokio::spawn(run_mcp_job(
-                        McpJob::BeginAuth(server), mcp_servers.clone(),
-                    )));
-                }
-                result => {
-                    match result {
-                        Ok(()) => app.note(&format!("'{server}' connected - tools are ready")),
-                        Err(e) => app.note(&format!("could not connect '{server}': {e}; retry from /plugin setup")),
-                    }
-                    finish_plugin_connection(app, &server);
-                }
+        McpJobDone::PluginConnected { server, result } => match result {
+            Err(super::mcp::ConnectError::NeedsAuth { .. }) => {
+                app.note(&format!(
+                    "'{server}' requires sign-in - preparing authorization..."
+                ));
+                *job = Some(tokio::spawn(run_mcp_job(
+                    McpJob::BeginAuth(server),
+                    mcp_servers.clone(),
+                )));
             }
-        }
+            result => {
+                match result {
+                    Ok(()) => app.note(&format!("'{server}' connected - tools are ready")),
+                    Err(e) => app.note(&format!(
+                        "could not connect '{server}': {e}; retry from /plugin setup"
+                    )),
+                }
+                finish_plugin_connection(app, &server);
+            }
+        },
     }
 }
 
@@ -23653,8 +23963,7 @@ async fn connect_mcp_server(
         .find(|s| s.name == name)
         .map(|s| s.config)
         .ok_or_else(|| format!("'{name}' is no longer in mcp_config.json"))?;
-    super::mcp::connect(name, &cfg, servers)
-        .await
+    super::mcp::connect(name, &cfg, servers).await
 }
 
 /// `connect_mcp_server`, detached: for the paths with no screen waiting on the
@@ -23938,7 +24247,10 @@ fn spawn_worktrees_job(app: &App, job: WorktreesJob) -> tokio::task::JoinHandle<
     let root = app.project_root.clone();
     tokio::task::spawn_blocking(move || {
         let running = || !subagents.live_run_ids().is_empty();
-        let session = cw::Session { ledger: &subagents.workspaces, children_running: &running };
+        let session = cw::Session {
+            ledger: &subagents.workspaces,
+            children_running: &running,
+        };
         match job {
             WorktreesJob::List => WorktreesDone::Listed(cw::list_worktrees(&root, Some(&session))),
             WorktreesJob::Prune(which) => {
@@ -24014,7 +24326,9 @@ fn worktrees_picker_items(
 ) -> Vec<PickerItem> {
     use crate::core::agent::child_workspace::{human_bytes, CheckoutState};
     if report.dir.is_none() {
-        return vec![watermark_item("no Jan home: there are no subagent worktrees")];
+        return vec![watermark_item(
+            "no Jan home: there are no subagent worktrees",
+        )];
     }
     let dim = Style::new().fg(theme::muted());
     let (count, bytes) = report.removable();
@@ -24073,7 +24387,9 @@ fn worktrees_action(app: &mut App, value: &str) {
         }
         "cache" => WorktreesJob::ClearCache,
         row => {
-            let Some(id) = row.strip_prefix(WORKTREE_ROW) else { return };
+            let Some(id) = row.strip_prefix(WORKTREE_ROW) else {
+                return;
+            };
             let Some(found) = app
                 .worktrees
                 .as_ref()
@@ -24086,9 +24402,16 @@ fn worktrees_action(app: &mut App, value: &str) {
                 return open_worktree_confirm(app, &found, &loses);
             }
             if !matches!(found.state, CheckoutState::Removable { .. }) {
-                return app.note(&format!("{} is kept: {}", found.branch, found.state.describe()));
+                return app.note(&format!(
+                    "{} is kept: {}",
+                    found.branch,
+                    found.state.describe()
+                ));
             }
-            WorktreesJob::Prune(Prune::One { id: id.to_string(), force: false })
+            WorktreesJob::Prune(Prune::One {
+                id: id.to_string(),
+                force: false,
+            })
         }
     };
     app.picker = None;
@@ -24134,8 +24457,10 @@ fn confirm_worktree_removal(app: &mut App, value: &str) {
     match value.strip_prefix(WORKTREE_FORCE_ROW) {
         Some(id) => {
             app.picker = None;
-            app.worktrees_request =
-                Some(WorktreesJob::Prune(Prune::One { id: id.to_string(), force: true }));
+            app.worktrees_request = Some(WorktreesJob::Prune(Prune::One {
+                id: id.to_string(),
+                force: true,
+            }));
         }
         None if value == "keep" => open_worktrees_picker(app),
         None => {}
@@ -25050,10 +25375,7 @@ impl BodyLayout {
                         // here, for the segments on screen only.
                         let row = seg.idx.filter(|_| committed).and_then(|i| rows.get(i));
                         let kept = row.map(Row::flat);
-                        let region = seg
-                            .idx
-                            .filter(|_| seg.detail)
-                            .and_then(detail_flat);
+                        let region = seg.idx.filter(|_| seg.detail).and_then(detail_flat);
                         let flat = match (&kept, &region) {
                             (Some(kept), _) => Some(kept.as_slice()),
                             (None, Some(flat)) => Some(&**flat),
@@ -25177,7 +25499,11 @@ fn draw(f: &mut Frame, app: &mut App) {
     } else {
         0
     };
-    let background_cap = if spare >= plan_floor { spare - plan_floor } else { spare };
+    let background_cap = if spare >= plan_floor {
+        spare - plan_floor
+    } else {
+        spare
+    };
     let background = background_rows(app, width, background_cap, Instant::now());
     let background_h = background.len() as u16;
     let panel_lines = app
@@ -25185,7 +25511,11 @@ fn draw(f: &mut Frame, app: &mut App) {
         .is_none()
         .then(|| {
             let rows = panel_budget(f.area().height, input_h + background_h);
-            todo_column(&app.todos, width, if app.todos_expired() { 0 } else { rows })
+            todo_column(
+                &app.todos,
+                width,
+                if app.todos_expired() { 0 } else { rows },
+            )
         })
         .filter(|l| !l.is_empty());
     let panel_h = panel_lines.as_ref().map_or(0, |l| l.len() as u16);
@@ -25277,7 +25607,10 @@ fn draw(f: &mut Frame, app: &mut App) {
             );
         }
         let input_scroll = input_scroll(app, chunks[2]);
-        f.render_widget(input_box(app, chunks[2].width).scroll((input_scroll, 0)), chunks[2]);
+        f.render_widget(
+            input_box(app, chunks[2].width).scroll((input_scroll, 0)),
+            chunks[2],
+        );
         f.render_widget(dock_line(app, chunks[3].width), chunks[3]);
         // The `/mcp` sign-in confirm lives here too: the picker path returns
         // before the overlay chain below, so without this the "open a browser?"
@@ -25406,7 +25739,10 @@ fn draw(f: &mut Frame, app: &mut App) {
     if let Some(lines) = panel_lines {
         f.render_widget(Paragraph::new(lines), panel_area);
     }
-    f.render_widget(input_box(app, chunks[2].width).scroll((input_scroll, 0)), chunks[2]);
+    f.render_widget(
+        input_box(app, chunks[2].width).scroll((input_scroll, 0)),
+        chunks[2],
+    );
     f.render_widget(dock_line(app, chunks[3].width), chunks[3]);
     // A readout (`/context`, `/usage`) docks above the input box, where every
     // other prompt in this TUI lives -- `/login`, `/settings`, `/mcp`, the
@@ -25435,11 +25771,10 @@ fn draw(f: &mut Frame, app: &mut App) {
             width: chunks[2].width,
             height,
         };
-        let block = panel_block(theme::border_active())
-            .title(Span::styled(
-                format!(" {} ", readout.title()),
-                title_style(theme::border_active()),
-            ));
+        let block = panel_block(theme::border_active()).title(Span::styled(
+            format!(" {} ", readout.title()),
+            title_style(theme::border_active()),
+        ));
         let inner = block.inner(rect);
         if rect.width > 0 && rect.height > 0 {
             f.render_widget(ratatui::widgets::Clear, rect);
@@ -25475,9 +25810,9 @@ fn draw(f: &mut Frame, app: &mut App) {
         };
         draw_login(f, rect, prompt);
     } else if let Some(prompt) = &app.plugin_setup {
-        let height =
-            (plugin_setup_lines(prompt, panel_inner_width(chunks[2].width)).len() as u16 + 2)
-                .min(chunks[1].height);
+        let height = (plugin_setup_lines(prompt, panel_inner_width(chunks[2].width)).len() as u16
+            + 2)
+        .min(chunks[1].height);
         let y = chunks[2].y.saturating_sub(height).max(chunks[1].y);
         let rect = ratatui::layout::Rect {
             x: chunks[2].x,
@@ -25489,10 +25824,9 @@ fn draw(f: &mut Frame, app: &mut App) {
     } else if let Some(confirm) = &app.browser_confirm {
         draw_browser_confirm_overlay(f, confirm, chunks[2], chunks[1]);
     } else if let Some(proposal) = &app.vibe_confirm {
-        let height = (vibe_setting::lines(proposal, panel_inner_width(chunks[2].width)).len()
-            as u16
-            + 2)
-        .min(chunks[1].height);
+        let height =
+            (vibe_setting::lines(proposal, panel_inner_width(chunks[2].width)).len() as u16 + 2)
+                .min(chunks[1].height);
         let y = chunks[2].y.saturating_sub(height).max(chunks[1].y);
         let rect = ratatui::layout::Rect {
             x: chunks[2].x,
@@ -25516,8 +25850,9 @@ fn draw(f: &mut Frame, app: &mut App) {
         };
         draw_settings_prompt(f, rect, prompt, &toml_path);
     } else if let Some(prompt) = &app.mcp_prompt {
-        let height = (mcp_prompt_lines(prompt, panel_inner_width(chunks[2].width)).len() as u16 + 2)
-            .min(chunks[1].height);
+        let height = (mcp_prompt_lines(prompt, panel_inner_width(chunks[2].width)).len() as u16
+            + 2)
+        .min(chunks[1].height);
         let y = chunks[2].y.saturating_sub(height).max(chunks[1].y);
         let rect = ratatui::layout::Rect {
             x: chunks[2].x,
@@ -25537,7 +25872,11 @@ fn draw(f: &mut Frame, app: &mut App) {
         };
         draw_provider_prompt(f, rect, prompt);
     } else if let Some(prompt) = &app.web_search_prompt {
-        draw_web_search_prompt(f, web_search_prompt_rect(prompt, chunks[1], chunks[2]), prompt);
+        draw_web_search_prompt(
+            f,
+            web_search_prompt_rect(prompt, chunks[1], chunks[2]),
+            prompt,
+        );
     } else if !draw_queued_prompt(f, app, chunks[2], chunks[1]) {
         // Dock the slash-command hints above the input box, growing upward
         // and clamped to the body so they never overrun the transcript.
@@ -25637,7 +25976,12 @@ fn draw_queued_prompt(f: &mut Frame, app: &mut App, input: Rect, body: Rect) -> 
         stamp(&mut ask.pause, &mut ask.picked);
         let height = ask.box_height(input.width).min(body.height);
         let y = input.y.saturating_sub(height).max(body.y);
-        let rect = Rect { x: input.x, y, width: input.width, height };
+        let rect = Rect {
+            x: input.x,
+            y,
+            width: input.width,
+            height,
+        };
         draw_ask(f, rect, ask, queue_len, over_detail);
         return true;
     }
@@ -25652,7 +25996,12 @@ fn draw_queued_prompt(f: &mut Frame, app: &mut App, input: Rect, body: Rect) -> 
     let diff_rows = pending.diff_preview(inner_w).len() as u16;
     let height = (pending.options().len() as u16 + detail_rows + diff_rows + 2).min(body.height);
     let y = input.y.saturating_sub(height).max(body.y);
-    let rect = Rect { x: input.x, y, width: input.width, height };
+    let rect = Rect {
+        x: input.x,
+        y,
+        width: input.width,
+        height,
+    };
     draw_permission(f, rect, pending, app.pending_queue.len(), over_detail);
     true
 }
@@ -25734,7 +26083,11 @@ fn draw_ask(f: &mut Frame, area: Rect, ask: &mut PendingAsk, queue_len: usize, o
             Span::styled("\u{2588}", Style::new().fg(theme::accent())),
         ])
     } else {
-        let toggle = if ask.question().multi { " \u{b7} Space toggle" } else { "" };
+        let toggle = if ask.question().multi {
+            " \u{b7} Space toggle"
+        } else {
+            ""
+        };
         // Over a subagent's detail Esc goes back and leaves the question
         // waiting, Left/Right edit the draft rather than switch questions, and
         // Enter and Space do nothing until an arrow arms it and its pause runs
@@ -25776,11 +26129,10 @@ fn draw_account_login(f: &mut Frame, area: ratatui::layout::Rect, prompt: &Accou
     let provider = prompt.provider_id();
     let name = crate::core::cli::auth::provider_by_id(provider)
         .map_or("provider", |definition| definition.name);
-    let block = panel_block(theme::border_active())
-        .title(Span::styled(
-            format!(" {name} sign-in "),
-            title_style(theme::border_active()),
-        ));
+    let block = panel_block(theme::border_active()).title(Span::styled(
+        format!(" {name} sign-in "),
+        title_style(theme::border_active()),
+    ));
     let mut lines = vec![
         Line::styled("open the browser to continue", dim),
         Line::from(vec![
@@ -25987,11 +26339,10 @@ fn draw_browser_confirm_overlay(
 fn draw_browser_confirm(f: &mut Frame, area: ratatui::layout::Rect, confirm: &BrowserConfirm) {
     use ratatui::widgets::Clear;
 
-    let block = panel_block(theme::border_active())
-        .title(Span::styled(
-            " open a browser? ",
-            title_style(theme::border_active()),
-        ));
+    let block = panel_block(theme::border_active()).title(Span::styled(
+        " open a browser? ",
+        title_style(theme::border_active()),
+    ));
 
     f.render_widget(Clear, area);
     let inner = block.inner(area);
@@ -26005,15 +26356,14 @@ fn draw_browser_confirm(f: &mut Frame, area: ratatui::layout::Rect, confirm: &Br
 fn draw_login(f: &mut Frame, area: ratatui::layout::Rect, prompt: &LoginPrompt) {
     use ratatui::widgets::Clear;
 
-    let block = panel_block(theme::border_active())
-        .title(Span::styled(
-            format!(
-                " {} sign-in ",
-                crate::core::cli::auth::provider_by_id(&prompt.provider)
-                    .map_or("provider", |definition| definition.name)
-            ),
-            title_style(theme::border_active()),
-        ));
+    let block = panel_block(theme::border_active()).title(Span::styled(
+        format!(
+            " {} sign-in ",
+            crate::core::cli::auth::provider_by_id(&prompt.provider)
+                .map_or("provider", |definition| definition.name)
+        ),
+        title_style(theme::border_active()),
+    ));
 
     f.render_widget(Clear, area);
     let inner = block.inner(area);
@@ -26029,11 +26379,10 @@ fn draw_login(f: &mut Frame, area: ratatui::layout::Rect, prompt: &LoginPrompt) 
 fn draw_plugin_setup(f: &mut Frame, area: ratatui::layout::Rect, prompt: &PluginSetupPrompt) {
     use ratatui::widgets::Clear;
 
-    let block = panel_block(theme::border_active())
-        .title(Span::styled(
-            format!(" plugin setup: {} ", prompt.plugin),
-            title_style(theme::border_active()),
-        ));
+    let block = panel_block(theme::border_active()).title(Span::styled(
+        format!(" plugin setup: {} ", prompt.plugin),
+        title_style(theme::border_active()),
+    ));
 
     f.render_widget(Clear, area);
     let inner = block.inner(area);
@@ -26082,10 +26431,7 @@ fn plugin_setup_lines(prompt: &PluginSetupPrompt, _width: u16) -> Vec<Line<'stat
         }
     }
     if let Some(error) = &prompt.error {
-        lines.push(Line::from(Span::styled(
-            error.clone(),
-            Style::new().red(),
-        )));
+        lines.push(Line::from(Span::styled(error.clone(), Style::new().red())));
     }
     lines.push(Line::from(vec![
         Span::styled(prompt.masked(), Style::new().bold()),
@@ -26109,11 +26455,10 @@ fn draw_settings_prompt(
 ) {
     use ratatui::widgets::Clear;
 
-    let block = panel_block(theme::border_active())
-        .title(Span::styled(
-            format!(" agent settings: {} ", prompt.def().key),
-            title_style(theme::border_active()),
-        ));
+    let block = panel_block(theme::border_active()).title(Span::styled(
+        format!(" agent settings: {} ", prompt.def().key),
+        title_style(theme::border_active()),
+    ));
 
     f.render_widget(Clear, area);
     let inner = block.inner(area);
@@ -26248,7 +26593,11 @@ fn mcp_prompt_lines(prompt: &McpPrompt, width: u16) -> Vec<Line<'static>> {
                 let mut spans = lead;
                 spans.push(Span::styled(
                     toggle.to_string(),
-                    if selected { Style::new().fg(theme::accent()) } else { dim },
+                    if selected {
+                        Style::new().fg(theme::accent())
+                    } else {
+                        dim
+                    },
                 ));
                 lines.push(Line::from(spans));
             }
@@ -26354,7 +26703,10 @@ fn draw_slash_hints(
         .iter()
         .map(|m| match m {
             SlashMatch::Command(c) => {
-                let mut spans = vec![Span::styled(c.name, Style::new().fg(theme::accent()).bold())];
+                let mut spans = vec![Span::styled(
+                    c.name,
+                    Style::new().fg(theme::accent()).bold(),
+                )];
                 if !c.hint.is_empty() {
                     spans.push(Span::styled(format!(" {}", c.hint), dim));
                 }
@@ -26444,8 +26796,7 @@ fn draw_path_hints(
             ListItem::new(Line::from(spans))
         })
         .collect();
-    let block = panel_block(theme::border_idle())
-        .title(Span::styled(" path ", dim));
+    let block = panel_block(theme::border_idle()).title(Span::styled(" path ", dim));
     f.render_widget(Clear, area);
     let list = List::new(items)
         .block(block)
@@ -26473,8 +26824,8 @@ fn draw_permission(
     } else {
         " permission required ".to_string()
     };
-    let block = panel_block(theme::warning())
-        .title(Span::styled(title, title_style(theme::warning())));
+    let block =
+        panel_block(theme::warning()).title(Span::styled(title, title_style(theme::warning())));
     let inner = block.inner(area);
     f.render_widget(Clear, area);
     f.render_widget(block, area);
@@ -26502,7 +26853,11 @@ fn draw_permission(
         .highlight_symbol(SELECT_MARK)
         .highlight_spacing(HighlightSpacing::Always);
     let mut state = ListState::default();
-    state.select(prompt_highlight(pending.selected, pending.picked, over_detail));
+    state.select(prompt_highlight(
+        pending.selected,
+        pending.picked,
+        over_detail,
+    ));
     f.render_stateful_widget(list, rows[2], &mut state);
 }
 
@@ -26730,11 +27085,17 @@ fn draw_picker(
             if picker.kind == PickerKind::PluginSetup {
                 spans.push(Span::raw(it.label.clone()));
                 if let Some(hint) = &it.hint {
-                    spans.push(Span::styled(format!("  {hint}"), Style::new().fg(theme::muted())));
+                    spans.push(Span::styled(
+                        format!("  {hint}"),
+                        Style::new().fg(theme::muted()),
+                    ));
                 }
             } else {
                 if let Some(hint) = &it.hint {
-                    spans.push(Span::styled(format!("{hint}  "), Style::new().fg(theme::muted())));
+                    spans.push(Span::styled(
+                        format!("{hint}  "),
+                        Style::new().fg(theme::muted()),
+                    ));
                 }
                 match &it.spans {
                     Some(styled) => spans.extend(styled.iter().cloned()),
@@ -26987,11 +27348,17 @@ fn header_spans(app: &App) -> Vec<Span<'static>> {
     } else if app.run_compacting.is_some() {
         ("compacting".to_string(), Style::new().magenta().bold())
     } else if app.retrying.is_some() {
-        ("retrying".to_string(), Style::new().fg(theme::warning()).bold())
+        (
+            "retrying".to_string(),
+            Style::new().fg(theme::warning()).bold(),
+        )
     } else if app.mcp_auth.is_some() {
         // A sign-in runs while the model is otherwise idle; the badge stands in
         // for `[ready]` so the pending auth is visible even off the `/mcp` screen.
-        (format!("{} signing in", app.spinner()), Style::new().fg(theme::accent()).bold())
+        (
+            format!("{} signing in", app.spinner()),
+            Style::new().fg(theme::accent()).bold(),
+        )
     } else if app.status == Status::Idle {
         ("ready".to_string(), Style::new().fg(theme::success()))
     } else if !app.transcript.show_reasoning {
@@ -27000,10 +27367,16 @@ fn header_spans(app: &App) -> Vec<Span<'static>> {
         // Ns] for the rest of the turn once it closes.
         match app.transcript.reasoning_status() {
             Some(s) => s,
-            None => ("working".to_string(), Style::new().fg(theme::accent()).bold()),
+            None => (
+                "working".to_string(),
+                Style::new().fg(theme::accent()).bold(),
+            ),
         }
     } else {
-        ("working".to_string(), Style::new().fg(theme::accent()).bold())
+        (
+            "working".to_string(),
+            Style::new().fg(theme::accent()).bold(),
+        )
     };
     let turn = match app.turn {
         (0, _) => String::new(),
@@ -27102,7 +27475,10 @@ fn header_spans(app: &App) -> Vec<Span<'static>> {
                 format!("  ◎ /goal active {}", fmt_duration(goal.elapsed_secs())),
                 Style::new().fg(theme::accent()).bold(),
             ),
-            GoalStatus::Achieved => ("  ◎ /goal done".to_string(), Style::new().fg(theme::success())),
+            GoalStatus::Achieved => (
+                "  ◎ /goal done".to_string(),
+                Style::new().fg(theme::success()),
+            ),
         };
         spans.push(Span::styled(label, gstyle));
     }
@@ -27312,7 +27688,11 @@ fn input_box_height(app: &App, width: u16) -> u16 {
 /// for the row and the rows it is sized to.
 fn composer_lines(app: &App) -> Vec<Line<'static>> {
     let mut lines = input_content_lines(&app.input, app.cursor);
-    if let Some(why) = app.steer_refusal.as_ref().filter(|_| app.agent_detail_open()) {
+    if let Some(why) = app
+        .steer_refusal
+        .as_ref()
+        .filter(|_| app.agent_detail_open())
+    {
         let (gutter, body) = Level::Error.styles();
         lines.push(Line::from(vec![
             Span::styled(format!("{} ", Level::Error.glyph()), gutter),
@@ -27336,7 +27716,10 @@ fn composer_lines(app: &App) -> Vec<Line<'static>> {
 /// reversed space forms the block). Wrapping is left to the Paragraph so long
 /// single lines fold within the box width.
 fn input_content_lines(input: &str, cursor: usize) -> Vec<Line<'static>> {
-    let arrow = Span::styled(format!("{USER_GLYPH} "), Style::new().fg(theme::accent()).bold());
+    let arrow = Span::styled(
+        format!("{USER_GLYPH} "),
+        Style::new().fg(theme::accent()).bold(),
+    );
     let segments: Vec<&str> = input.split('\n').collect();
     let last = segments.len() - 1;
     // Locate the segment + in-segment byte offset holding the caret.
@@ -27467,7 +27850,10 @@ fn working_line<H: AsRef<str>>(
 /// the same column.
 fn empty_prompt_prefix() -> [Span<'static>; 3] {
     [
-        Span::styled(format!("{USER_GLYPH} "), Style::new().fg(theme::accent()).bold()),
+        Span::styled(
+            format!("{USER_GLYPH} "),
+            Style::new().fg(theme::accent()).bold(),
+        ),
         Span::styled(" ", Style::new().add_modifier(Modifier::REVERSED)),
         Span::raw(" "),
     ]
@@ -27479,7 +27865,10 @@ fn push_fitting_hint<H: AsRef<str>>(spans: &mut Vec<Span<'static>>, hints: &[H],
     let used = spans_width(spans);
     let fits = |h: &&H| used + h.as_ref().chars().count() <= width as usize;
     if let Some(hint) = hints.iter().find(fits) {
-        spans.push(Span::styled(hint.as_ref().to_string(), Style::new().dim().italic()));
+        spans.push(Span::styled(
+            hint.as_ref().to_string(),
+            Style::new().dim().italic(),
+        ));
     }
 }
 
@@ -27495,7 +27884,9 @@ fn detail_input_line(app: &App, width: u16) -> Vec<Line<'static>> {
     };
     let name = &panel.name;
     if outcome.is_some() {
-        return note(format!("{name} has finished and takes no messages - Esc to go back"));
+        return note(format!(
+            "{name} has finished and takes no messages - Esc to go back"
+        ));
     }
     if panel.internal {
         return note(format!("{name} is Jan's own agent and takes no messages"));
@@ -27521,7 +27912,12 @@ fn detail_input_line(app: &App, width: u16) -> Vec<Line<'static>> {
             format!(" (type to message {name}, Ctrl-X to stop)"),
             format!(" (type to message {name})"),
         ];
-        return vec![working_line(&panel.transcript, app.spinner_frame, &hints, width)];
+        return vec![working_line(
+            &panel.transcript,
+            app.spinner_frame,
+            &hints,
+            width,
+        )];
     }
     // Queued, pending on a phase, or parked: not generating, so the field
     // offers itself. A child that has not started reads it first thing.
@@ -27631,13 +28027,22 @@ fn work_group_lines(group: &WorkGroup, cap: usize, max: usize) -> Vec<Line<'stat
     .unwrap_or_else(|| vec![Span::styled(ellipsize(&first, max), dim)]);
     let mut out = vec![Line::from(head)];
     let prefix_w = child_prefix(true).width();
-    let cap = if max < prefix_w + BACKGROUND_CHILD_MIN_NAME { 0 } else { cap };
+    let cap = if max < prefix_w + BACKGROUND_CHILD_MIN_NAME {
+        0
+    } else {
+        cap
+    };
     let total = group.children.len();
-    let shown = if total > cap { cap.saturating_sub(1) } else { total };
+    let shown = if total > cap {
+        cap.saturating_sub(1)
+    } else {
+        total
+    };
     for (i, child) in group.children.iter().take(shown).enumerate() {
         // An empty fact (a status word a running child does not carry) would
         // leave a dangling separator.
-        let facts: Vec<&Vec<Span<'static>>> = child.facts.iter().filter(|f| !f.is_empty()).collect();
+        let facts: Vec<&Vec<Span<'static>>> =
+            child.facts.iter().filter(|f| !f.is_empty()).collect();
         let row = |kept: usize, name: String| {
             let mut spans = vec![child_prefix(i == 0), Span::styled(name, accent.bold())];
             for fact in &facts[..kept] {
@@ -27743,7 +28148,10 @@ fn subagent_group(panels: &mut [SubagentPanel], now: Instant) -> Option<WorkGrou
         // A later-phase child has not started either, so it counts as queued
         // with the capped ones; "waiting" is a started child idle on its own
         // background work.
-        ("queued", count(|s| matches!(s, AgentStatus::Queued(_) | AgentStatus::Waiting(_)))),
+        (
+            "queued",
+            count(|s| matches!(s, AgentStatus::Queued(_) | AgentStatus::Waiting(_))),
+        ),
         ("waiting", count(|s| *s == AgentStatus::Parked)),
     ];
     let children = panels
@@ -27820,8 +28228,10 @@ fn background_rows(app: &mut App, width: u16, rows: usize, now: Instant) -> Vec<
     .collect();
     let max = width as usize;
     for cap in (0..=BACKGROUND_GROUP_ROWS).rev() {
-        let out: Vec<Line<'static>> =
-            groups.iter().flat_map(|g| work_group_lines(g, cap, max)).collect();
+        let out: Vec<Line<'static>> = groups
+            .iter()
+            .flat_map(|g| work_group_lines(g, cap, max))
+            .collect();
         if out.len() <= rows || cap == 0 {
             return out.into_iter().take(rows).collect();
         }
@@ -27943,7 +28353,10 @@ fn tilde_path(path: &std::path::Path) -> String {
 fn path_spans(app: &App) -> Vec<Span<'static>> {
     let mut spans = vec![
         Span::styled("📂 ", Style::new().fg(theme::muted())),
-        Span::styled(tilde_path(&app.project_root), Style::new().fg(theme::muted())),
+        Span::styled(
+            tilde_path(&app.project_root),
+            Style::new().fg(theme::muted()),
+        ),
     ];
     if let Some(branch) = app.git_branch.as_ref() {
         spans.push(Span::styled(
@@ -27993,7 +28406,11 @@ fn footer_spans(app: &App) -> Vec<Span<'static>> {
         return if app.front_prompt_live() {
             hint_spans(
                 style,
-                &[("\u{2191}/\u{2193}", "move"), ("Enter", "confirm"), ("Esc", "back")],
+                &[
+                    ("\u{2191}/\u{2193}", "move"),
+                    ("Enter", "confirm"),
+                    ("Esc", "back"),
+                ],
             )
         } else {
             hint_spans(style, &[("\u{2191}/\u{2193}", "pick"), ("Esc", "back")])
@@ -28102,56 +28519,52 @@ mod tests {
     fn no_mcp() -> crate::core::state::SharedMcpServers {
         std::sync::Arc::new(tokio::sync::Mutex::new(std::collections::HashMap::new()))
     }
-    use crate::core::agent::session_log::{DisplayEntry, SessionWriter};
     use super::{
-        cancel_command, next_event, RunEvent, SessionLimits, SteeringRequest, SubagentOutcome,
-    };
-    use tokio::sync::mpsc;
-    use super::{PromptPause, HELD_KEY_WINDOW, PROMPT_PAUSE, STEP_AGAIN_WINDOW};
-    use super::{
-        age_closed_todos, alt_scroll_restore, alt_scroll_save_off, answer_without_reasoning,
-        apply_repaint, apply_resume, apply_stream_event, assistant_is_awaiting_user_answer,
-        assistant_runs, autoscroll_selection, await_branch_poll, await_monitor_ping,
-        await_shell_ping, brand,
+        age_closed_todos, agent_stats, alt_scroll_restore, alt_scroll_save_off,
+        answer_without_reasoning, apply_repaint, apply_resume, apply_stream_event,
+        assistant_is_awaiting_user_answer, assistant_runs, autoscroll_selection, await_branch_poll,
+        await_job, await_monitor_ping, await_shell_ping, begin_memory_tidy, brand,
         build_user_message, clipboard_path, compact_tokens, context_lines, diff_lines,
         drain_stream_events, estimate_token_count, finish_account_login, finish_compaction,
-        begin_memory_tidy, finish_memory_tidy, memory_command, start_memory_tidy, TidyKind,
-        with_cap_note,
-        finish_context_report, finish_login, finish_plugin_install, finish_tokamak_login,
-        agent_stats, finish_update_install, fork_at, format_tokens, group_detail_lines, group_summary,
-        tool_kind, ToolOp,
-        handle_ask_key, handle_ask_mouse, handle_key, handle_mouse, handle_plugin_setup_key,
-        header_spans, image_mime,
-        image_mime_of, input_content_lines, is_user_turn, load_first_file_image, load_image_file,
-        message_text, note_update, open_config_screen, open_fork_picker, open_rewind_picker,
-        open_tree_picker, pairs_to_str, parse_command, partial_json_field,
-        provider_label_for_model, read_span, rebuild_recall, replay_display_log, restore_goal,
-        restore_host_system_prompt, restore_run_mode, restore_todos, resume_hint, rewind_to,
-        route_paste_event, row_width, run_command, running_group_rows, selection_text, spans_width, spawn_branch_poll,
-        split_reasoning, starting_call_lines, startup_modes, strip_system_xml_tags,
-        subagent_name_from_run_id, summarize_result, sync_output_for,
-        thinking_open, tilde_path, tokens_per_second, tool_activity, tool_finished,
-        transcript_top_padding, unescape_partial_json_string, user_content_parts,
-        with_real_think_tag_gate, worktree_command, await_job, spawn_worktree_report,
-        worktrees_command, spawn_worktrees_job, finish_worktrees_job, worktrees_picker_items,
-        open_worktrees_picker, worktrees_action, WorktreesDone, WorktreesJob,
-        finish_worktree_report, AgentStatus, App, CompactKind, ContextReport,
-        ContextSegment, CurrentRun, Readout, McpField, McpPrompt, MonitorSet, Pending,
-        PendingImage, PickerKind, ProviderField, ReasoningSeg, ResumeRequest, ResumeTarget, Row,
-        RowKind, Selection, SelectionMode, SnapshotJob, Status, ToolState, Worktree, AGENT_SETTINGS,
+        finish_context_report, finish_login, finish_memory_tidy, finish_plugin_install,
+        finish_tokamak_login, finish_update_install, finish_worktree_report, finish_worktrees_job,
+        fork_at, format_tokens, group_detail_lines, group_summary, handle_ask_key,
+        handle_ask_mouse, handle_key, handle_mouse, handle_plugin_setup_key, header_spans,
+        image_mime, image_mime_of, input_content_lines, is_user_turn, load_first_file_image,
+        load_image_file, memory_command, message_text, note_update, open_config_screen,
+        open_fork_picker, open_rewind_picker, open_tree_picker, open_worktrees_picker,
+        pairs_to_str, parse_command, partial_json_field, provider_label_for_model, read_span,
+        rebuild_recall, replay_display_log, restore_goal, restore_host_system_prompt,
+        restore_run_mode, restore_todos, resume_hint, rewind_to, route_paste_event, row_width,
+        run_command, running_group_rows, selection_text, spans_width, spawn_branch_poll,
+        spawn_worktree_report, spawn_worktrees_job, split_reasoning, start_memory_tidy,
+        starting_call_lines, startup_modes, strip_system_xml_tags, subagent_name_from_run_id,
+        summarize_result, sync_output_for, thinking_open, tilde_path, tokens_per_second,
+        tool_activity, tool_finished, tool_kind, transcript_top_padding,
+        unescape_partial_json_string, user_content_parts, with_cap_note, with_real_think_tag_gate,
+        worktree_command, worktrees_action, worktrees_command, worktrees_picker_items, AgentStatus,
+        App, CompactKind, ContextReport, ContextSegment, CurrentRun, McpField, McpPrompt,
+        MonitorSet, Pending, PendingImage, PickerKind, ProviderField, Readout, ReasoningSeg,
+        ResumeRequest, ResumeTarget, Row, RowKind, Selection, SelectionMode, SnapshotJob, Status,
+        TidyKind, ToolOp, ToolState, Worktree, WorktreesDone, WorktreesJob, AGENT_SETTINGS,
         ALT_SCROLL_RESTORE, ALT_SCROLL_SAVE_OFF, COPY_NOTICE, DIFF_ADD_BG, DIFF_DEL_BG,
         DIFF_MAX_ROWS, DIFF_PREVIEW_MAX_ROWS, KEY_BINDINGS, KITTY_KEYS_OFF, KITTY_KEYS_ON,
         MAX_IMAGE_BYTES, MAX_OVERFLOW_RETRIES, MOUSE_TRACK_ON, PROVIDERS_SETTINGS_ROW,
         SLASH_COMMANDS, SPINNER, SPINNER_ADVANCE_MS, THINKING_WORDS, WORKING_WORDS,
     };
     use super::{
-        agent_picker_items, background_shell_picker_items,
-        cache_summary_lines, monitor_picker_items, open_agents_picker,
-        open_background_shells_picker, open_monitors_picker, NoticeKind, retry_wait_label, RetryWait, SubagentPanel, CHILD_RESULT_MAX,
-        CHILD_ROWS_MAX,
+        agent_picker_items, background_shell_picker_items, cache_summary_lines,
+        monitor_picker_items, open_agents_picker, open_background_shells_picker,
+        open_monitors_picker, retry_wait_label, NoticeKind, RetryWait, SubagentPanel,
+        CHILD_RESULT_MAX, CHILD_ROWS_MAX,
     };
+    use super::{
+        cancel_command, next_event, RunEvent, SessionLimits, SteeringRequest, SubagentOutcome,
+    };
+    use super::{PromptPause, HELD_KEY_WINDOW, PROMPT_PAUSE, STEP_AGAIN_WINDOW};
     use crate::core::agent::events::{StreamEvent, Usage};
     use crate::core::agent::r#loop::PermissionRegistry;
+    use crate::core::agent::session_log::{DisplayEntry, SessionWriter};
     use crate::core::cli::updater::{AvailableUpdate, UpdateOutcome};
     use ratatui::buffer::Buffer;
     use ratatui::crossterm::event::{
@@ -28169,6 +28582,7 @@ mod tests {
     use std::time::{Duration, Instant};
     use tauri_plugin_agent_tools::tools::gate::PermissionDecision;
     use tauri_plugin_agent_tools::tools::monitor::MonitorSnapshot;
+    use tokio::sync::mpsc;
     use unicode_width::UnicodeWidthStr;
 
     /// A bare key press with no modifiers.
@@ -28311,7 +28725,10 @@ mod tests {
         app.subagents = vec![panel_with_calls("kv-review", vec![call; 5])];
         let lines = super::background_rows(&mut app, 80, 8, Instant::now());
         let text = lines.iter().map(line_text).collect::<Vec<_>>().join("\n");
-        assert!(text.contains("⚠ looping ×5"), "a spin reads as a loop: {text}");
+        assert!(
+            text.contains("⚠ looping ×5"),
+            "a spin reads as a loop: {text}"
+        );
         // The single call is not duplicated across five rows.
         assert_eq!(text.matches("bash").count(), 1, "one collapsed row: {text}");
         let marker = lines
@@ -28376,7 +28793,13 @@ mod tests {
     fn agent_status_words_carry_their_state() {
         let words = |status: AgentStatus| {
             let spans = status.spans(80);
-            (spans.iter().map(|s| s.content.to_string()).collect::<String>(), spans[0].style)
+            (
+                spans
+                    .iter()
+                    .map(|s| s.content.to_string())
+                    .collect::<String>(),
+                spans[0].style,
+            )
         };
         let (text, style) = words(AgentStatus::Running);
         assert_eq!(text, "Running");
@@ -28392,7 +28815,10 @@ mod tests {
         assert_eq!(text, "Error - 429");
         assert_eq!(style.fg, Some(ratatui::style::Color::Red));
         assert_eq!(words(AgentStatus::Queued(2)).0, "Queued (2)");
-        assert_eq!(words(AgentStatus::Waiting(Some(3))).0, "Queued \u{b7} phase 3");
+        assert_eq!(
+            words(AgentStatus::Waiting(Some(3))).0,
+            "Queued \u{b7} phase 3"
+        );
         assert_eq!(words(AgentStatus::Parked).0, "Waiting on background work");
     }
 
@@ -28415,8 +28841,17 @@ mod tests {
             ]
         );
         let items = agent_picker_items(&mut app.subagents, &[], &[], 128_000);
-        assert!(items[0].label.contains("Waiting on background work"), "{}", items[0].label);
-        subagent_event(&mut app, "r0", "builder", StreamEvent::Step { index: 2, max: 8 });
+        assert!(
+            items[0].label.contains("Waiting on background work"),
+            "{}",
+            items[0].label
+        );
+        subagent_event(
+            &mut app,
+            "r0",
+            "builder",
+            StreamEvent::Step { index: 2, max: 8 },
+        );
         assert_eq!(app.subagents[0].status(None), AgentStatus::Running);
         assert!(subagent_text(&mut app, 100, now)[0].starts_with(" 1 subagent running"));
     }
@@ -28442,7 +28877,10 @@ mod tests {
     #[test]
     fn agent_stats_leave_out_what_is_not_known() {
         let text = |spans: Vec<ratatui::text::Span<'static>>| {
-            spans.iter().map(|s| s.content.to_string()).collect::<String>()
+            spans
+                .iter()
+                .map(|s| s.content.to_string())
+                .collect::<String>()
         };
         let mut panel = panel_with_calls("kv-review", vec!["Ran a", "Ran b", "Ran c", "Ran d"]);
         panel.requests = 4;
@@ -28456,7 +28894,10 @@ mod tests {
             "4 tools \u{b7} 4 req \u{b7} 50% ctx \u{b7} 75% cache hit"
         );
         panel.queued = true;
-        assert!(agent_stats(&panel, 128_000).is_empty(), "no stats before it starts");
+        assert!(
+            agent_stats(&panel, 128_000).is_empty(),
+            "no stats before it starts"
+        );
     }
 
     /// A dispatch is one block per child: its name, then the first line of its
@@ -28493,11 +28934,20 @@ mod tests {
             "{text}"
         );
         assert!(!text.contains("Then report"), "only the first line: {text}");
-        assert!(!text.contains("dispatched\n"), "a clean result adds no row: {text}");
+        assert!(
+            !text.contains("dispatched\n"),
+            "a clean result adds no row: {text}"
+        );
         assert!(has_dispatch_state(&app, ToolState::Success));
         let narrow = render_rows(&mut app, 40, 20);
-        let brief = narrow.iter().find(|r| r.contains("Review the")).expect("brief row");
-        assert!(brief.trim_end().ends_with('\u{2026}'), "cut, not wrapped: {narrow:?}");
+        let brief = narrow
+            .iter()
+            .find(|r| r.contains("Review the"))
+            .expect("brief row");
+        assert!(
+            brief.trim_end().ends_with('\u{2026}'),
+            "cut, not wrapped: {narrow:?}"
+        );
         assert!(!narrow.iter().any(|r| r.contains("threads")), "{narrow:?}");
     }
 
@@ -28628,7 +29078,11 @@ mod tests {
         assert_eq!(blocks(&app), done);
         let mut resumed = test_app();
         replay_display_log(&mut resumed, app.transcript.display_log.clone());
-        assert!(blocks(&resumed).ends_with(&done[1..]), "{:?}", blocks(&resumed));
+        assert!(
+            blocks(&resumed).ends_with(&done[1..]),
+            "{:?}",
+            blocks(&resumed)
+        );
     }
 
     /// A child's end lands after what the parent said and did before it:
@@ -28673,15 +29127,23 @@ mod tests {
                 .iter()
                 .map(|i| text.find(i).unwrap_or_else(|| panic!("no {i:?}: {text}")))
                 .collect();
-            assert!(at.windows(2).all(|w| w[0] < w[1]), "{items:?} out of order: {text}");
+            assert!(
+                at.windows(2).all(|w| w[0] < w[1]),
+                "{items:?} out of order: {text}"
+            );
         };
 
         let mut app = test_app();
         start(&mut app);
-        app.apply(StreamEvent::Token { text: "Before completion.".into() });
+        app.apply(StreamEvent::Token {
+            text: "Before completion.".into(),
+        });
         end(&mut app);
         app.transcript.settle(false);
-        order(&transcript_text(&app), &["Before completion.", "Finished explore"]);
+        order(
+            &transcript_text(&app),
+            &["Before completion.", "Finished explore"],
+        );
 
         let mut app = test_app();
         start(&mut app);
@@ -28693,7 +29155,10 @@ mod tests {
         order(&live, &["a.rs", "Finished explore", "b.rs"]);
         let mut resumed = test_app();
         replay_display_log(&mut resumed, app.transcript.display_log.clone());
-        order(&transcript_text(&resumed), &["a.rs", "Finished explore", "b.rs"]);
+        order(
+            &transcript_text(&resumed),
+            &["a.rs", "Finished explore", "b.rs"],
+        );
     }
 
     /// A child ending in the middle of the parent's answer commits the part
@@ -28710,17 +29175,25 @@ mod tests {
             workspace: None,
             internal: false,
         });
-        app.apply(StreamEvent::Reasoning { text: "Think first.".into() });
-        app.apply(StreamEvent::Token { text: "The answer ".into() });
+        app.apply(StreamEvent::Reasoning {
+            text: "Think first.".into(),
+        });
+        app.apply(StreamEvent::Token {
+            text: "The answer ".into(),
+        });
         app.apply(StreamEvent::SubagentEnd {
             run_id: "sub-explore-1".into(),
             name: "explore".into(),
             error: None,
         });
-        app.apply(StreamEvent::Reasoning { text: " Then more.".into() });
+        app.apply(StreamEvent::Reasoning {
+            text: " Then more.".into(),
+        });
         app.apply(StreamEvent::Token { text: "is ".into() });
         // A notice lands the same way, and a second commit adds nothing twice.
-        app.apply(StreamEvent::Notice { text: "monitor matched".into() });
+        app.apply(StreamEvent::Notice {
+            text: "monitor matched".into(),
+        });
         app.apply(StreamEvent::Token { text: "42.".into() });
         app.on_done("stop".into(), None);
         let last = app.history.last().expect("assistant turn in history");
@@ -28729,7 +29202,9 @@ mod tests {
         // A new step's answer starts clean: what the last step said went to
         // history with that step.
         app.submit_user("again".into());
-        app.apply(StreamEvent::Token { text: "Fresh.".into() });
+        app.apply(StreamEvent::Token {
+            text: "Fresh.".into(),
+        });
         app.on_done("stop".into(), None);
         assert_eq!(app.history.last().unwrap()["content"], "Fresh.");
     }
@@ -28744,7 +29219,11 @@ mod tests {
             name: "dispatch_subagent".into(),
             args: json!({ "task": "no subagents array" }),
         });
-        assert!(transcript_text(&app).contains("\u{2022} Dispatching"), "{}", transcript_text(&app));
+        assert!(
+            transcript_text(&app).contains("\u{2022} Dispatching"),
+            "{}",
+            transcript_text(&app)
+        );
         app.apply(StreamEvent::ToolResult {
             id: "d1".into(),
             content: "ERROR: missing required argument 'subagents'".into(),
@@ -28770,7 +29249,10 @@ mod tests {
         app.transcript.settle(true);
         assert!(has_dispatch_state(&app, ToolState::Interrupted));
         let text = transcript_text(&app);
-        assert!(text.contains("\u{2022} Dispatching general\n  \u{2514} go"), "{text}");
+        assert!(
+            text.contains("\u{2022} Dispatching general\n  \u{2514} go"),
+            "{text}"
+        );
     }
 
     fn has_dispatch_state(app: &App, state: ToolState) -> bool {
@@ -28799,8 +29281,15 @@ mod tests {
     fn agents_picker_shows_a_watermark_when_no_children_run() {
         let items = agent_picker_items(&mut [], &[], &[], 200_000);
         assert_eq!(items.len(), 1);
-        assert!(items[0].value.is_empty(), "watermark row has no run_id to open");
-        assert!(items[0].label.contains("no subagents"), "{}", items[0].label);
+        assert!(
+            items[0].value.is_empty(),
+            "watermark row has no run_id to open"
+        );
+        assert!(
+            items[0].label.contains("no subagents"),
+            "{}",
+            items[0].label
+        );
     }
 
     #[test]
@@ -28822,8 +29311,14 @@ mod tests {
         let mut app = test_app();
         app.subagents = vec![panel_with_calls("kv-review", vec!["bash {}"; 5])];
         let text = agent_detail_text(&mut app, "sub-kv-review-1", 100, 20);
-        assert!(text.contains("kv-review") && text.contains("sub-kv-review-1"), "{text}");
-        assert!(text.contains("5 tools · 0 req  Running · ⚠ looping ×5"), "{text}");
+        assert!(
+            text.contains("kv-review") && text.contains("sub-kv-review-1"),
+            "{text}"
+        );
+        assert!(
+            text.contains("5 tools · 0 req  Running · ⚠ looping ×5"),
+            "{text}"
+        );
     }
 
     /// `/agents` names where a child works: its worktree and branch, or the
@@ -28839,7 +29334,10 @@ mod tests {
             internal: false,
         });
         let text = agent_detail_text(&mut app, "sub-general-1", 120, 20);
-        assert!(text.contains("workspace ~/.jan/worktrees/jan-1/general-3f2a"), "{text}");
+        assert!(
+            text.contains("workspace ~/.jan/worktrees/jan-1/general-3f2a"),
+            "{text}"
+        );
         assert!(text.contains("jan/agent/general-3f2a"), "{text}");
     }
 
@@ -28913,7 +29411,10 @@ mod tests {
         assert!(transcript_text(&app).contains("\u{2022} Queueing collector \u{b7} phase 2\n"));
         app.apply(StreamEvent::SubagentPlan {
             pending: ["collector", "general"]
-                .map(|name| PendingSubagent { name: name.into(), phase: 2 })
+                .map(|name| PendingSubagent {
+                    name: name.into(),
+                    phase: 2,
+                })
                 .to_vec(),
         });
         start_subagent(&mut app, "sub-explore-1", "explore");
@@ -28939,13 +29440,26 @@ mod tests {
         assert!(!text.contains("Dispatched collector"), "{text}");
         assert!(!text.contains("Dispatched general"), "{text}");
         let block = subagent_text(&mut app, 100, now);
-        assert_eq!(block[0], " 1 subagent running \u{b7} 2 queued \u{b7} /agents to view or stop");
+        assert_eq!(
+            block[0],
+            " 1 subagent running \u{b7} 2 queued \u{b7} /agents to view or stop"
+        );
         // The plan announces its later phases before phase 0 starts, so
         // their panels come first.
-        assert!(block[1].ends_with("collector \u{b7} Queued \u{b7} phase 2"), "{block:?}");
-        assert!(block[3].contains("explore") && !block[3].contains("Queued"), "{block:?}");
+        assert!(
+            block[1].ends_with("collector \u{b7} Queued \u{b7} phase 2"),
+            "{block:?}"
+        );
+        assert!(
+            block[3].contains("explore") && !block[3].contains("Queued"),
+            "{block:?}"
+        );
         let items = agent_picker_items(&mut app.subagents, &[], &[], 128_000);
-        assert!(items[0].label.ends_with("Queued \u{b7} phase 2"), "{}", items[0].label);
+        assert!(
+            items[0].label.ends_with("Queued \u{b7} phase 2"),
+            "{}",
+            items[0].label
+        );
         assert!(items[2].label.contains("Running"), "{}", items[2].label);
         let header = super::agent_detail_header(&mut app.subagents[0], None, 128_000, 80);
         let header: String = header[1].spans.iter().map(|s| s.content.as_ref()).collect();
@@ -28960,7 +29474,11 @@ mod tests {
             error: Some("stopped by the parent agent before it started".into()),
         });
         let names: Vec<&str> = app.subagents.iter().map(|p| p.name.as_str()).collect();
-        assert_eq!(names, ["collector", "explore"], "only the stopped row is gone");
+        assert_eq!(
+            names,
+            ["collector", "explore"],
+            "only the stopped row is gone"
+        );
         let text = transcript_text(&app);
         assert!(
             text.contains("Finished general")
@@ -28976,7 +29494,10 @@ mod tests {
         });
         start_subagent(&mut app, "sub-collector-1", "collector");
         let block = subagent_text(&mut app, 100, now);
-        assert_eq!(block[0], " 1 subagent running \u{b7} /agents to view or stop");
+        assert_eq!(
+            block[0],
+            " 1 subagent running \u{b7} /agents to view or stop"
+        );
         assert!(!block[1].contains("Queued"), "{block:?}");
         assert_eq!(app.subagents[0].status(None), AgentStatus::Running);
     }
@@ -29024,8 +29545,12 @@ mod tests {
         app.apply(child(StreamEvent::Reasoning {
             text: "Counting needs a shell.".into(),
         }));
-        app.apply(child(StreamEvent::Token { text: "Let me run ".into() }));
-        app.apply(child(StreamEvent::Token { text: "the command.".into() }));
+        app.apply(child(StreamEvent::Token {
+            text: "Let me run ".into(),
+        }));
+        app.apply(child(StreamEvent::Token {
+            text: "the command.".into(),
+        }));
         app.apply(child(StreamEvent::ToolCall {
             id: "c1".into(),
             name: "bash".into(),
@@ -29048,7 +29573,9 @@ mod tests {
             is_error: true,
             diff: None,
         }));
-        app.apply(child(StreamEvent::Token { text: "All done.".into() }));
+        app.apply(child(StreamEvent::Token {
+            text: "All done.".into(),
+        }));
         app
     }
 
@@ -29070,9 +29597,9 @@ mod tests {
         ];
         let mut at = 0;
         for want in order {
-            let found = text[at..].find(want).unwrap_or_else(|| {
-                panic!("{want:?} missing or out of order in:\n{text}")
-            });
+            let found = text[at..]
+                .find(want)
+                .unwrap_or_else(|| panic!("{want:?} missing or out of order in:\n{text}"));
             at += found + want.len();
         }
         // The rows are the main transcript's own, so the outcome is still the
@@ -29151,7 +29678,12 @@ mod tests {
         assert!(app.subagents.is_empty(), "the live panel is gone");
         let items = {
             let app = &mut *app;
-            agent_picker_items(&mut app.subagents, &app.transcript.subagent_blocks, &[], 200_000)
+            agent_picker_items(
+                &mut app.subagents,
+                &app.transcript.subagent_blocks,
+                &[],
+                200_000,
+            )
         };
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].value, "sub-counter-1");
@@ -29161,7 +29693,10 @@ mod tests {
             items[0].label
         );
         let text = agent_detail_text(&mut app, "sub-counter-1", 100, 40);
-        assert!(text.contains("Completed - All done."), "the header says so: {text}");
+        assert!(
+            text.contains("Completed - All done."),
+            "the header says so: {text}"
+        );
         assert!(
             text.contains("• All done."),
             "the run is still there: {text}"
@@ -29184,8 +29719,9 @@ mod tests {
         let rows = render_rows(&mut app, 100, 40);
         let screen = rows.join("\n");
         assert!(
-            rows.windows(2).any(|w| w[0].trim_end() == "• Finished counter · 2 tools · 0s"
-                && w[1].trim_end() == "  └ Completed - All done."),
+            rows.windows(2)
+                .any(|w| w[0].trim_end() == "• Finished counter · 2 tools · 0s"
+                    && w[1].trim_end() == "  └ Completed - All done."),
             "{screen}"
         );
         assert!(screen.contains("    ┊ Thought"), "{screen}");
@@ -29223,7 +29759,10 @@ mod tests {
         });
         open_agents_picker(&mut app);
         press(&mut app, KeyCode::Enter, KeyModifiers::NONE).await;
-        assert!(app.blocking_dock().is_none(), "no dock: the field itself is live");
+        assert!(
+            app.blocking_dock().is_none(),
+            "no dock: the field itself is live"
+        );
 
         type_key_chars(&mut app, "also say BANANA").await;
         assert_eq!(app.input, "also say BANANA");
@@ -29245,9 +29784,19 @@ mod tests {
         // The sender's transcript shows it once, as sent; the child's run
         // shows it once the child takes it.
         let sent = "\u{2022} Message to counter\n  \u{2514} also say BANANA";
-        assert!(transcript_text(&app).contains(sent), "{}", transcript_text(&app));
+        assert!(
+            transcript_text(&app).contains(sent),
+            "{}",
+            transcript_text(&app)
+        );
         let child = |app: &App| -> String {
-            app.subagents[0].transcript.rows.iter().map(row_text).collect::<Vec<_>>().join("\n")
+            app.subagents[0]
+                .transcript
+                .rows
+                .iter()
+                .map(row_text)
+                .collect::<Vec<_>>()
+                .join("\n")
         };
         assert!(!child(&app).contains("BANANA"), "{}", child(&app));
 
@@ -29263,7 +29812,10 @@ mod tests {
             },
         );
         let seen = child(&app);
-        assert!(seen.contains("\u{2022} Message from main\n  \u{2514} also say BANANA"), "{seen}");
+        assert!(
+            seen.contains("\u{2022} Message from main\n  \u{2514} also say BANANA"),
+            "{seen}"
+        );
         let parent = transcript_text(&app);
         assert_eq!(parent.matches("BANANA").count(), 1, "{parent}");
     }
@@ -29285,7 +29837,10 @@ mod tests {
             Some(PickerKind::AgentDetail),
             "q does not leave the detail"
         );
-        assert!(!child_is_finished(&app.subagent_set, "sub-counter-1"), "x typed");
+        assert!(
+            !child_is_finished(&app.subagent_set, "sub-counter-1"),
+            "x typed"
+        );
         press(&mut app, KeyCode::Char('x'), KeyModifiers::CONTROL).await;
         assert!(child_is_finished(&app.subagent_set, "sub-counter-1"));
         assert_eq!(app.input, "mxjkq", "the stop leaves the draft alone");
@@ -29327,7 +29882,9 @@ mod tests {
             &mut app,
             "sub-counter-1",
             "counter",
-            StreamEvent::Token { text: " Now half a sent".into() },
+            StreamEvent::Token {
+                text: " Now half a sent".into(),
+            },
         );
         assert!(app.animating(), "a live child keeps the frame gate drawing");
         let after = render_rows(&mut app, 100, 30).join("\n");
@@ -29353,7 +29910,10 @@ mod tests {
         route_paste_event(&mut app, Event::Paste("pasted".into()));
         assert!(app.input.is_empty(), "{:?}", app.input);
         press(&mut app, KeyCode::Esc, KeyModifiers::NONE).await;
-        assert_eq!(app.picker.as_ref().map(|p| p.kind), Some(PickerKind::Agents));
+        assert_eq!(
+            app.picker.as_ref().map(|p| p.kind),
+            Some(PickerKind::Agents)
+        );
     }
 
     /// `counter`, live in the registry and on screen, with `/agents` open on
@@ -29369,7 +29929,10 @@ mod tests {
         start_subagent(app, "sub-counter-1", "counter");
         open_agents_picker(app);
         press(app, KeyCode::Enter, KeyModifiers::NONE).await;
-        assert_eq!(app.picker.as_ref().map(|p| p.kind), Some(PickerKind::AgentDetail));
+        assert_eq!(
+            app.picker.as_ref().map(|p| p.kind),
+            Some(PickerKind::AgentDetail)
+        );
         inbox
     }
 
@@ -29424,13 +29987,27 @@ mod tests {
         child_permission(&mut app, "p1", "rm -rf build");
 
         for ch in "also".chars() {
-            press_routed(&mut app, &asks, &perms, KeyCode::Char(ch), KeyModifiers::NONE).await;
+            press_routed(
+                &mut app,
+                &asks,
+                &perms,
+                KeyCode::Char(ch),
+                KeyModifiers::NONE,
+            )
+            .await;
         }
         press_routed(&mut app, &asks, &perms, KeyCode::Enter, KeyModifiers::NONE).await;
         assert_eq!(app.pending_queue.len(), 1, "nothing answered the prompt");
         assert!(decision.try_recv().is_err(), "no decision was sent");
-        assert!(app.input.is_empty(), "nor did the letters type: {:?}", app.input);
-        assert_eq!(app.picker.as_ref().map(|p| p.kind), Some(PickerKind::AgentDetail));
+        assert!(
+            app.input.is_empty(),
+            "nor did the letters type: {:?}",
+            app.input
+        );
+        assert_eq!(
+            app.picker.as_ref().map(|p| p.kind),
+            Some(PickerKind::AgentDetail)
+        );
         let screen = render_rows(&mut app, 100, 30).join("\n");
         assert!(screen.contains("permission required"), "{screen}");
         assert!(screen.contains("rm -rf build"), "{screen}");
@@ -29442,8 +30019,14 @@ mod tests {
         let keys = [KeyCode::Down, KeyCode::Up, KeyCode::Enter];
         press_detail(&mut app, &asks, &perms, &keys, true).await;
         assert!(app.pending_queue.is_empty());
-        assert_eq!(decision.try_recv().unwrap(), PermissionDecision::AllowAlways);
-        assert_eq!(app.picker.as_ref().map(|p| p.kind), Some(PickerKind::AgentDetail));
+        assert_eq!(
+            decision.try_recv().unwrap(),
+            PermissionDecision::AllowAlways
+        );
+        assert_eq!(
+            app.picker.as_ref().map(|p| p.kind),
+            Some(PickerKind::AgentDetail)
+        );
     }
 
     /// The same for an `ask`: drawn over the detail, deaf to typing, and
@@ -29462,7 +30045,14 @@ mod tests {
         });
 
         for ch in "also".chars() {
-            press_routed(&mut app, &asks, &perms, KeyCode::Char(ch), KeyModifiers::NONE).await;
+            press_routed(
+                &mut app,
+                &asks,
+                &perms,
+                KeyCode::Char(ch),
+                KeyModifiers::NONE,
+            )
+            .await;
         }
         press_routed(&mut app, &asks, &perms, KeyCode::Enter, KeyModifiers::NONE).await;
         route_paste_event(&mut app, Event::Paste("pasted".into()));
@@ -29478,7 +30068,10 @@ mod tests {
         press_detail(&mut app, &asks, &perms, &keys, true).await;
         assert!(app.ask_queue.is_empty());
         assert_eq!(answer.await.unwrap().unwrap()[0].selected, vec!["Large"]);
-        assert_eq!(app.picker.as_ref().map(|p| p.kind), Some(PickerKind::AgentDetail));
+        assert_eq!(
+            app.picker.as_ref().map(|p| p.kind),
+            Some(PickerKind::AgentDetail)
+        );
     }
 
     /// Left/Right edit the draft over the detail: they neither arm the ask
@@ -29501,7 +30094,11 @@ mod tests {
             press_routed(&mut app, &asks, &perms, KeyCode::Left, KeyModifiers::NONE).await;
             press_routed(&mut app, &asks, &perms, arrow, KeyModifiers::NONE).await;
             press_routed(&mut app, &asks, &perms, KeyCode::Enter, KeyModifiers::NONE).await;
-            assert_eq!(app.ask_queue.len(), 1, "{arrow:?} then Enter answered the ask");
+            assert_eq!(
+                app.ask_queue.len(),
+                1,
+                "{arrow:?} then Enter answered the ask"
+            );
             let ask = &app.ask_queue[0];
             assert!(!ask.picked, "{arrow:?} armed the ask");
             assert_eq!(ask.question_index, 0, "{arrow:?} switched the question");
@@ -29528,11 +30125,20 @@ mod tests {
         child_permission(&mut app, "p1", "rm -rf build");
         let marked = |app: &mut App, label: &str| {
             let mark = format!("{}{label}", super::SELECT_MARK);
-            render_rows(app, 100, 30).iter().any(|row| row.contains(&mark))
+            render_rows(app, 100, 30)
+                .iter()
+                .any(|row| row.contains(&mark))
         };
-        assert!(!marked(&mut app, "Allow once"), "an unarmed prompt marks nothing");
+        assert!(
+            !marked(&mut app, "Allow once"),
+            "an unarmed prompt marks nothing"
+        );
         assert!(!marked(&mut app, "Deny"), "an unarmed prompt marks nothing");
-        assert!(!footer_text(&app).contains("Enter"), "{}", footer_text(&app));
+        assert!(
+            !footer_text(&app).contains("Enter"),
+            "{}",
+            footer_text(&app)
+        );
 
         settle_prompt(&mut app);
         press_detail(&mut app, &asks, &perms, &[KeyCode::Down], true).await;
@@ -29548,7 +30154,10 @@ mod tests {
             request: ask_request(false, false),
             timeout_secs: None,
         });
-        assert!(!marked(&mut app, "\u{25cb} Small"), "an unarmed ask marks nothing");
+        assert!(
+            !marked(&mut app, "\u{25cb} Small"),
+            "an unarmed ask marks nothing"
+        );
         settle_prompt(&mut app);
         press_detail(&mut app, &asks, &perms, &[KeyCode::Down], true).await;
         assert!(marked(&mut app, "\u{25cb} Other"), "armed, on Other");
@@ -29606,10 +30215,28 @@ mod tests {
             perms.lock().await.insert("p1".to_string(), tx);
             child_permission(&mut app, "p1", "rm -rf build");
             settle_prompt(&mut app);
-            press_detail(&mut app, &asks, &perms, &[arrow, arrow, KeyCode::Enter], false).await;
-            assert_eq!(app.pending_queue.len(), 1, "{arrow:?} {arrow:?} Enter answered");
-            assert!(decision.try_recv().is_err(), "{arrow:?} {arrow:?} Enter decided");
-            assert!(!footer_text(&app).contains("Enter"), "{}", footer_text(&app));
+            press_detail(
+                &mut app,
+                &asks,
+                &perms,
+                &[arrow, arrow, KeyCode::Enter],
+                false,
+            )
+            .await;
+            assert_eq!(
+                app.pending_queue.len(),
+                1,
+                "{arrow:?} {arrow:?} Enter answered"
+            );
+            assert!(
+                decision.try_recv().is_err(),
+                "{arrow:?} {arrow:?} Enter decided"
+            );
+            assert!(
+                !footer_text(&app).contains("Enter"),
+                "{}",
+                footer_text(&app)
+            );
 
             // The same for an ask: neither option 0 nor the last is chosen.
             app.pending_queue.clear();
@@ -29620,11 +30247,29 @@ mod tests {
                 timeout_secs: None,
             });
             settle_prompt(&mut app);
-            press_detail(&mut app, &asks, &perms, &[arrow, arrow, KeyCode::Enter], false).await;
-            assert_eq!(app.ask_queue.len(), 1, "{arrow:?} {arrow:?} Enter answered the ask");
+            press_detail(
+                &mut app,
+                &asks,
+                &perms,
+                &[arrow, arrow, KeyCode::Enter],
+                false,
+            )
+            .await;
+            assert_eq!(
+                app.ask_queue.len(),
+                1,
+                "{arrow:?} {arrow:?} Enter answered the ask"
+            );
             let ask = &app.ask_queue[0];
-            assert!(ask.answers[0].selected.is_empty(), "{arrow:?}: {:?}", ask.answers);
-            assert!(!ask.editing_custom, "{arrow:?} {arrow:?} Enter opened Other");
+            assert!(
+                ask.answers[0].selected.is_empty(),
+                "{arrow:?}: {:?}",
+                ask.answers
+            );
+            assert!(
+                !ask.editing_custom,
+                "{arrow:?} {arrow:?} Enter opened Other"
+            );
         }
     }
 
@@ -29654,7 +30299,11 @@ mod tests {
             assert!(footer_text(&app).contains("Enter"), "{}", footer_text(&app));
             press_routed(&mut app, &asks, &perms, KeyCode::Enter, KeyModifiers::NONE).await;
             let got = decision.try_recv();
-            assert_eq!(got.ok(), Some(expected), "{arrow:?} {arrow:?} paused={paused}");
+            assert_eq!(
+                got.ok(),
+                Some(expected),
+                "{arrow:?} {arrow:?} paused={paused}"
+            );
         }
 
         // An ask has Small, Large, Other: Up Up a pause apart lands on Large;
@@ -29709,9 +30358,23 @@ mod tests {
             timeout_secs: None,
         });
         settle_prompt(&mut app);
-        press_detail(&mut app, &asks, &perms, &[KeyCode::Down, KeyCode::Enter], false).await;
+        press_detail(
+            &mut app,
+            &asks,
+            &perms,
+            &[KeyCode::Down, KeyCode::Enter],
+            false,
+        )
+        .await;
         for ch in "next message".chars() {
-            press_routed(&mut app, &asks, &perms, KeyCode::Char(ch), KeyModifiers::NONE).await;
+            press_routed(
+                &mut app,
+                &asks,
+                &perms,
+                KeyCode::Char(ch),
+                KeyModifiers::NONE,
+            )
+            .await;
         }
         press_routed(&mut app, &asks, &perms, KeyCode::Enter, KeyModifiers::NONE).await;
         assert_eq!(app.ask_queue.len(), 1, "the typed message answered the ask");
@@ -29721,14 +30384,24 @@ mod tests {
 
         settle_prompt(&mut app);
         press_routed(&mut app, &asks, &perms, KeyCode::Enter, KeyModifiers::NONE).await;
-        assert!(app.ask_queue[0].editing_custom, "a paused Enter on Other opens it");
+        assert!(
+            app.ask_queue[0].editing_custom,
+            "a paused Enter on Other opens it"
+        );
         let screen = render_rows(&mut app, 100, 30).join("\n");
         assert!(screen.contains("your answer"), "{screen}");
-        assert!(footer_text(&app).contains("Esc options"), "{}", footer_text(&app));
+        assert!(
+            footer_text(&app).contains("Esc options"),
+            "{}",
+            footer_text(&app)
+        );
         press_routed(&mut app, &asks, &perms, KeyCode::Esc, KeyModifiers::NONE).await;
         assert!(!app.ask_queue[0].editing_custom, "Esc closes the field");
         assert_eq!(app.ask_queue.len(), 1);
-        assert_eq!(app.picker.as_ref().map(|p| p.kind), Some(PickerKind::AgentDetail));
+        assert_eq!(
+            app.picker.as_ref().map(|p| p.kind),
+            Some(PickerKind::AgentDetail)
+        );
     }
 
     /// Answering question 1 over the detail does not leave question 2 armed:
@@ -29750,10 +30423,21 @@ mod tests {
         press_detail(&mut app, &asks, &perms, &keys, true).await;
         assert_eq!(app.ask_queue[0].answers[0].selected, vec!["Large"]);
         assert_eq!(app.ask_queue[0].question_index, 1);
-        press_detail(&mut app, &asks, &perms, &[KeyCode::Enter, KeyCode::Enter], true).await;
+        press_detail(
+            &mut app,
+            &asks,
+            &perms,
+            &[KeyCode::Enter, KeyCode::Enter],
+            true,
+        )
+        .await;
         assert_eq!(app.ask_queue.len(), 1, "question 2 was answered unarmed");
         assert!(app.ask_queue[0].answers[1].selected.is_empty());
-        assert!(!footer_text(&app).contains("Enter"), "{}", footer_text(&app));
+        assert!(
+            !footer_text(&app).contains("Enter"),
+            "{}",
+            footer_text(&app)
+        );
     }
 
     /// `by` passes for the prompt on screen, without sleeping: its pause and
@@ -29762,7 +30446,13 @@ mod tests {
         let back = |at: Instant| at.checked_sub(by).expect("monotonic clock this far back");
         let pause = match app.ask_queue.front_mut() {
             Some(ask) => &mut ask.pause,
-            None => &mut app.pending_queue.front_mut().expect("a prompt on screen").pause,
+            None => {
+                &mut app
+                    .pending_queue
+                    .front_mut()
+                    .expect("a prompt on screen")
+                    .pause
+            }
         };
         pause.until = pause.until.map(back);
         pause.last_key = pause.last_key.map(|(code, at)| (code, back(at)));
@@ -29812,10 +30502,17 @@ mod tests {
                 hold_key(&mut app, &asks, &perms, arrow, delay).await;
                 let pending = &app.pending_queue[0];
                 assert!(pending.picked, "{arrow:?} held {delay:?} did not arm");
-                assert_eq!(pending.selected, 2, "{arrow:?} held {delay:?} moved off Deny");
+                assert_eq!(
+                    pending.selected, 2,
+                    "{arrow:?} held {delay:?} moved off Deny"
+                );
                 press_routed(&mut app, &asks, &perms, KeyCode::Enter, KeyModifiers::NONE).await;
                 let got = decision.try_recv().ok();
-                assert_eq!(got, Some(PermissionDecision::Deny), "{arrow:?} held {delay:?}");
+                assert_eq!(
+                    got,
+                    Some(PermissionDecision::Deny),
+                    "{arrow:?} held {delay:?}"
+                );
 
                 let (request_id, _answer) = crate::core::agent::interaction::register(&asks).await;
                 app.apply(StreamEvent::AskRequest {
@@ -29825,11 +30522,21 @@ mod tests {
                 });
                 settle_prompt(&mut app);
                 hold_key(&mut app, &asks, &perms, arrow, delay).await;
-                assert_eq!(app.ask_queue[0].selected, 2, "{arrow:?} held {delay:?} left Other");
+                assert_eq!(
+                    app.ask_queue[0].selected, 2,
+                    "{arrow:?} held {delay:?} left Other"
+                );
                 press_routed(&mut app, &asks, &perms, KeyCode::Enter, KeyModifiers::NONE).await;
-                assert_eq!(app.ask_queue.len(), 1, "{arrow:?} held {delay:?} answered the ask");
+                assert_eq!(
+                    app.ask_queue.len(),
+                    1,
+                    "{arrow:?} held {delay:?} answered the ask"
+                );
                 assert!(app.ask_queue[0].answers[0].selected.is_empty());
-                assert!(app.ask_queue[0].editing_custom, "Enter on Other opens the field");
+                assert!(
+                    app.ask_queue[0].editing_custom,
+                    "Enter on Other opens the field"
+                );
             }
         }
     }
@@ -29839,9 +30546,21 @@ mod tests {
     #[tokio::test]
     async fn distinct_presses_a_pause_apart_over_the_detail_still_move() {
         let cases = [
-            ([KeyCode::Up, KeyCode::Up], HELD_KEY_WINDOW, PermissionDecision::AllowAlways),
-            ([KeyCode::Down, KeyCode::Up], PROMPT_PAUSE, PermissionDecision::AllowAlways),
-            ([KeyCode::Up, KeyCode::Up], PROMPT_PAUSE, PermissionDecision::Deny),
+            (
+                [KeyCode::Up, KeyCode::Up],
+                HELD_KEY_WINDOW,
+                PermissionDecision::AllowAlways,
+            ),
+            (
+                [KeyCode::Down, KeyCode::Up],
+                PROMPT_PAUSE,
+                PermissionDecision::AllowAlways,
+            ),
+            (
+                [KeyCode::Up, KeyCode::Up],
+                PROMPT_PAUSE,
+                PermissionDecision::Deny,
+            ),
         ];
         for (keys, gap, expected) in cases {
             let mut app = test_app();
@@ -29857,7 +30576,11 @@ mod tests {
                 elapse(&mut app, gap);
             }
             press_routed(&mut app, &asks, &perms, KeyCode::Enter, KeyModifiers::NONE).await;
-            assert_eq!(decision.try_recv().ok(), Some(expected), "{keys:?} {gap:?} apart");
+            assert_eq!(
+                decision.try_recv().ok(),
+                Some(expected),
+                "{keys:?} {gap:?} apart"
+            );
         }
     }
 
@@ -29896,7 +30619,11 @@ mod tests {
                 elapse(&mut app, gap);
             }
             press_routed(&mut app, &asks, &perms, KeyCode::Enter, KeyModifiers::NONE).await;
-            assert_eq!(decision.try_recv().ok(), Some(expected), "{keys:?} {gap:?} apart");
+            assert_eq!(
+                decision.try_recv().ok(),
+                Some(expected),
+                "{keys:?} {gap:?} apart"
+            );
         }
 
         // An ask (Small, Large, Other): the slow held Up stops on Large.
@@ -29948,15 +30675,25 @@ mod tests {
         press_detail(&mut app, &asks, &perms, &keys, true).await;
         assert_eq!(answer.await.unwrap().unwrap()[0].selected, vec!["Large"]);
         press_routed(&mut app, &asks, &perms, KeyCode::Enter, KeyModifiers::NONE).await;
-        assert!(decision.try_recv().is_err(), "the reflex Enter confirmed the request");
+        assert!(
+            decision.try_recv().is_err(),
+            "the reflex Enter confirmed the request"
+        );
 
         // Drawn again, it still has to be armed after its pause, on Deny.
         render_rows(&mut app, 100, 30);
         let pending = &app.pending_queue[0];
         assert!(!pending.picked, "the uncovered request is still armed");
-        assert!(pending.pause.until.is_some_and(|until| until > Instant::now()));
+        assert!(pending
+            .pause
+            .until
+            .is_some_and(|until| until > Instant::now()));
         settle_prompt(&mut app);
-        assert!(!footer_text(&app).contains("Enter"), "{}", footer_text(&app));
+        assert!(
+            !footer_text(&app).contains("Enter"),
+            "{}",
+            footer_text(&app)
+        );
         press_routed(&mut app, &asks, &perms, KeyCode::Enter, KeyModifiers::NONE).await;
         assert!(decision.try_recv().is_err(), "an unarmed Enter decided");
     }
@@ -29974,7 +30711,9 @@ mod tests {
         };
         let marks_any = |app: &mut App| {
             let mark = super::SELECT_MARK;
-            render_rows(app, 100, 30).iter().any(|row| row.contains(mark))
+            render_rows(app, 100, 30)
+                .iter()
+                .any(|row| row.contains(mark))
         };
         let mut app = test_app();
         start_subagent(&mut app, "sub-counter-1", "counter");
@@ -29990,11 +30729,21 @@ mod tests {
 
         open_detail(&mut app);
         assert!(!marks_any(&mut app), "the moved prompt is still armed");
-        assert!(!app.pending_queue[0].picked, "the moved prompt is still armed");
+        assert!(
+            !app.pending_queue[0].picked,
+            "the moved prompt is still armed"
+        );
         settle_prompt(&mut app);
-        assert!(!footer_text(&app).contains("Enter"), "{}", footer_text(&app));
+        assert!(
+            !footer_text(&app).contains("Enter"),
+            "{}",
+            footer_text(&app)
+        );
         press_routed(&mut app, &asks, &perms, KeyCode::Enter, KeyModifiers::NONE).await;
-        assert!(decision.try_recv().is_err(), "Enter confirmed the main view's arming");
+        assert!(
+            decision.try_recv().is_err(),
+            "Enter confirmed the main view's arming"
+        );
         assert_eq!(app.pending_queue.len(), 1);
 
         // The same for an ask armed in the main view.
@@ -30008,7 +30757,10 @@ mod tests {
         });
         render_rows(&mut app, 100, 30);
         press_routed(&mut app, &asks, &perms, KeyCode::Down, KeyModifiers::NONE).await;
-        assert!(app.ask_queue[0].picked, "Down arms the ask in the main view");
+        assert!(
+            app.ask_queue[0].picked,
+            "Down arms the ask in the main view"
+        );
         open_detail(&mut app);
         assert!(!marks_any(&mut app), "the moved ask is still armed");
         assert!(!app.ask_queue[0].picked, "the moved ask is still armed");
@@ -30043,7 +30795,14 @@ mod tests {
             app.agent_detail_scroll = 0;
             press_routed(&mut app, &asks, &perms, KeyCode::PageUp, KeyModifiers::NONE).await;
             assert_eq!(app.agent_detail_scroll, 10, "PgUp under the {prompt}");
-            press_routed(&mut app, &asks, &perms, KeyCode::PageDown, KeyModifiers::NONE).await;
+            press_routed(
+                &mut app,
+                &asks,
+                &perms,
+                KeyCode::PageDown,
+                KeyModifiers::NONE,
+            )
+            .await;
             assert_eq!(app.agent_detail_scroll, 0, "PgDn under the {prompt}");
             press_routed(&mut app, &asks, &perms, KeyCode::Home, KeyModifiers::NONE).await;
             assert_eq!(app.agent_detail_scroll, u16::MAX, "Home under the {prompt}");
@@ -30058,7 +30817,10 @@ mod tests {
         assert_eq!(app.pending_queue.len(), 1);
         assert_eq!(app.ask_queue.len(), 1);
         assert!(decision.try_recv().is_err());
-        assert_eq!(app.picker.as_ref().map(|p| p.kind), Some(PickerKind::AgentDetail));
+        assert_eq!(
+            app.picker.as_ref().map(|p| p.kind),
+            Some(PickerKind::AgentDetail)
+        );
     }
 
     /// A draft kept under a prompt says why Enter will not send it.
@@ -30082,11 +30844,18 @@ mod tests {
         let mut app = test_app();
         counter_detail(&mut app).await;
         app.status = Status::Running;
-        assert!(footer_text(&app).contains("^C close"), "{}", footer_text(&app));
+        assert!(
+            footer_text(&app).contains("^C close"),
+            "{}",
+            footer_text(&app)
+        );
         type_key_chars(&mut app, "draft").await;
         press(&mut app, KeyCode::Char('c'), KeyModifiers::CONTROL).await;
         assert!(app.input.is_empty());
-        assert_eq!(app.picker.as_ref().map(|p| p.kind), Some(PickerKind::AgentDetail));
+        assert_eq!(
+            app.picker.as_ref().map(|p| p.kind),
+            Some(PickerKind::AgentDetail)
+        );
         press(&mut app, KeyCode::Char('c'), KeyModifiers::CONTROL).await;
         assert!(app.picker.is_none(), "the empty field closes the inspector");
         assert_eq!(app.status, Status::Running, "the main run goes on");
@@ -30119,7 +30888,11 @@ mod tests {
             type_key_chars(&mut app, text).await;
             press(&mut app, KeyCode::Enter, KeyModifiers::NONE).await;
         }
-        assert!(screen(&mut app).contains("Pending (2)"), "{}", screen(&mut app));
+        assert!(
+            screen(&mut app).contains("Pending (2)"),
+            "{}",
+            screen(&mut app)
+        );
         for text in ["one", "two"] {
             subagent_event(
                 &mut app,
@@ -30132,10 +30905,18 @@ mod tests {
                 },
             );
             if text == "one" {
-                assert!(screen(&mut app).contains("Pending (1)"), "{}", screen(&mut app));
+                assert!(
+                    screen(&mut app).contains("Pending (1)"),
+                    "{}",
+                    screen(&mut app)
+                );
             }
         }
-        assert!(!screen(&mut app).contains("Pending ("), "{}", screen(&mut app));
+        assert!(
+            !screen(&mut app).contains("Pending ("),
+            "{}",
+            screen(&mut app)
+        );
     }
 
     /// A live child's field takes a paste like the main composer does.
@@ -30192,7 +30973,11 @@ mod tests {
         press(&mut app, KeyCode::Esc, KeyModifiers::NONE).await;
         assert!(app.picker.is_none());
         press(&mut app, KeyCode::Up, KeyModifiers::NONE).await;
-        assert!(app.input.is_empty(), "a steer is not main recall: {:?}", app.input);
+        assert!(
+            app.input.is_empty(),
+            "a steer is not main recall: {:?}",
+            app.input
+        );
         assert_eq!(app.scrollback, 1, "with nothing to recall, Up scrolls");
     }
 
@@ -30234,7 +31019,10 @@ mod tests {
                 },
             ])),
         );
-        assert_eq!(app.picker.as_ref().map(|p| p.kind), Some(PickerKind::PluginSelect));
+        assert_eq!(
+            app.picker.as_ref().map(|p| p.kind),
+            Some(PickerKind::PluginSelect)
+        );
         press(&mut app, KeyCode::Esc, KeyModifiers::NONE).await;
         assert!(app.picker.is_none());
         assert_eq!(app.input, "main draft");
@@ -30251,8 +31039,14 @@ mod tests {
         type_key_chars(&mut app, "/clear").await;
         press(&mut app, KeyCode::Enter, KeyModifiers::NONE).await;
         assert_eq!(inbox.drain().1, vec!["/clear".to_string()]);
-        assert!(transcript_text(&app).contains("keep me"), "nothing was cleared");
-        assert_eq!(app.picker.as_ref().map(|p| p.kind), Some(PickerKind::AgentDetail));
+        assert!(
+            transcript_text(&app).contains("keep me"),
+            "nothing was cleared"
+        );
+        assert_eq!(
+            app.picker.as_ref().map(|p| p.kind),
+            Some(PickerKind::AgentDetail)
+        );
     }
 
     /// The registry marks the child finished before its end reaches the
@@ -30267,7 +31061,11 @@ mod tests {
         press(&mut app, KeyCode::Enter, KeyModifiers::NONE).await;
         assert_eq!(app.input, "late", "the draft is kept");
         assert_eq!(app.subagents[0].steers_pending, 0);
-        assert!(!transcript_text(&app).contains("Message to counter"), "{}", transcript_text(&app));
+        assert!(
+            !transcript_text(&app).contains("Message to counter"),
+            "{}",
+            transcript_text(&app)
+        );
         assert!(inbox.drain().0.is_empty());
         let screen = render_rows(&mut app, 100, 30).join("\n");
         assert!(screen.contains("already finished"), "{screen}");
@@ -30301,7 +31099,10 @@ mod tests {
         press(&mut app, KeyCode::Enter, KeyModifiers::NONE).await;
         assert_eq!(app.input, "more");
         let child = &app.subagents[0].transcript;
-        assert!(child.tool_group.is_some(), "the running group is still open");
+        assert!(
+            child.tool_group.is_some(),
+            "the running group is still open"
+        );
         assert_eq!(child.rows.len(), rows, "nothing added to the child's run");
         assert_eq!(app.agent_detail_scroll, 2, "the view did not move");
         let screen = render_rows(&mut app, 100, 30).join("\n");
@@ -30353,7 +31154,9 @@ mod tests {
             is_error: false,
             diff: None,
         });
-        app.apply(StreamEvent::Token { text: "Asked it to narrow.".into() });
+        app.apply(StreamEvent::Token {
+            text: "Asked it to narrow.".into(),
+        });
         app.transcript.settle(false);
         let at_call = transcript_text(&app);
         let sent = "\u{2022} Message to debug\n  \u{2514} Narrow it to the parser.";
@@ -30364,19 +31167,37 @@ mod tests {
             "in call order: {at_call}"
         );
         // The child takes it at its next boundary, after the turn ended.
-        subagent_event(&mut app, "sub-debug-1", "debug", StreamEvent::AgentMessage {
-            from: MAIN_AGENT.into(),
-            to: "debug".into(),
-            text: "Narrow it to the parser.\nSkip the lexer.".into(),
-        });
-        assert_eq!(transcript_text(&app), at_call, "nothing is appended on delivery");
+        subagent_event(
+            &mut app,
+            "sub-debug-1",
+            "debug",
+            StreamEvent::AgentMessage {
+                from: MAIN_AGENT.into(),
+                to: "debug".into(),
+                text: "Narrow it to the parser.\nSkip the lexer.".into(),
+            },
+        );
+        assert_eq!(
+            transcript_text(&app),
+            at_call,
+            "nothing is appended on delivery"
+        );
         // The child writes back: nothing at its call, one entry at delivery.
-        subagent_event(&mut app, "sub-debug-1", "debug", StreamEvent::ToolCall {
-            id: "c1".into(),
-            name: "message_main_agent".into(),
-            args: json!({ "message": "Found it in parse_command." }),
-        });
-        assert!(!transcript_text(&app).contains("Found it"), "{}", transcript_text(&app));
+        subagent_event(
+            &mut app,
+            "sub-debug-1",
+            "debug",
+            StreamEvent::ToolCall {
+                id: "c1".into(),
+                name: "message_main_agent".into(),
+                args: json!({ "message": "Found it in parse_command." }),
+            },
+        );
+        assert!(
+            !transcript_text(&app).contains("Found it"),
+            "{}",
+            transcript_text(&app)
+        );
         app.apply(StreamEvent::AgentMessage {
             from: "debug".into(),
             to: MAIN_AGENT.into(),
@@ -30386,7 +31207,12 @@ mod tests {
         let got = "\u{2022} Message from debug\n  \u{2514} Found it in parse_command.";
         assert_eq!(both.matches("Found it").count(), 1, "{both}");
         assert!(both.contains(got), "{both}");
-        let child: String = app.subagents[0].transcript.rows.iter().map(row_text).collect();
+        let child: String = app.subagents[0]
+            .transcript
+            .rows
+            .iter()
+            .map(row_text)
+            .collect();
         assert!(child.contains("\u{2022} Message to main"), "{child}");
         assert!(child.contains("\u{2022} Message from main"), "{child}");
         let mut resumed = test_app();
@@ -30394,7 +31220,10 @@ mod tests {
         resumed.transcript.settle(false);
         let replayed = transcript_text(&resumed);
         assert_eq!(replayed.matches("Narrow it").count(), 1, "{replayed}");
-        assert!(replayed.contains(sent) && replayed.contains(got), "{replayed}");
+        assert!(
+            replayed.contains(sent) && replayed.contains(got),
+            "{replayed}"
+        );
         assert!(!replayed.contains("Messaged"), "{replayed}");
     }
 
@@ -30411,21 +31240,37 @@ mod tests {
             workspace: None,
             internal: false,
         });
-        subagent_event(&mut app, "sub-debug-1", "debug", StreamEvent::ToolCall {
-            id: "c1".into(),
-            name: "message_main_agent".into(),
-            args: json!({ "message": "over the cap" }),
-        });
-        subagent_event(&mut app, "sub-debug-1", "debug", StreamEvent::ToolResult {
-            id: "c1".into(),
-            content: "ERROR: this subagent has already sent 20 messages".into(),
-            is_error: true,
-            diff: None,
-        });
+        subagent_event(
+            &mut app,
+            "sub-debug-1",
+            "debug",
+            StreamEvent::ToolCall {
+                id: "c1".into(),
+                name: "message_main_agent".into(),
+                args: json!({ "message": "over the cap" }),
+            },
+        );
+        subagent_event(
+            &mut app,
+            "sub-debug-1",
+            "debug",
+            StreamEvent::ToolResult {
+                id: "c1".into(),
+                content: "ERROR: this subagent has already sent 20 messages".into(),
+                is_error: true,
+                diff: None,
+            },
+        );
         let main = transcript_text(&app);
-        assert!(!main.contains("over the cap") && !main.contains("Message from"), "{main}");
         assert!(
-            !app.transcript.display_log.iter().any(|e| matches!(e, DisplayEntry::AgentMessage { .. })),
+            !main.contains("over the cap") && !main.contains("Message from"),
+            "{main}"
+        );
+        assert!(
+            !app.transcript
+                .display_log
+                .iter()
+                .any(|e| matches!(e, DisplayEntry::AgentMessage { .. })),
             "nor does its record"
         );
     }
@@ -30443,17 +31288,28 @@ mod tests {
             workspace: None,
             internal: false,
         });
-        app.apply(StreamEvent::Token { text: "```rust
+        app.apply(StreamEvent::Token {
+            text: "```rust
 fn a() {}
-".into() });
-        subagent_event(&mut app, "sub-debug-1", "debug", StreamEvent::ToolCall {
-            id: "c1".into(),
-            name: "message_main_agent".into(),
-            args: json!({ "message": "found it" }),
+"
+            .into(),
         });
-        app.apply(StreamEvent::Token { text: "fn b() {}
+        subagent_event(
+            &mut app,
+            "sub-debug-1",
+            "debug",
+            StreamEvent::ToolCall {
+                id: "c1".into(),
+                name: "message_main_agent".into(),
+                args: json!({ "message": "found it" }),
+            },
+        );
+        app.apply(StreamEvent::Token {
+            text: "fn b() {}
 ```
-".into() });
+"
+            .into(),
+        });
         app.transcript.settle(false);
         let replies: Vec<String> = app
             .transcript
@@ -30476,7 +31332,11 @@ fn a() {}
         let mut app = test_app();
         let entries = |app: &App| app.transcript.rows.iter().filter(|r| !r.is_blank()).count();
         let call = |app: &mut App, id: &str, name: &str, args: serde_json::Value, out: &str| {
-            app.apply(StreamEvent::ToolCall { id: id.into(), name: name.into(), args });
+            app.apply(StreamEvent::ToolCall {
+                id: id.into(),
+                name: name.into(),
+                args,
+            });
             app.apply(StreamEvent::ToolResult {
                 id: id.into(),
                 content: out.into(),
@@ -30521,19 +31381,35 @@ fn a() {}
             });
         });
         step(&mut app, "message_subagent", &|app| {
-            call(app, "m1", "message_subagent", json!({ "name": "debug", "message": "hi" }), "Queued");
-            subagent_event(app, "sub-debug-1", "debug", StreamEvent::AgentMessage {
-                from: MAIN_AGENT.into(),
-                to: "debug".into(),
-                text: "hi".into(),
-            });
+            call(
+                app,
+                "m1",
+                "message_subagent",
+                json!({ "name": "debug", "message": "hi" }),
+                "Queued",
+            );
+            subagent_event(
+                app,
+                "sub-debug-1",
+                "debug",
+                StreamEvent::AgentMessage {
+                    from: MAIN_AGENT.into(),
+                    to: "debug".into(),
+                    text: "hi".into(),
+                },
+            );
         });
         step(&mut app, "message_main_agent", &|app| {
-            subagent_event(app, "sub-debug-1", "debug", StreamEvent::ToolCall {
-                id: "c1".into(),
-                name: "message_main_agent".into(),
-                args: json!({ "message": "found it" }),
-            });
+            subagent_event(
+                app,
+                "sub-debug-1",
+                "debug",
+                StreamEvent::ToolCall {
+                    id: "c1".into(),
+                    name: "message_main_agent".into(),
+                    args: json!({ "message": "found it" }),
+                },
+            );
             app.apply(StreamEvent::AgentMessage {
                 from: "debug".into(),
                 to: MAIN_AGENT.into(),
@@ -30541,7 +31417,13 @@ fn a() {}
             });
         });
         step(&mut app, "stop_subagent", &|app| {
-            call(app, "s1", "stop_subagent", json!({ "name": "general" }), "Stopped");
+            call(
+                app,
+                "s1",
+                "stop_subagent",
+                json!({ "name": "general" }),
+                "Stopped",
+            );
         });
         // A child ending is an event of its own, not an edit of its dispatch.
         step(&mut app, "the stopped child ending", &|app| {
@@ -30552,7 +31434,13 @@ fn a() {}
             });
         });
         step(&mut app, "await_subagent", &|app| {
-            call(app, "a1", "await_subagent", json!({ "run_id": "sub-debug-1" }), "the answer");
+            call(
+                app,
+                "a1",
+                "await_subagent",
+                json!({ "run_id": "sub-debug-1" }),
+                "the answer",
+            );
         });
         step(&mut app, "the awaited child ending", &|app| {
             app.apply(StreamEvent::SubagentEnd {
@@ -30563,14 +31451,24 @@ fn a() {}
         });
         step(&mut app, "todo", &|app| {
             call(app, "t1", "todo", json!({ "op": "init", "list": [] }), "ok");
-            app.apply(StreamEvent::TodoUpdate { list: Default::default() });
+            app.apply(StreamEvent::TodoUpdate {
+                list: Default::default(),
+            });
         });
         step(&mut app, "ask", &|app| {
             call(app, "q1", "ask", json!({ "questions": [] }), "answered");
-            app.apply(StreamEvent::AskResolved { request_id: "ask-1".into() });
+            app.apply(StreamEvent::AskResolved {
+                request_id: "ask-1".into(),
+            });
         });
         step(&mut app, "memory write", &|app| {
-            call(app, "w1", "memory", json!({ "op": "write", "name": "decisions" }), "ok");
+            call(
+                app,
+                "w1",
+                "memory",
+                json!({ "op": "write", "name": "decisions" }),
+                "ok",
+            );
         });
     }
 
@@ -30591,10 +31489,16 @@ fn a() {}
         type_key_chars(&mut app, "never mind").await;
         press(&mut app, KeyCode::Esc, KeyModifiers::NONE).await;
         assert!(app.input.is_empty());
-        assert_eq!(app.picker.as_ref().map(|p| p.kind), Some(PickerKind::Agents));
+        assert_eq!(
+            app.picker.as_ref().map(|p| p.kind),
+            Some(PickerKind::Agents)
+        );
         assert!(inbox.drain().0.is_empty());
         assert!(app.input_history.is_empty(), "{:?}", app.input_history);
-        assert_eq!(app.steer_history.last().map(String::as_str), Some("never mind"));
+        assert_eq!(
+            app.steer_history.last().map(String::as_str),
+            Some("never mind")
+        );
     }
 
     /// `x` on the list stops the selected child through `stop_subagent`.
@@ -30726,7 +31630,10 @@ fn a() {}
             internal: false,
         });
         render_rows(&mut app, 100, 30);
-        assert_eq!(app.picker.as_ref().unwrap().items[0].value, "sub-collector-1");
+        assert_eq!(
+            app.picker.as_ref().unwrap().items[0].value,
+            "sub-collector-1"
+        );
         press(&mut app, KeyCode::Char('x'), KeyModifiers::NONE).await;
         assert!(child_is_finished(&app.subagent_set, "sub-collector-1"));
         assert!(!child_is_finished(&app.subagent_set, "sub-collector-9"));
@@ -30734,7 +31641,9 @@ fn a() {}
 
     #[test]
     fn shells_commands_are_registered() {
-        assert!(SLASH_COMMANDS.iter().any(|command| command.name == "/shells"));
+        assert!(SLASH_COMMANDS
+            .iter()
+            .any(|command| command.name == "/shells"));
         assert!(SLASH_COMMANDS.iter().any(|command| command.name == "/jobs"));
     }
 
@@ -30751,9 +31660,16 @@ fn a() {}
         }];
         let items = background_shell_picker_items(&shells);
         assert_eq!(items.len(), 1);
-        assert_eq!(items[0].value, "4242", "pid rides in value for the stop action");
+        assert_eq!(
+            items[0].value, "4242",
+            "pid rides in value for the stop action"
+        );
         assert!(items[0].label.contains("sleep 9000"), "{}", items[0].label);
-        assert!(items[0].label.contains("1m 05s"), "elapsed shown: {}", items[0].label);
+        assert!(
+            items[0].label.contains("1m 05s"),
+            "elapsed shown: {}",
+            items[0].label
+        );
     }
 
     /// Enter on a `/shells` row opens that shell's live output; the tail is
@@ -30787,15 +31703,23 @@ fn a() {}
         assert!(!app.refresh_shell_tail(), "nothing new, nothing to redraw");
         tail.push(b"\x1b[32mready\x1b[0m on :3000\n");
         assert!(app.refresh_shell_tail(), "new output marks the frame dirty");
-        assert!(render_rows(&mut app, 80, 16).join("\n").contains("ready on :3000"));
+        assert!(render_rows(&mut app, 80, 16)
+            .join("\n")
+            .contains("ready on :3000"));
         proc::unregister(thread, pid);
         assert!(app.refresh_shell_tail(), "the shell ending is a change");
         assert!(!app.refresh_shell_tail());
         let done = render_rows(&mut app, 80, 16).join("\n");
         assert!(done.contains("finished after 3s"), "{done}");
-        assert!(done.contains("ready on :3000"), "keeps the last tail: {done}");
+        assert!(
+            done.contains("ready on :3000"),
+            "keeps the last tail: {done}"
+        );
         press(&mut app, KeyCode::Esc, KeyModifiers::NONE).await;
-        assert_eq!(app.picker.as_ref().unwrap().kind, PickerKind::BackgroundShells);
+        assert_eq!(
+            app.picker.as_ref().unwrap().kind,
+            PickerKind::BackgroundShells
+        );
         assert!(app.shell_detail.is_none());
     }
 
@@ -30825,8 +31749,15 @@ fn a() {}
         });
         proc::register(thread, pid, "sleep 9000");
         press(&mut app, KeyCode::Char('x'), KeyModifiers::NONE).await;
-        assert!(proc::output_handle(pid).is_some(), "the newer shell keeps running");
-        assert!(transcript_text(&app).contains("already finished"), "{}", transcript_text(&app));
+        assert!(
+            proc::output_handle(pid).is_some(),
+            "the newer shell keeps running"
+        );
+        assert!(
+            transcript_text(&app).contains("already finished"),
+            "{}",
+            transcript_text(&app)
+        );
         proc::unregister(thread, pid);
     }
 
@@ -30860,7 +31791,9 @@ fn a() {}
     #[test]
     fn shell_detail_shows_the_newest_lines_cut_to_width() {
         let mut app = test_app();
-        let output: String = (0..50).map(|i| format!("line {i} {}\n", "x".repeat(100))).collect();
+        let output: String = (0..50)
+            .map(|i| format!("line {i} {}\n", "x".repeat(100)))
+            .collect();
         app.shell_detail = Some(super::ShellDetail {
             pid: 7,
             command: "yes".into(),
@@ -30925,7 +31858,10 @@ fn a() {}
             transcript_text(&app)
         );
         assert!(app.bg_shells.is_empty());
-        assert!(proc::snapshot().iter().all(|s| !pids.contains(&s.pid)), "unregistered");
+        assert!(
+            proc::snapshot().iter().all(|s| !pids.contains(&s.pid)),
+            "unregistered"
+        );
         run_command(&mut app, "stop", &no_mcp()).await;
         assert!(transcript_text(&app).contains("no background shells running"));
     }
@@ -30946,8 +31882,14 @@ fn a() {}
             failed,
         };
         let cases = [
-            (monitor_headline("mon-1", "build", true), NoticeKind::MonitorMatched),
-            (monitor_headline("mon-1", "build", false), NoticeKind::MonitorTimedOut),
+            (
+                monitor_headline("mon-1", "build", true),
+                NoticeKind::MonitorMatched,
+            ),
+            (
+                monitor_headline("mon-1", "build", false),
+                NoticeKind::MonitorTimedOut,
+            ),
             // A name that itself ends in an outcome word must not fool it.
             (
                 monitor_headline("mon-2", "wait until matched", false),
@@ -30999,7 +31941,11 @@ fn a() {}
         run_command(&mut app, "monitors", &no_mcp()).await;
         let picker = app.picker.as_ref().expect("picker open");
         assert_eq!(picker.kind, PickerKind::Monitors);
-        assert!(picker.items[0].label.contains("mon-1"), "{}", picker.items[0].label);
+        assert!(
+            picker.items[0].label.contains("mon-1"),
+            "{}",
+            picker.items[0].label
+        );
         press(&mut app, KeyCode::Char('x'), KeyModifiers::NONE).await;
         assert!(app.monitors.is_empty(), "stopped and undocked");
         assert!(
@@ -31017,12 +31963,13 @@ fn a() {}
     #[test]
     fn background_shells_hold_their_rows_across_a_turn() {
         let mut app = test_app();
-        app.bg_shells.push(tauri_plugin_agent_tools::tools::proc::ShellInfo {
-            pid: 1,
-            command: "sleep 9000".into(),
-            elapsed_secs: 1,
-            backgrounded: true,
-        });
+        app.bg_shells
+            .push(tauri_plugin_agent_tools::tools::proc::ShellInfo {
+                pid: 1,
+                command: "sleep 9000".into(),
+                elapsed_secs: 1,
+                backgrounded: true,
+            });
         let shell_rows = |app: &mut App| -> Vec<(usize, String)> {
             render_rows(app, 80, 14)
                 .into_iter()
@@ -31075,7 +32022,10 @@ fn a() {}
         let (request, _reply) = steering_request(app.history.clone());
         app.steer_run(request);
         app.sync_shell_detach();
-        assert!(!*detach.borrow(), "delivered, so later commands run in front");
+        assert!(
+            !*detach.borrow(),
+            "delivered, so later commands run in front"
+        );
     }
 
     /// A message typed for another plan mode waits for a fresh run, which
@@ -31094,7 +32044,10 @@ fn a() {}
         assert!(!*detach.borrow(), "the queued message is for a fresh run");
         let (request, mut reply) = steering_request(app.history.clone());
         app.steer_run(request);
-        assert!(reply.try_recv().unwrap().is_empty(), "steer_run holds it too");
+        assert!(
+            reply.try_recv().unwrap().is_empty(),
+            "steer_run holds it too"
+        );
     }
 
     #[test]
@@ -31597,7 +32550,6 @@ fn a() {}
         of(&row.kind)
     }
 
-
     /// Every line the given rows render to at a nominal width.
     fn row_lines(rows: &[Row]) -> Vec<Line<'static>> {
         rows.iter().flat_map(|r| r.lines(80)).collect()
@@ -31693,12 +32645,15 @@ fn a() {}
         });
         let wide = render_rows(&mut app, 100, 24);
         assert!(
-            wide.iter().any(|r| r.contains("compute_something_much_longer(1, 2, 3, 4);")),
+            wide.iter()
+                .any(|r| r.contains("compute_something_much_longer(1, 2, 3, 4);")),
             "the wide frame shows the whole row: {wide:?}"
         );
         let narrow = render_rows(&mut app, 50, 24);
         assert!(
-            narrow.iter().any(|r| r.starts_with("    +") && r.contains('\u{2026}')),
+            narrow
+                .iter()
+                .any(|r| r.starts_with("    +") && r.contains('\u{2026}')),
             "the narrow frame cuts the row: {narrow:?}"
         );
         for row in &narrow {
@@ -31960,7 +32915,11 @@ fn a() {}
                 line.spans.iter().all(|s| s.style.bg == Some(bg)),
                 "every span must carry the bubble background: {line:?}"
             );
-            assert_eq!(super::row_width(line), 60, "bubble spans the width: {line:?}");
+            assert_eq!(
+                super::row_width(line),
+                60,
+                "bubble spans the width: {line:?}"
+            );
         }
         for line in &lines[1..3] {
             assert!(
@@ -32283,7 +33242,10 @@ fn a() {}
         // The header is dropped: the prompt already says what the call does.
         let text: Vec<String> = preview.iter().map(line_text).collect();
         assert_eq!(text.len(), 1, "one body row expected, got {text:?}");
-        assert!(text[0].starts_with("+ hi"), "diff content missing: {text:?}");
+        assert!(
+            text[0].starts_with("+ hi"),
+            "diff content missing: {text:?}"
+        );
     }
 
     #[test]
@@ -32922,7 +33884,8 @@ fn a() {}
     #[test]
     fn live_tail_bounds_streaming_reasoning_to_its_last_lines() {
         let body: String = (1..=20).map(|n| format!("step {n}\n")).collect();
-        let lines = super::live_assistant_lines(&format!("<think>{body}"), &[], 60, true, true, true);
+        let lines =
+            super::live_assistant_lines(&format!("<think>{body}"), &[], 60, true, true, true);
         let text: Vec<String> = lines
             .iter()
             .map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect())
@@ -32943,8 +33906,14 @@ fn a() {}
         let mut seen = 0u16;
         for n in (1..=words.len()).step_by(3) {
             let body = words[..n].join(" ");
-            let lines =
-                super::live_assistant_lines(&format!("<think>{body}"), &[], width, true, true, true);
+            let lines = super::live_assistant_lines(
+                &format!("<think>{body}"),
+                &[],
+                width,
+                true,
+                true,
+                true,
+            );
             let rows = lines.len() as u16;
             assert_eq!(
                 rows,
@@ -33102,7 +34071,10 @@ fn a() {}
         app.apply(StreamEvent::Reasoning {
             text: "planning the edit".into(),
         });
-        assert!(render(&mut app).contains("[thinking]"), "thinking while reasoning");
+        assert!(
+            render(&mut app).contains("[thinking]"),
+            "thinking while reasoning"
+        );
         // A tool call (no answer prose) closes the block via flush_assistant.
         app.apply(StreamEvent::ToolCall {
             id: "t1".into(),
@@ -33130,7 +34102,10 @@ fn a() {}
             Some(std::time::Instant::now() - std::time::Duration::from_secs(2));
         app.transcript.flush_assistant();
         let text = transcript_text(&app);
-        assert!(text.contains("Thought"), "reasoning summaries present: {text}");
+        assert!(
+            text.contains("Thought"),
+            "reasoning summaries present: {text}"
+        );
         assert!(
             !text.contains("Thought for"),
             "a shared duration was stamped on multiple blocks: {text}"
@@ -33327,7 +34302,11 @@ fn a() {}
             "Read 2 memory notes, 1 skill"
         );
         assert_eq!(
-            group_summary(&[("command", ToolOp::Run), ("search", ToolOp::Run), ("search", ToolOp::Run)]),
+            group_summary(&[
+                ("command", ToolOp::Run),
+                ("search", ToolOp::Run),
+                ("search", ToolOp::Run)
+            ]),
             "Ran 1 command, 2 searches"
         );
         assert_eq!(
@@ -33347,14 +34326,22 @@ fn a() {}
             tool_ran: true,
             steps: 5,
         };
-        let nouns = [("file", ToolOp::Read), ("command", ToolOp::Run), ("file", ToolOp::Read), ("command", ToolOp::Run)];
+        let nouns = [
+            ("file", ToolOp::Read),
+            ("command", ToolOp::Run),
+            ("file", ToolOp::Read),
+            ("command", ToolOp::Run),
+        ];
         let text: Vec<String> = super::trace_header_lines(&run, &nouns, 70)
             .iter()
             .map(line_text)
             .collect();
         assert_eq!(
             text,
-            vec!["\u{2022} Worked \u{b7} 5 steps", "  \u{2514} Read 2 files; ran 2 commands"]
+            vec![
+                "\u{2022} Worked \u{b7} 5 steps",
+                "  \u{2514} Read 2 files; ran 2 commands"
+            ]
         );
         let thought = super::TraceRun {
             tool_ran: false,
@@ -33427,7 +34414,10 @@ fn a() {}
         });
         // The header shows right away, before a single line is printed.
         let opening = render_rows(&mut app, 70, 16).join("\n");
-        assert!(opening.contains("Running make (0s)"), "header immediately: {opening}");
+        assert!(
+            opening.contains("Running make (0s)"),
+            "header immediately: {opening}"
+        );
         assert!(!opening.contains('\u{250c}'), "no frame: {opening}");
 
         app.apply(StreamEvent::ToolOutputDelta {
@@ -33440,7 +34430,10 @@ fn a() {}
         });
         let live = render_rows(&mut app, 70, 16).join("\n");
         assert!(live.contains("Running make (0s)"), "header stays: {live}");
-        assert!(live.contains("  \u{2514} compiling foo"), "first chunk: {live}");
+        assert!(
+            live.contains("  \u{2514} compiling foo"),
+            "first chunk: {live}"
+        );
         assert!(live.contains("    compiling bar"), "and the next: {live}");
     }
 
@@ -33460,8 +34453,14 @@ fn a() {}
         });
         let typing = render_rows(&mut app, 70, 16).join("\n");
         assert!(!typing.contains("Preparing"), "no plain throbber: {typing}");
-        assert!(typing.contains("\u{2022} Running make"), "command types in: {typing}");
-        assert!(!typing.contains("(0s)"), "no clock before it runs: {typing}");
+        assert!(
+            typing.contains("\u{2022} Running make"),
+            "command types in: {typing}"
+        );
+        assert!(
+            !typing.contains("(0s)"),
+            "no clock before it runs: {typing}"
+        );
 
         app.apply(StreamEvent::ToolCall {
             id: "c1".into(),
@@ -33469,8 +34468,15 @@ fn a() {}
             args: json!({ "command": "make" }),
         });
         let live = render_rows(&mut app, 70, 16).join("\n");
-        assert!(live.contains("Running make (0s)"), "the same header now runs: {live}");
-        assert_eq!(live.matches("Running make").count(), 1, "shown once: {live}");
+        assert!(
+            live.contains("Running make (0s)"),
+            "the same header now runs: {live}"
+        );
+        assert_eq!(
+            live.matches("Running make").count(),
+            1,
+            "shown once: {live}"
+        );
     }
 
     /// The reported bug: a provider that announces the streaming call under one
@@ -33489,7 +34495,10 @@ fn a() {}
             delta: "{\"command\":\"sleep 1\"}".into(),
         });
         let typing = render_rows(&mut app, 70, 16).join("\n");
-        assert!(typing.contains("Running sleep 1"), "the in-flight header shows: {typing}");
+        assert!(
+            typing.contains("Running sleep 1"),
+            "the in-flight header shows: {typing}"
+        );
 
         app.apply(StreamEvent::ToolCall {
             id: "final-1".into(),
@@ -33501,7 +34510,10 @@ fn a() {}
             !live.contains("sleep 1"),
             "the stale in-flight header clears despite the id mismatch: {live}"
         );
-        assert!(live.contains("Running make"), "the running command shows: {live}");
+        assert!(
+            live.contains("Running make"),
+            "the running command shows: {live}"
+        );
     }
 
     /// The live shell header stands in for the plain "Running" activity row
@@ -33521,7 +34533,10 @@ fn a() {}
             1,
             "the activity row is replaced, not duplicated: {live}"
         );
-        assert!(live.contains("Running make (0s)"), "elapsed on the header: {live}");
+        assert!(
+            live.contains("Running make (0s)"),
+            "elapsed on the header: {live}"
+        );
     }
 
     /// Parallel commands in one group each stream under their own header, so
@@ -33548,11 +34563,26 @@ fn a() {}
             delta: "running 3 tests\n".into(),
         });
         let live = render_rows(&mut app, 80, 30).join("\n");
-        assert!(live.contains("\u{2022} Shell"), "one row for the run: {live}");
-        assert!(live.contains("\u{2514} \u{2022} Running make (0s)"), "first command: {live}");
-        assert!(live.contains("compiling foo"), "first command output: {live}");
-        assert!(live.contains("    \u{2022} Running cargo test (0s)"), "second command: {live}");
-        assert!(live.contains("running 3 tests"), "second command output: {live}");
+        assert!(
+            live.contains("\u{2022} Shell"),
+            "one row for the run: {live}"
+        );
+        assert!(
+            live.contains("\u{2514} \u{2022} Running make (0s)"),
+            "first command: {live}"
+        );
+        assert!(
+            live.contains("compiling foo"),
+            "first command output: {live}"
+        );
+        assert!(
+            live.contains("    \u{2022} Running cargo test (0s)"),
+            "second command: {live}"
+        );
+        assert!(
+            live.contains("running 3 tests"),
+            "second command output: {live}"
+        );
         assert!(
             live.find("compiling foo").unwrap() < live.find("cargo test (0s)").unwrap(),
             "each output sits under its own command: {live}"
@@ -33568,10 +34598,19 @@ fn a() {}
             diff: None,
         });
         let live = render_rows(&mut app, 80, 30).join("\n");
-        assert!(live.contains("\u{2514} \u{2022} Ran make"), "the finished command stays: {live}");
+        assert!(
+            live.contains("\u{2514} \u{2022} Ran make"),
+            "the finished command stays: {live}"
+        );
         assert!(!live.contains("make (0s)"), "settled, so no clock: {live}");
-        assert!(live.contains("      compiling foo"), "with its final output: {live}");
-        assert!(live.contains("cargo test (0s)"), "the running one streams on: {live}");
+        assert!(
+            live.contains("      compiling foo"),
+            "with its final output: {live}"
+        );
+        assert!(
+            live.contains("cargo test (0s)"),
+            "the running one streams on: {live}"
+        );
     }
 
     /// The result is the authoritative output, so the live buffer is released
@@ -33693,15 +34732,30 @@ fn a() {}
         let mut app = test_app();
         run_commands(
             &mut app,
-            &[("a", "cargo check"), ("b", "git status --short"), ("c", "cargo test")],
+            &[
+                ("a", "cargo check"),
+                ("b", "git status --short"),
+                ("c", "cargo test"),
+            ],
         );
         land(&mut app, "a", "Finished dev\n[exit 0]", false);
         land(&mut app, "b", "", false);
-        land(&mut app, "c", "test a ... FAILED\nl2\nl3\nl4\n[exit 101]", true);
+        land(
+            &mut app,
+            "c",
+            "test a ... FAILED\nl2\nl3\nl4\n[exit 101]",
+            true,
+        );
         app.transcript.finalize_tool_group();
         let group = app.transcript.groups.last().expect("folded group");
         let row = group.row(super::GroupRow::Closed);
-        assert!(matches!(row.kind, RowKind::Shells { state: ToolState::Failure, .. }));
+        assert!(matches!(
+            row.kind,
+            RowKind::Shells {
+                state: ToolState::Failure,
+                ..
+            }
+        ));
         let text: Vec<String> = row.lines(70).iter().map(line_text).collect();
         assert_eq!(
             text,
@@ -33725,18 +34779,25 @@ fn a() {}
     #[test]
     fn a_long_command_group_shows_only_its_newest_five() {
         let mut app = test_app();
-        let cmds: Vec<(String, String)> =
-            (1..=7).map(|n| (format!("c{n}"), format!("step {n}"))).collect();
-        let pairs: Vec<(&str, &str)> =
-            cmds.iter().map(|(id, c)| (id.as_str(), c.as_str())).collect();
+        let cmds: Vec<(String, String)> = (1..=7)
+            .map(|n| (format!("c{n}"), format!("step {n}")))
+            .collect();
+        let pairs: Vec<(&str, &str)> = cmds
+            .iter()
+            .map(|(id, c)| (id.as_str(), c.as_str()))
+            .collect();
         run_commands(&mut app, &pairs);
         for (id, _) in &pairs {
             land(&mut app, id, "[exit 0]", false);
         }
         app.transcript.finalize_tool_group();
         let group = app.transcript.groups.last().expect("folded group");
-        let text: Vec<String> =
-            group.row(super::GroupRow::Closed).lines(80).iter().map(line_text).collect();
+        let text: Vec<String> = group
+            .row(super::GroupRow::Closed)
+            .lines(80)
+            .iter()
+            .map(line_text)
+            .collect();
         assert_eq!(text[0], "\u{2022} Shell");
         assert_eq!(
             text[1],
@@ -33744,7 +34805,10 @@ fn a() {}
         );
         assert_eq!(text[2], "    \u{2022} Ran step 3");
         let body = text.join("\n");
-        assert!(!body.contains("step 1") && !body.contains("step 2"), "{body}");
+        assert!(
+            !body.contains("step 1") && !body.contains("step 2"),
+            "{body}"
+        );
         assert!(body.contains("Ran step 7"), "newest stays: {body}");
         assert_eq!(body.matches('\u{2514}').count(), 1, "one corner: {body}");
 
@@ -33798,9 +34862,15 @@ fn a() {}
                 .map(line_text)
                 .collect();
         let body = text.join("\n");
-        assert!(body.contains("Running slow"), "in-flight command folded: {body}");
+        assert!(
+            body.contains("Running slow"),
+            "in-flight command folded: {body}"
+        );
         assert!(body.contains("tick"), "live tail lost: {body}");
-        assert!(body.contains("+2 finished commands (7 in this group"), "{body}");
+        assert!(
+            body.contains("+2 finished commands (7 in this group"),
+            "{body}"
+        );
         for kept in ["Ran d", "Ran e", "Ran f", "Ran g"] {
             assert!(body.contains(kept), "{kept}: {body}");
         }
@@ -33817,7 +34887,14 @@ fn a() {}
         let group = app.transcript.tool_group.as_ref().expect("open group");
         let row = group.row(super::GroupRow::Aborted);
         assert!(
-            matches!(row.kind, RowKind::Shells { state: ToolState::Failure, aborted: true, .. }),
+            matches!(
+                row.kind,
+                RowKind::Shells {
+                    state: ToolState::Failure,
+                    aborted: true,
+                    ..
+                }
+            ),
             "failure outranks the abort in the header"
         );
         let lines = row.lines(70);
@@ -33826,7 +34903,10 @@ fn a() {}
             .find(|l| line_text(l).contains("sleep 300"))
             .expect("unresolved command row");
         assert!(
-            sleep.spans.iter().any(|s| s.style == ToolState::Interrupted.bullet_style()),
+            sleep
+                .spans
+                .iter()
+                .any(|s| s.style == ToolState::Interrupted.bullet_style()),
             "unresolved command left running: {}",
             line_text(sleep)
         );
@@ -33848,7 +34928,11 @@ fn a() {}
             land(&mut app, id, "ok", false);
         }
         app.transcript.finalize_tool_group();
-        assert!(has_tool_row(&app, "Worked \u{b7} 3 tool calls", ToolState::Success));
+        assert!(has_tool_row(
+            &app,
+            "Worked \u{b7} 3 tool calls",
+            ToolState::Success
+        ));
         assert!(app
             .transcript
             .rows
@@ -33857,8 +34941,10 @@ fn a() {}
         // Expanded, the calls carry the row's tree on, each call an event of
         // its own with its output on its own corner one level in.
         let group = app.transcript.groups.last().expect("folded group");
-        let detail: Vec<String> =
-            super::group_detail_lines(group, 80).iter().map(line_text).collect();
+        let detail: Vec<String> = super::group_detail_lines(group, 80)
+            .iter()
+            .map(line_text)
+            .collect();
         assert_eq!(
             detail,
             [
@@ -33878,7 +34964,10 @@ fn a() {}
     #[test]
     fn a_running_command_group_tails_each_command() {
         let mut app = test_app();
-        run_commands(&mut app, &[("a", "cargo fmt --check"), ("b", "cargo build")]);
+        run_commands(
+            &mut app,
+            &[("a", "cargo fmt --check"), ("b", "cargo build")],
+        );
         land(&mut app, "a", "[exit 0]", false);
         for chunk in ["one\n", "two\n", "three\n"] {
             app.apply(StreamEvent::ToolOutputDelta {
@@ -33925,8 +35014,19 @@ fn a() {}
         land(&mut app, "b", "ok\n[exit 0]", false);
         app.transcript.finalize_tool_group();
         let row = app.transcript.groups[0].row(super::GroupRow::Closed);
-        assert!(matches!(row.kind, RowKind::Shells { state: ToolState::Backgrounded, .. }));
-        let text = row.lines(70).iter().map(line_text).collect::<Vec<_>>().join("\n");
+        assert!(matches!(
+            row.kind,
+            RowKind::Shells {
+                state: ToolState::Backgrounded,
+                ..
+            }
+        ));
+        let text = row
+            .lines(70)
+            .iter()
+            .map(line_text)
+            .collect::<Vec<_>>()
+            .join("\n");
         assert!(
             text.contains(
                 "\u{2514} \u{2022} Running npm run dev in the background\n      /shells to view"
@@ -33956,7 +35056,11 @@ fn a() {}
             let lines =
                 super::shell_group_lines(ToolState::Running.bullet(), &views, None, false, width);
             for line in &lines {
-                assert!(row_width(line) <= width as usize, "{width}: {}", line_text(line));
+                assert!(
+                    row_width(line) <= width as usize,
+                    "{width}: {}",
+                    line_text(line)
+                );
             }
         }
     }
@@ -33984,7 +35088,10 @@ fn a() {}
             .iter()
             .map(line_text)
             .collect();
-        assert_eq!(failed, vec!["\u{2022} Ran false (exit 1)", "  \u{2514} (no output)"]);
+        assert_eq!(
+            failed,
+            vec!["\u{2022} Ran false (exit 1)", "  \u{2514} (no output)"]
+        );
     }
 
     /// A command that outran its timeout is still running: its row must not
@@ -34006,7 +35113,10 @@ fn a() {}
             diff: None,
         });
         let open = render_rows(&mut app, 80, 20).join("\n");
-        assert!(open.contains("\u{2022} Running npm run dev in the background"), "{open}");
+        assert!(
+            open.contains("\u{2022} Running npm run dev in the background"),
+            "{open}"
+        );
         assert!(open.contains("\u{2514} /shells to view"), "{open}");
         assert!(!open.contains("Ran npm"), "{open}");
         assert!(!open.contains("Command exceeded"), "{open}");
@@ -34019,7 +35129,10 @@ fn a() {}
         let group = app.transcript.groups.last().expect("folded group");
         assert!(matches!(
             group.row(super::GroupRow::Closed).kind,
-            RowKind::Tool { state: ToolState::Backgrounded, .. }
+            RowKind::Tool {
+                state: ToolState::Backgrounded,
+                ..
+            }
         ));
     }
 
@@ -34051,13 +35164,19 @@ fn a() {}
             .map(|r| r.trim_end())
             .collect::<Vec<_>>()
             .join("\n");
-        assert!(rows.contains("\u{2022} general-4\n  \u{2514} compacted 9 messages"), "{rows}");
+        assert!(
+            rows.contains("\u{2022} general-4\n  \u{2514} compacted 9 messages"),
+            "{rows}"
+        );
         assert!(rows.contains("Running cargo test"), "{rows}");
         assert!(!rows.contains("Ran cargo test"), "{rows}");
         let group = app.transcript.groups.last().expect("committed group");
         assert!(matches!(
             group.row(super::GroupRow::Closed).kind,
-            RowKind::Tool { state: ToolState::Running, .. }
+            RowKind::Tool {
+                state: ToolState::Running,
+                ..
+            }
         ));
         app.apply(StreamEvent::ToolResult {
             id: "c1".into(),
@@ -34097,14 +35216,21 @@ fn a() {}
         let group = app.transcript.groups.last().expect("committed group");
         assert!(matches!(
             group.row(super::GroupRow::Closed).kind,
-            RowKind::Shells { state: ToolState::Running, .. }
+            RowKind::Shells {
+                state: ToolState::Running,
+                ..
+            }
         ));
         // The run ends without the result: nothing is running any more.
         app.abort_tool_rows();
         let idx = app.transcript.groups.last().expect("committed group").idx;
         assert!(matches!(
             app.transcript.rows[idx].kind,
-            RowKind::Shells { state: ToolState::Interrupted, aborted: true, .. }
+            RowKind::Shells {
+                state: ToolState::Interrupted,
+                aborted: true,
+                ..
+            }
         ));
     }
 
@@ -34159,8 +35285,14 @@ fn a() {}
         let group = app.transcript.tool_group.as_mut().expect("group open");
         group.calls[0].started = Instant::now() - Duration::from_secs(65);
         let rows = render_rows(&mut app, 80, 20).join("\n");
-        assert!(rows.contains("\u{2514} \u{2022} Running make build (1m 05s)"), "{rows}");
-        assert!(rows.contains("    \u{2022} Running make test (0s)"), "{rows}");
+        assert!(
+            rows.contains("\u{2514} \u{2022} Running make build (1m 05s)"),
+            "{rows}"
+        );
+        assert!(
+            rows.contains("    \u{2022} Running make test (0s)"),
+            "{rows}"
+        );
     }
 
     /// A signal and a truncation note no longer hide the exit marker: both
@@ -34172,7 +35304,10 @@ fn a() {}
                 .iter()
                 .map(line_text)
                 .collect();
-        assert_eq!(killed, vec!["\u{2022} Ran sleep 9 (killed)", "  \u{2514} zzz"]);
+        assert_eq!(
+            killed,
+            vec!["\u{2022} Ran sleep 9 (killed)", "  \u{2514} zzz"]
+        );
         let note = "[output truncated at 9 of 99 bytes]";
         let truncated: Vec<String> =
             super::finished_shell_lines("make", &format!("tail\n[exit 2]\n{note}"), true, 70)
@@ -34240,8 +35375,15 @@ fn a() {}
         let first = |l: &[Line<'static>]| line_text(&l[0]);
         assert_eq!(typing.len(), 1);
         assert!(first(&running).starts_with(first(&typing).as_str()));
-        let body = |s: String| s.split_once(' ').map(|(_, r)| r.split_once(' ').unwrap().1.to_string());
-        assert_eq!(body(first(&typing)), body(first(&done)), "command cut differs");
+        let body = |s: String| {
+            s.split_once(' ')
+                .map(|(_, r)| r.split_once(' ').unwrap().1.to_string())
+        };
+        assert_eq!(
+            body(first(&typing)),
+            body(first(&done)),
+            "command cut differs"
+        );
         for line in typing.iter().chain(&running).chain(&done) {
             assert!(row_width(line) <= 60, "row overflows: {}", line_text(line));
         }
@@ -34273,7 +35415,10 @@ fn a() {}
             "Reading main.rs"
         );
         assert_eq!(
-            tool_activity("read", &json!({ "path": "src/main.rs", "offset": 10, "limit": 20 })),
+            tool_activity(
+                "read",
+                &json!({ "path": "src/main.rs", "offset": 10, "limit": 20 })
+            ),
             "Reading main.rs [10-29]"
         );
         assert_eq!(
@@ -34287,16 +35432,48 @@ fn a() {}
     #[test]
     fn memory_and_skill_rows_settle_into_the_past_tense() {
         let cases = [
-            ("memory", json!({ "op": "view", "name": "drift.md" }), "Read memory: drift"),
+            (
+                "memory",
+                json!({ "op": "view", "name": "drift.md" }),
+                "Read memory: drift",
+            ),
             ("memory", json!({ "op": "view" }), "Read memory notes"),
-            ("memory", json!({ "op": "search", "query": "yarn" }), "Searched memory: yarn"),
-            ("memory", json!({ "op": "write", "name": "decisions" }), "Updated memory: decisions"),
-            ("memory", json!({ "op": "edit", "name": "decisions" }), "Updated memory: decisions"),
-            ("memory", json!({ "op": "delete", "name": "old" }), "Deleted memory: old"),
-            ("memory", json!({ "op": "move", "name": "old", "to": "tui/old" }), "Moved memory: old"),
-            ("skill_read", json!({ "name": "deploy" }), "Read skill: deploy"),
+            (
+                "memory",
+                json!({ "op": "search", "query": "yarn" }),
+                "Searched memory: yarn",
+            ),
+            (
+                "memory",
+                json!({ "op": "write", "name": "decisions" }),
+                "Updated memory: decisions",
+            ),
+            (
+                "memory",
+                json!({ "op": "edit", "name": "decisions" }),
+                "Updated memory: decisions",
+            ),
+            (
+                "memory",
+                json!({ "op": "delete", "name": "old" }),
+                "Deleted memory: old",
+            ),
+            (
+                "memory",
+                json!({ "op": "move", "name": "old", "to": "tui/old" }),
+                "Moved memory: old",
+            ),
+            (
+                "skill_read",
+                json!({ "name": "deploy" }),
+                "Read skill: deploy",
+            ),
             ("skill_list", json!({}), "Read skills"),
-            ("skill_write", json!({ "name": "deploy" }), "Updated skill: deploy"),
+            (
+                "skill_write",
+                json!({ "name": "deploy" }),
+                "Updated skill: deploy",
+            ),
         ];
         for (tool, args, done) in cases {
             assert_eq!(tool_finished(tool, &args), done);
@@ -34312,7 +35489,9 @@ fn a() {}
                 is_error: false,
                 diff: None,
             });
-            app.apply(StreamEvent::Token { text: "Done.".into() });
+            app.apply(StreamEvent::Token {
+                text: "Done.".into(),
+            });
             app.transcript.flush_assistant();
             let live = transcript_text(&app);
             assert!(!live.contains("ing "), "{tool} {args}: {live}");
@@ -34334,10 +35513,7 @@ fn a() {}
     #[test]
     fn monitor_calls_get_readable_labels() {
         let start = json!({ "op": "start", "name": "build", "script": "grep OK build.log" });
-        assert_eq!(
-            tool_activity("monitor", &start),
-            "Starting monitor build"
-        );
+        assert_eq!(tool_activity("monitor", &start), "Starting monitor build");
         assert_eq!(tool_finished("monitor", &start), "Started monitor build");
         let unnamed = json!({ "op": "start", "script": "test -f done.flag" });
         assert_eq!(
@@ -35122,15 +36298,27 @@ fn a() {}
     #[test]
     fn steering_tool_rows_name_their_target() {
         let msg = json!({ "name": "counter", "message": "also say BANANA" });
-        assert_eq!(tool_activity("message_subagent", &msg), "Messaging subagent counter");
-        assert_eq!(tool_finished("message_subagent", &msg), "Messaged subagent counter");
+        assert_eq!(
+            tool_activity("message_subagent", &msg),
+            "Messaging subagent counter"
+        );
+        assert_eq!(
+            tool_finished("message_subagent", &msg),
+            "Messaged subagent counter"
+        );
         let stop = json!({ "name": "waster" });
-        assert_eq!(tool_activity("stop_subagent", &stop), "Stopping subagent waster");
+        assert_eq!(
+            tool_activity("stop_subagent", &stop),
+            "Stopping subagent waster"
+        );
         assert_eq!(
             tool_activity("message_main_agent", &json!({"message": "x"})),
             "Messaging the main agent"
         );
-        assert_eq!(tool_finished("stop_subagent", &stop), "Stopped subagent waster");
+        assert_eq!(
+            tool_finished("stop_subagent", &stop),
+            "Stopped subagent waster"
+        );
     }
 
     #[test]
@@ -35193,8 +36381,7 @@ fn a() {}
         });
         let rows = render(&mut app);
         assert!(
-            rows.iter()
-                .any(|r| r.starts_with("• Preparing write")),
+            rows.iter().any(|r| r.starts_with("• Preparing write")),
             "throbber must show with the tool-row bullet while args stream:\n{}",
             rows.join("\n")
         );
@@ -35268,13 +36455,11 @@ fn a() {}
             assert!(app.history.is_empty(), "{cmd}");
             assert!(app.thread_id.is_none(), "{cmd}");
             // The interrupted turn is kept in the thread it belongs to.
-            let saved = super::super::load_thread_record(
-                &app.agent_dir,
-                old_thread.as_deref().unwrap(),
-            )
-            .unwrap()
-            .record
-            .messages;
+            let saved =
+                super::super::load_thread_record(&app.agent_dir, old_thread.as_deref().unwrap())
+                    .unwrap()
+                    .record
+                    .messages;
             assert_eq!(saved.last().unwrap()["content"], "old answer", "{cmd}");
         }
     }
@@ -36488,7 +37673,12 @@ fn a() {}
         let mut app = test_app();
         super::show_login_approval(&mut app, &test_session());
         assert_eq!(
-            app.login.as_ref().unwrap().stage.unconfirmed_url().as_deref(),
+            app.login
+                .as_ref()
+                .unwrap()
+                .stage
+                .unconfirmed_url()
+                .as_deref(),
             Some("https://tokamak.sh/cli/authorize?code=ABCD-2345")
         );
         let screen = render_rows(&mut app, 80, 24).join("\n");
@@ -36976,9 +38166,15 @@ fn a() {}
         assert!(app.want_start, "/init must start a turn");
         let sent = app.history.last().expect("user message").to_string();
         assert!(sent.contains("Write `AGENTS.md`"), "{sent}");
-        assert!(!sent.contains("JAN.md"), "a new project never hears of JAN.md: {sent}");
+        assert!(
+            !sent.contains("JAN.md"),
+            "a new project never hears of JAN.md: {sent}"
+        );
         assert!(sent.contains("do not write skills, memory notes"), "{sent}");
-        assert!(!sent.contains("skill_write"), "/init writes only the instructions file: {sent}");
+        assert!(
+            !sent.contains("skill_write"),
+            "/init writes only the instructions file: {sent}"
+        );
         let _ = std::fs::remove_dir_all(&app.agent_dir);
     }
 
@@ -37212,9 +38408,12 @@ fn a() {}
                 },
             )
         };
-        [provider("mine", "local-reasoner"), provider("tokamak", "tk-1")]
-            .into_iter()
-            .collect()
+        [
+            provider("mine", "local-reasoner"),
+            provider("tokamak", "tk-1"),
+        ]
+        .into_iter()
+        .collect()
     }
 
     /// The tag gate follows whoever serves the model: a custom OpenAI-compatible
@@ -37302,7 +38501,10 @@ fn a() {}
     /// child answer`; the child's request (when `child_on` names one) says which
     /// provider serves it. Returns what the child's panel shows and the main
     /// conversation's own gate.
-    fn child_with_tagged_content(main_model: &str, child_on: Option<(&str, &str)>) -> (String, bool) {
+    fn child_with_tagged_content(
+        main_model: &str,
+        child_on: Option<(&str, &str)>,
+    ) -> (String, bool) {
         let mut app = test_app();
         let args = test_args(&app, tag_gate_providers());
         app.args = Some(args);
@@ -37343,7 +38545,10 @@ fn a() {}
                     child.contains("<think>child thought</think>child answer"),
                     "the child's tags are prose: {child}"
                 );
-                assert!(!child.contains("Thought"), "no reasoning row folded: {child}");
+                assert!(
+                    !child.contains("Thought"),
+                    "no reasoning row folded: {child}"
+                );
             });
         });
     }
@@ -37356,8 +38561,14 @@ fn a() {}
             with_real_think_tag_gate(|| {
                 let (child, main_parses) =
                     child_with_tagged_content("tk-1", Some(("mine", "local-reasoner")));
-                assert!(!main_parses, "the main model's provider does not parse tags");
-                assert!(child.contains("┊ Thought"), "the child's reasoning folds: {child}");
+                assert!(
+                    !main_parses,
+                    "the main model's provider does not parse tags"
+                );
+                assert!(
+                    child.contains("┊ Thought"),
+                    "the child's reasoning folds: {child}"
+                );
                 assert!(!child.contains("<think>"), "its tags are consumed: {child}");
             });
         });
@@ -37370,7 +38581,10 @@ fn a() {}
         crate::core::agent::global_config::with_temp_home(|_| {
             with_real_think_tag_gate(|| {
                 let (child, _) = child_with_tagged_content("local-reasoner", None);
-                assert!(child.contains("┊ Thought"), "parsed like the main model: {child}");
+                assert!(
+                    child.contains("┊ Thought"),
+                    "parsed like the main model: {child}"
+                );
                 let (child, _) = child_with_tagged_content("tk-1", None);
                 assert!(
                     child.contains("<think>child thought</think>child answer"),
@@ -37422,15 +38636,16 @@ fn a() {}
                 let mut app = test_app();
                 // `tokamak` on a self-hosted endpoint: tags are reasoning there.
                 let mut providers = tag_gate_providers();
-                providers
-                    .get_mut("tokamak")
-                    .expect("seeded")
-                    .base_url = Some("http://127.0.0.1:1/v1".into());
+                providers.get_mut("tokamak").expect("seeded").base_url =
+                    Some("http://127.0.0.1:1/v1".into());
                 let args = test_args(&app, providers);
                 app.args = Some(args.clone());
                 app.model = "tk-1".into();
                 app.sync_think_tags();
-                assert!(app.transcript.parse_think_tags, "self-hosted tokamak parses tags");
+                assert!(
+                    app.transcript.parse_think_tags,
+                    "self-hosted tokamak parses tags"
+                );
                 app.apply(StreamEvent::SubagentStart {
                     run_id: "sub-a-1".into(),
                     name: "a".into(),
@@ -37677,7 +38892,11 @@ fn a() {}
             app.apply(call(i, 0));
         }
         app.apply(call(3, 40));
-        let panel = app.subagents.iter().find(|p| p.run_id == "r1").expect("panel");
+        let panel = app
+            .subagents
+            .iter()
+            .find(|p| p.run_id == "r1")
+            .expect("panel");
         assert_eq!(panel.repeats, 1, "a new offset starts a new run");
         assert_eq!(panel.calls.len(), 4);
     }
@@ -37939,7 +39158,11 @@ fn a() {}
     /// "unknown setting" error. Bare forms keep opening their screens.
     #[tokio::test]
     async fn settings_and_config_with_words_route_to_vibe_setting() {
-        for line in ["settings stop compacting so often", "config show me its thinking", "settings warp_drive 5"] {
+        for line in [
+            "settings stop compacting so often",
+            "config show me its thinking",
+            "settings warp_drive 5",
+        ] {
             let mut app = test_app();
             app.model.clear();
             run_command(&mut app, line, &no_mcp()).await;
@@ -38033,8 +39256,14 @@ fn a() {}
             let note = transcript_text(&app);
             assert!(note.contains("wrote 3 setting(s)"), "{note}");
             let flat = note.split_whitespace().collect::<Vec<_>>().join(" ");
-            assert!(flat.contains("show_reasoning, ask_timeout_secs apply when jan restarts"), "{flat}");
-            assert!(flat.contains("run /reload config to apply context_window"), "{flat}");
+            assert!(
+                flat.contains("show_reasoning, ask_timeout_secs apply when jan restarts"),
+                "{flat}"
+            );
+            assert!(
+                flat.contains("run /reload config to apply context_window"),
+                "{flat}"
+            );
             // A side call, not a turn: the conversation -- and so the cached
             // request prefix -- is exactly what it was before the command.
             assert!(app.history.is_empty(), "{:?}", app.history);
@@ -38048,8 +39277,10 @@ fn a() {}
     #[test]
     fn vibe_setting_reload_keys_match_reload_config() {
         let (app, root) = skill_test_app("deploy", "How to deploy.");
-        let mut reloaded: Vec<String> =
-            super::reload_config_entries(&app).into_iter().map(|e| e.key).collect();
+        let mut reloaded: Vec<String> = super::reload_config_entries(&app)
+            .into_iter()
+            .map(|e| e.key)
+            .collect();
         let mut listed: Vec<String> = super::vibe_setting::RELOAD_CONFIG_KEYS
             .iter()
             .map(|k| k.to_string())
@@ -38097,7 +39328,9 @@ fn a() {}
         super::vibe_setting::handle_key(&mut app, key(KeyCode::Char('y')), false);
         super::vibe_setting::handle_key(&mut app, key(KeyCode::Enter), false);
         assert!(app.vibe_confirm.is_some(), "`y` alone does not apply it");
-        assert!(std::fs::read_to_string(&toml_path).unwrap().contains("read-only"));
+        assert!(std::fs::read_to_string(&toml_path)
+            .unwrap()
+            .contains("read-only"));
         super::vibe_setting::handle_key(&mut app, key(KeyCode::Backspace), false);
         for ch in "yes".chars() {
             super::vibe_setting::handle_key(&mut app, key(KeyCode::Char(ch)), false);
@@ -38123,7 +39356,10 @@ fn a() {}
         super::vibe_setting::finish(&mut app, Err("HTTP 500".into()));
         assert!(app.vibe_confirm.is_none());
         let text = transcript_text(&app);
-        assert!(text.contains("vibe-setting failed: the model did not answer with JSON"), "{text}");
+        assert!(
+            text.contains("vibe-setting failed: the model did not answer with JSON"),
+            "{text}"
+        );
         assert!(text.contains("vibe-setting failed: HTTP 500"), "{text}");
         assert_eq!(
             std::fs::read_to_string(app.agent_dir.join("agent.toml")).unwrap(),
@@ -38216,7 +39452,10 @@ fn a() {}
         assert_eq!(picker.kind, PickerKind::SubagentModels);
         let labels: Vec<_> = picker.items.iter().map(|i| i.value.as_str()).collect();
         // The saved explorer and reviewer sit beside the built-in catalog.
-        assert_eq!(labels, ["debug", "explore", "explorer", "general", "research", "review", "reviewer"]);
+        assert_eq!(
+            labels,
+            ["debug", "explore", "explorer", "general", "research", "review", "reviewer"]
+        );
         let hint = |name: &str| {
             let item = picker.items.iter().find(|i| i.value == name).unwrap();
             item.hint.clone().unwrap_or_default()
@@ -38224,7 +39463,11 @@ fn a() {}
         assert_eq!(hint("explorer"), "big");
         assert_eq!(hint("reviewer"), "inherit");
         assert_eq!(hint("explore"), "smol");
-        let row = picker.items.iter().position(|i| i.value == "explorer").unwrap();
+        let row = picker
+            .items
+            .iter()
+            .position(|i| i.value == "explorer")
+            .unwrap();
         app.picker.as_mut().unwrap().selected = row;
 
         // Enter on explorer: the model picker, aimed at it, offering roles.
@@ -38248,7 +39491,10 @@ fn a() {}
         let picker = app.picker.as_ref().expect("returns to the subagents list");
         assert_eq!(picker.kind, PickerKind::SubagentModels);
         let row = &picker.items[picker.selected];
-        assert_eq!(row.value, "explorer", "the cursor stays on the edited agent");
+        assert_eq!(
+            row.value, "explorer",
+            "the cursor stays on the edited agent"
+        );
         assert_eq!(row.hint.as_deref(), Some("smol (override; own: big)"));
 
         // `x` clears the override: the definition's own model applies again.
@@ -38277,12 +39523,19 @@ fn a() {}
         assert_eq!(picker.kind, PickerKind::SubagentModels);
         assert_eq!(picker.items[picker.selected].value, "explorer");
         let reg = crate::core::agent::subagent::SubagentRegistry::load(&root);
-        assert_eq!(reg.get("explorer").unwrap().model.as_deref(), Some("big"), "nothing written");
+        assert_eq!(
+            reg.get("explorer").unwrap().model.as_deref(),
+            Some("big"),
+            "nothing written"
+        );
 
         press(&mut app, KeyCode::Esc, KeyModifiers::NONE).await;
         let picker = app.picker.as_ref().expect("back on /settings");
         assert_eq!(picker.kind, PickerKind::AgentSettings);
-        assert_eq!(picker.items[picker.selected].value, super::SUBAGENTS_SETTINGS_ROW);
+        assert_eq!(
+            picker.items[picker.selected].value,
+            super::SUBAGENTS_SETTINGS_ROW
+        );
     }
 
     /// A subagent that names no model runs on `inherit`, so its picker opens
@@ -38311,7 +39564,10 @@ fn a() {}
         let mp = app.model_picker.as_ref().expect("model picker opened");
         assert_eq!(mp.items[mp.selected].value, "big");
         assert_eq!(mp.current, "big");
-        assert!(mp.items.iter().any(|i| i.value == "smol"), "roles still offered");
+        assert!(
+            mp.items.iter().any(|i| i.value == "smol"),
+            "roles still offered"
+        );
     }
 
     /// Enter on the `smol_model` row picks from the configured models rather
@@ -38337,8 +39593,11 @@ fn a() {}
             rt.block_on(async {
                 super::settings_command(&mut app, "");
                 let picker = app.picker.as_mut().unwrap();
-                picker.selected =
-                    picker.items.iter().position(|i| i.value == "smol_model").unwrap();
+                picker.selected = picker
+                    .items
+                    .iter()
+                    .position(|i| i.value == "smol_model")
+                    .unwrap();
                 press(&mut app, KeyCode::Enter, KeyModifiers::NONE).await;
                 let mp = app.model_picker.as_mut().expect("model picker opened");
                 assert_eq!(mp.target, super::ModelTarget::SmolModel);
@@ -38420,7 +39679,10 @@ fn a() {}
             super::handle_settings_key(&mut app, key(KeyCode::Enter), false);
 
             assert!(app.settings_prompt.is_none(), "Enter closes the dock");
-            let global = std::fs::read_to_string(crate::core::agent::global_config::global_config_path().unwrap()).unwrap();
+            let global = std::fs::read_to_string(
+                crate::core::agent::global_config::global_config_path().unwrap(),
+            )
+            .unwrap();
             let _ = home;
             assert!(
                 global.contains("ask_timeout_secs = 9"),
@@ -38468,7 +39730,10 @@ fn a() {}
                 Some("always")
             );
             let note = transcript_text(&app);
-            assert!(note.contains("bell = always written; applies now"), "{note}");
+            assert!(
+                note.contains("bell = always written; applies now"),
+                "{note}"
+            );
             assert!(!note.contains("next run"), "{note}");
 
             let _ = std::fs::remove_dir_all(&app.agent_dir);
@@ -38500,7 +39765,11 @@ fn a() {}
                 .iter()
                 .find(|i| i.value == "ask_timeout_secs")
                 .expect("ask_timeout_secs row present");
-            assert_eq!(row.hint.as_deref(), Some("= 5"), "hint reads the global config");
+            assert_eq!(
+                row.hint.as_deref(),
+                Some("= 5"),
+                "hint reads the global config"
+            );
 
             let idx = picker
                 .items
@@ -38881,7 +40150,10 @@ fn a() {}
                 }
             });
             let screen = render_rows(&mut app, 100, 30).join("\n");
-            assert!(!screen.contains("tvly-secret"), "key must be masked: {screen}");
+            assert!(
+                !screen.contains("tvly-secret"),
+                "key must be masked: {screen}"
+            );
             rt.block_on(press(&mut app, KeyCode::Enter, KeyModifiers::NONE));
             assert!(app.web_search_prompt.is_none(), "saved and closed");
 
@@ -38947,9 +40219,7 @@ fn a() {}
             .unwrap();
             let path = crate::core::agent::global_config::ensure_global_config().unwrap();
             std::fs::write(&path, "not = [valid toml\n").unwrap();
-            assert!(
-                super::super::cli_web_search_set("tavily", Some("new".into()), None).is_err()
-            );
+            assert!(super::super::cli_web_search_set("tavily", Some("new".into()), None).is_err());
             assert_eq!(
                 crate::core::server::provider_secrets::load_provider_keys("tavily-api-key"),
                 vec!["old".to_string()]
@@ -38972,10 +40242,7 @@ fn a() {}
             assert!(prompt.save().is_err(), "no instance URL must not save");
             assert!(super::super::cli_web_search_set("brave", None, None).is_err());
             app.web_search_prompt = Some(prompt);
-            super::route_paste_event(
-                &mut app,
-                Event::Paste(" https://searx.example/ ".into()),
-            );
+            super::route_paste_event(&mut app, Event::Paste(" https://searx.example/ ".into()));
             let prompt = app.web_search_prompt.as_ref().unwrap();
             assert_eq!(prompt.endpoint, "https://searx.example/");
             prompt.save().expect("saved");
@@ -40057,7 +41324,10 @@ fn a() {}
             row.contains("└ Error - upstream: 429 rate limited"),
             "row hides the failure: {row}"
         );
-        assert!(!row.contains("Completed"), "row reads as a clean run: {row}");
+        assert!(
+            !row.contains("Completed"),
+            "row reads as a clean run: {row}"
+        );
     }
 
     /// The journal replays the outcome too: a resumed session must not turn a
@@ -40412,7 +41682,10 @@ fn a() {}
         use super::theme::{ColorDepth, Theme};
         use ratatui::style::Color;
         let diff = "     1 | fn main() {\n-    2 |     let x = 1;\n+    2 |     let y = 2;";
-        let t = Theme { light: false, depth: ColorDepth::Ansi16 };
+        let t = Theme {
+            light: false,
+            depth: ColorDepth::Ansi16,
+        };
         let out = diff_lines_in(t, diff, 80, DIFF_MAX_ROWS, "", Some("src/main.rs"));
         for (needle, fg) in [("let x = 1;", Color::Red), ("let y = 2;", Color::Green)] {
             let row = diff_row(&out, needle);
@@ -40434,10 +41707,16 @@ fn a() {}
             .flat_map(|s| [s.style.fg, s.style.bg])
             .chain(out.iter().flat_map(|l| l.spans.iter().map(|s| s.style.bg)))
             .all(|c| !matches!(c, Some(Color::Rgb(..) | Color::Indexed(..))));
-        assert!(no_codes, "a 16-colour diff emitted an RGB or indexed colour");
+        assert!(
+            no_codes,
+            "a 16-colour diff emitted an RGB or indexed colour"
+        );
 
         // On 256 colours the band is an index and the code keeps its tokens.
-        let t = Theme { light: false, depth: ColorDepth::Ansi256 };
+        let t = Theme {
+            light: false,
+            depth: ColorDepth::Ansi256,
+        };
         let out = diff_lines_in(t, diff, 80, DIFF_MAX_ROWS, "", Some("src/main.rs"));
         assert!(
             row_backgrounds(&out, "let y = 2;")
@@ -40450,9 +41729,7 @@ fn a() {}
     /// The user bubble flips with the terminal theme like the diff bands do.
     #[test]
     fn user_bubble_picks_a_variant_per_theme() {
-        use super::{
-            user_bubble_bg_for, user_bubble_fg_for, USER_BUBBLE_BG, USER_BUBBLE_BG_LIGHT,
-        };
+        use super::{user_bubble_bg_for, user_bubble_fg_for, USER_BUBBLE_BG, USER_BUBBLE_BG_LIGHT};
         assert_eq!(user_bubble_bg_for(false), USER_BUBBLE_BG);
         assert_eq!(user_bubble_bg_for(true), USER_BUBBLE_BG_LIGHT);
         assert_ne!(user_bubble_bg_for(false), user_bubble_bg_for(true));
@@ -40567,7 +41844,10 @@ fn a() {}
     fn diff_lines_renders_all_when_under_cap() {
         let out = diff_lines("- foo\n+ bar", 80, DIFF_MAX_ROWS, super::TREE_REST, None);
         // One row per source row and no frame; unnumbered rows get no column.
-        let text: Vec<String> = out.iter().map(|l| line_text(l).trim_end().to_string()).collect();
+        let text: Vec<String> = out
+            .iter()
+            .map(|l| line_text(l).trim_end().to_string())
+            .collect();
         assert_eq!(text, vec!["    - foo", "    + bar"]);
     }
 
@@ -40799,7 +42079,9 @@ fn a() {}
             diff: None,
         });
         // A compaction replaces the history: the old exchange is summarized.
-        app.history = vec![crate::core::agent::compaction::summary_message("earlier work")];
+        app.history = vec![crate::core::agent::compaction::summary_message(
+            "earlier work",
+        )];
         app.transcript.display_log.push(DisplayEntry::Invocation {
             label: "/someskill".into(),
             detail: String::new(),
@@ -40822,8 +42104,14 @@ fn a() {}
             .map(serde_json::Value::to_string)
             .collect::<Vec<_>>()
             .join("\n");
-        assert!(!wire.contains("\"old\""), "compacted call came back: {wire}");
-        assert!(wire.contains("\"tool_call_id\":\"new\""), "own call lost: {wire}");
+        assert!(
+            !wire.contains("\"old\""),
+            "compacted call came back: {wire}"
+        );
+        assert!(
+            wire.contains("\"tool_call_id\":\"new\""),
+            "own call lost: {wire}"
+        );
     }
 
     #[test]
@@ -41185,7 +42473,12 @@ fn a() {}
         let idx = app.transcript.groups[0].idx;
         let row = &app.transcript.rows[idx];
         assert!(row_text(row).contains("Running grep"), "{}", row_text(row));
-        assert_eq!(tool_state(row), Some(ToolState::Running), "{}", row_text(row));
+        assert_eq!(
+            tool_state(row),
+            Some(ToolState::Running),
+            "{}",
+            row_text(row)
+        );
         app.apply(StreamEvent::ToolResult {
             id: "c1".into(),
             content: "src/a.rs:1:foo".into(),
@@ -41194,7 +42487,12 @@ fn a() {}
         });
         let row = &app.transcript.rows[idx];
         assert!(row_text(row).contains("Ran grep"), "{}", row_text(row));
-        assert_eq!(tool_state(row), Some(ToolState::Success), "{}", row_text(row));
+        assert_eq!(
+            tool_state(row),
+            Some(ToolState::Success),
+            "{}",
+            row_text(row)
+        );
         // Later tokens must not re-trigger finalize work.
         app.apply(StreamEvent::Token {
             text: " goes".into(),
@@ -41233,7 +42531,12 @@ fn a() {}
         // The collapsed row carries the latest result, but the earlier failure
         // must still be reachable by expanding the group.
         let row = &app.transcript.rows[app.transcript.groups[0].idx];
-        assert_eq!(tool_state(row), Some(ToolState::Success), "{}", row_text(row));
+        assert_eq!(
+            tool_state(row),
+            Some(ToolState::Success),
+            "{}",
+            row_text(row)
+        );
         let lines = group_detail_lines(&app.transcript.groups[0], 80);
         let detail: String = lines.iter().map(line_text).collect::<Vec<_>>().join("\n");
         // The failed call's own bullet is red, and so is its output.
@@ -41244,11 +42547,17 @@ fn a() {}
                 .unwrap_or_else(|| panic!("no {needle:?} in the expanded detail: {detail}"))
         };
         assert!(
-            line("Searched").spans.iter().any(|s| s.style == ToolState::Failure.bullet_style()),
+            line("Searched")
+                .spans
+                .iter()
+                .any(|s| s.style == ToolState::Failure.bullet_style()),
             "failure lost from the expanded detail: {detail}"
         );
         assert!(
-            line("denied by user").spans.iter().any(|s| s.style == Style::new().red()),
+            line("denied by user")
+                .spans
+                .iter()
+                .any(|s| s.style == Style::new().red()),
             "failure output lost its colour: {detail}"
         );
     }
@@ -41363,7 +42672,11 @@ fn a() {}
         let calls = [
             ("c1", "memory", json!({ "op": "view" })),
             ("c2", "skill_list", json!({})),
-            ("c3", "memory", json!({ "op": "view", "name": "project-overview" })),
+            (
+                "c3",
+                "memory",
+                json!({ "op": "view", "name": "project-overview" }),
+            ),
             ("c4", "memory", json!({ "op": "view", "name": "top-p" })),
         ];
         for (id, name, args) in calls {
@@ -41416,7 +42729,11 @@ fn a() {}
     fn folded_group_expands_and_collapses_via_keybinding() {
         let mut app = test_app();
         let calls = [
-            ("c1", "memory", json!({ "op": "view", "name": "project-overview" })),
+            (
+                "c1",
+                "memory",
+                json!({ "op": "view", "name": "project-overview" }),
+            ),
             ("c2", "memory", json!({ "op": "view", "name": "top-p" })),
         ];
         for (id, name, args) in calls {
@@ -41456,7 +42773,11 @@ fn a() {}
     fn folded_group_expands_and_collapses_via_click() {
         let mut app = test_app();
         let calls = [
-            ("c1", "memory", json!({ "op": "view", "name": "project-overview" })),
+            (
+                "c1",
+                "memory",
+                json!({ "op": "view", "name": "project-overview" }),
+            ),
             ("c2", "memory", json!({ "op": "view", "name": "top-p" })),
         ];
         for (id, name, args) in calls {
@@ -41509,7 +42830,12 @@ fn a() {}
     fn a_memory_read_is_not_replaced_by_the_next_call() {
         for (id, name, args, label) in [
             ("b1", "bash", json!({ "command": "ls" }), "Running ls"),
-            ("w1", "web_fetch", json!({ "url": "https://x.test" }), "Fetching https://x.test"),
+            (
+                "w1",
+                "web_fetch",
+                json!({ "url": "https://x.test" }),
+                "Fetching https://x.test",
+            ),
         ] {
             let mut app = test_app();
             app.apply(StreamEvent::ToolCall {
@@ -41551,10 +42877,15 @@ fn a() {}
                 is_error: false,
                 diff: None,
             });
-            app.apply(StreamEvent::Token { text: "Done.".into() });
+            app.apply(StreamEvent::Token {
+                text: "Done.".into(),
+            });
             app.transcript.flush_assistant();
             let folded = render_rows(&mut app, 80, 30).join("\n");
-            assert!(folded.contains("\u{2022} Worked \u{b7} 3 tool calls"), "{folded}");
+            assert!(
+                folded.contains("\u{2022} Worked \u{b7} 3 tool calls"),
+                "{folded}"
+            );
         }
     }
 
@@ -41594,7 +42925,13 @@ fn a() {}
                 ("c1", "read", json!({ "path": "src/a.rs" }), "a", false),
                 ("c2", "read", json!({ "path": "src/b.rs" }), "b", false),
                 ("c3", "read", json!({ "path": "src/a.rs" }), "a", false),
-                ("c4", "grep", json!({ "pattern": "fn x", "path": "src" }), "a.rs:1", false),
+                (
+                    "c4",
+                    "grep",
+                    json!({ "pattern": "fn x", "path": "src" }),
+                    "a.rs:1",
+                    false,
+                ),
                 ("c5", "read", json!({ "path": "src/c.rs" }), "c", false),
                 ("c6", "ls", json!({ "path": "docs" }), "x.md", false),
             ],
@@ -41651,13 +42988,28 @@ fn a() {}
         explore_batch(
             &mut app,
             &[
-                ("c1", "read", json!({ "path": "src/a.rs", "offset": 1, "limit": 100 }), "a", false),
-                ("c2", "read", json!({ "path": "src/a.rs", "offset": 101, "limit": 100 }), "a", false),
+                (
+                    "c1",
+                    "read",
+                    json!({ "path": "src/a.rs", "offset": 1, "limit": 100 }),
+                    "a",
+                    false,
+                ),
+                (
+                    "c2",
+                    "read",
+                    json!({ "path": "src/a.rs", "offset": 101, "limit": 100 }),
+                    "a",
+                    false,
+                ),
                 ("c3", "read", json!({ "path": "src/b.rs" }), "b", false),
             ],
         );
         let (text, _) = explored_row(&app);
-        assert_eq!(text, "• Explored\n  └ Read a.rs [1-100], a.rs [101-200], b.rs");
+        assert_eq!(
+            text,
+            "• Explored\n  └ Read a.rs [1-100], a.rs [101-200], b.rs"
+        );
     }
 
     #[test]
@@ -41666,8 +43018,20 @@ fn a() {}
         explore_batch(
             &mut app,
             &[
-                ("c1", "read", json!({ "path": "src/cli/mod.rs" }), "a", false),
-                ("c2", "read", json!({ "path": "src/agent/mod.rs" }), "b", false),
+                (
+                    "c1",
+                    "read",
+                    json!({ "path": "src/cli/mod.rs" }),
+                    "a",
+                    false,
+                ),
+                (
+                    "c2",
+                    "read",
+                    json!({ "path": "src/agent/mod.rs" }),
+                    "b",
+                    false,
+                ),
                 ("c3", "read", json!({ "path": "src/lib.rs" }), "c", false),
             ],
         );
@@ -41685,7 +43049,13 @@ fn a() {}
             &mut app,
             &[
                 ("c1", "read", json!({ "path": "a.rs" }), "a", false),
-                ("c2", "read", json!({ "path": "gone.rs" }), "ERROR: no such file", true),
+                (
+                    "c2",
+                    "read",
+                    json!({ "path": "gone.rs" }),
+                    "ERROR: no such file",
+                    true,
+                ),
                 ("c3", "read", json!({ "path": "b.rs" }), "b", false),
             ],
         );
@@ -41701,8 +43071,14 @@ fn a() {}
             Some(ToolState::Failure)
         );
         let red = Style::new().red();
-        assert!(lines[0].spans.iter().any(|s| s.content == " · 1 failed" && s.style == red));
-        assert!(lines[2].spans.iter().any(|s| s.content == " (failed)" && s.style == red));
+        assert!(lines[0]
+            .spans
+            .iter()
+            .any(|s| s.content == " · 1 failed" && s.style == red));
+        assert!(lines[2]
+            .spans
+            .iter()
+            .any(|s| s.content == " (failed)" && s.style == red));
     }
 
     #[test]
@@ -41710,7 +43086,13 @@ fn a() {}
         let mut app = test_app();
         explore_batch(
             &mut app,
-            &[("c1", "grep", json!({ "pattern": "nowhere" }), "No matches.", false)],
+            &[(
+                "c1",
+                "grep",
+                json!({ "pattern": "nowhere" }),
+                "No matches.",
+                false,
+            )],
         );
         let (text, lines) = explored_row(&app);
         assert_eq!(text, "• Explored\n  └ Search nowhere (no matches)");
@@ -41747,11 +43129,17 @@ fn a() {}
         assert_eq!(lines[5].spans[1].style, Style::new().dark_gray());
         // Ctrl-O shows every call with its result, carried on the same tree.
         let detail = lines_text(&group_detail_lines(&app.transcript.groups[0], 80));
-        assert!(detail.contains("Searched") && detail.contains("hit"), "{detail}");
+        assert!(
+            detail.contains("Searched") && detail.contains("hit"),
+            "{detail}"
+        );
         assert_eq!(detail.matches("Searched").count(), 6, "{detail}");
         // The calls carry the header's tree on; only each call's own output
         // opens a corner, one level in.
-        assert!(detail.starts_with("    \u{2022} Searched\n      \u{2514} hit"), "{detail}");
+        assert!(
+            detail.starts_with("    \u{2022} Searched\n      \u{2514} hit"),
+            "{detail}"
+        );
     }
 
     #[test]
@@ -41792,7 +43180,10 @@ fn a() {}
         // Only the header changes: every child row stays where it was.
         let children = |t: &str| t.split_once('\n').map(|(_, rest)| rest.to_string());
         assert_eq!(children(&running), children(&closed));
-        assert_eq!(children(&closed).unwrap(), "  └ Read a.rs, b.rs\n    Search x");
+        assert_eq!(
+            children(&closed).unwrap(),
+            "  └ Read a.rs, b.rs\n    Search x"
+        );
     }
 
     #[test]
@@ -41806,7 +43197,10 @@ fn a() {}
             ],
         );
         let (text, _) = explored_row(&app);
-        assert_eq!(text, "• Worked · 2 tool calls\n  └ Read 1 file; ran 1 tool call");
+        assert_eq!(
+            text,
+            "• Worked · 2 tool calls\n  └ Read 1 file; ran 1 tool call"
+        );
     }
 
     /// A lone in-flight call is specific enough to name: the live row shows its
@@ -42278,7 +43672,10 @@ fn a() {}
             .map(row_text)
             .find(|t| t.contains("Ran "))
             .unwrap();
-        assert!(has_tool_row(&app, "Shell", ToolState::Success), "row: {row}");
+        assert!(
+            has_tool_row(&app, "Shell", ToolState::Success),
+            "row: {row}"
+        );
     }
 
     #[test]
@@ -42309,10 +43706,7 @@ fn a() {}
             !rows.iter().any(|r| r.contains("let me look")),
             "raw reasoning must be hidden by default: {rows:?}"
         );
-        let think_at = rows
-            .iter()
-            .position(|r| r.contains("Thought"))
-            .unwrap();
+        let think_at = rows.iter().position(|r| r.contains("Thought")).unwrap();
         let tool_at = rows
             .iter()
             .position(|r| r.contains("Executing") || r.contains("Running") || r.contains("Ran"))
@@ -42469,10 +43863,7 @@ fn a() {}
         });
         app.apply(StreamEvent::Step { index: 1, max: 8 });
         let rows: Vec<String> = app.transcript.rows.iter().map(row_text).collect();
-        let think_at = rows
-            .iter()
-            .position(|r| r.contains("Thought"))
-            .unwrap();
+        let think_at = rows.iter().position(|r| r.contains("Thought")).unwrap();
         let prose_at = rows.iter().position(|r| r.contains("Hi there!")).unwrap();
         assert!(think_at < prose_at);
         // A blank line must sit between the reasoning row and the prose.
@@ -42555,7 +43946,9 @@ fn a() {}
         let mut app = test_app();
         // Reasoning, then a tool call (which commits the reasoning block), then
         // an answer (which closes the tool group and marks the trace finished).
-        app.apply(StreamEvent::Token { text: "<think>weigh it</think>".into() });
+        app.apply(StreamEvent::Token {
+            text: "<think>weigh it</think>".into(),
+        });
         app.apply(StreamEvent::ToolCall {
             id: "c1".into(),
             name: "grep".into(),
@@ -42567,32 +43960,56 @@ fn a() {}
             is_error: false,
             diff: None,
         });
-        app.apply(StreamEvent::Token { text: "the answer".into() });
+        app.apply(StreamEvent::Token {
+            text: "the answer".into(),
+        });
         app.transcript.flush_assistant();
 
         let runs = app.transcript.trace_runs();
-        assert_eq!(runs.len(), 1, "reasoning + tool group form one trace: {runs:?}");
+        assert_eq!(
+            runs.len(),
+            1,
+            "reasoning + tool group form one trace: {runs:?}"
+        );
         assert!(runs[0].tool_ran && runs[0].steps == 2, "{:?}", runs[0]);
         let start = runs[0].start;
 
         // Default (an answer follows): folded to one header, members hidden.
         let folded = render_rows(&mut app, 70, 20).join("\n");
-        assert!(folded.contains("Worked \u{b7} 2 steps"), "fold header: {folded}");
-        assert!(folded.contains("  \u{2514} Ran 1 search"), "fold summary: {folded}");
-        assert!(!folded.contains("Thought"), "reasoning row hidden: {folded}");
+        assert!(
+            folded.contains("Worked \u{b7} 2 steps"),
+            "fold header: {folded}"
+        );
+        assert!(
+            folded.contains("  \u{2514} Ran 1 search"),
+            "fold summary: {folded}"
+        );
+        assert!(
+            !folded.contains("Thought"),
+            "reasoning row hidden: {folded}"
+        );
         assert!(folded.contains("the answer"), "prose survives: {folded}");
 
         // Expanding shows the run and drops the header.
         app.transcript.toggle_trace(start);
         let open = render_rows(&mut app, 70, 20).join("\n");
         assert!(open.contains("Thought"), "reasoning summary shows: {open}");
-        assert!(!open.contains("Worked \u{b7}"), "no header when expanded: {open}");
-        assert!(!open.contains("\u{2514} Ran 1 search"), "no fold summary: {open}");
+        assert!(
+            !open.contains("Worked \u{b7}"),
+            "no header when expanded: {open}"
+        );
+        assert!(
+            !open.contains("\u{2514} Ran 1 search"),
+            "no fold summary: {open}"
+        );
 
         // Ctrl-O folds everything back.
         app.transcript.toggle_trace(start);
         let refolded = render_rows(&mut app, 70, 20).join("\n");
-        assert!(refolded.contains("Worked \u{b7} 2 steps"), "refolded: {refolded}");
+        assert!(
+            refolded.contains("Worked \u{b7} 2 steps"),
+            "refolded: {refolded}"
+        );
     }
 
     /// An expanded finished trace caps its rail with a `└ Done` terminal; the
@@ -42600,7 +44017,9 @@ fn a() {}
     #[test]
     fn an_expanded_finished_trace_ends_with_done() {
         let mut app = test_app();
-        app.apply(StreamEvent::Token { text: "<think>weigh it</think>".into() });
+        app.apply(StreamEvent::Token {
+            text: "<think>weigh it</think>".into(),
+        });
         app.apply(StreamEvent::ToolCall {
             id: "c1".into(),
             name: "grep".into(),
@@ -42612,18 +44031,26 @@ fn a() {}
             is_error: false,
             diff: None,
         });
-        app.apply(StreamEvent::Token { text: "the answer".into() });
+        app.apply(StreamEvent::Token {
+            text: "the answer".into(),
+        });
         app.transcript.flush_assistant();
         let start = app.transcript.trace_runs()[0].start;
 
         // Folded: header only, no terminal.
         let folded = render_rows(&mut app, 70, 20).join("\n");
-        assert!(!folded.contains("Done"), "folded trace has no terminal: {folded}");
+        assert!(
+            !folded.contains("Done"),
+            "folded trace has no terminal: {folded}"
+        );
 
         // Expanded: the rail ends in `└ Done`.
         app.transcript.toggle_trace(start);
         let open = render_rows(&mut app, 70, 20).join("\n");
-        assert!(open.contains("\u{2514} Done"), "expanded rail ends with Done: {open}");
+        assert!(
+            open.contains("\u{2514} Done"),
+            "expanded rail ends with Done: {open}"
+        );
     }
 
     /// A live (unfinished) run's rail has no `Done` terminal: its current step is
@@ -42632,7 +44059,9 @@ fn a() {}
     fn a_live_rail_has_no_done_terminal() {
         let mut app = test_app();
         app.status = super::Status::Running;
-        app.apply(StreamEvent::Token { text: "<think>first</think>".into() });
+        app.apply(StreamEvent::Token {
+            text: "<think>first</think>".into(),
+        });
         app.apply(StreamEvent::ToolCall {
             id: "t1".into(),
             name: "grep".into(),
@@ -42644,9 +44073,14 @@ fn a() {}
             is_error: false,
             diff: None,
         });
-        app.apply(StreamEvent::Token { text: "<think>second</think>".into() });
+        app.apply(StreamEvent::Token {
+            text: "<think>second</think>".into(),
+        });
         let live = render_rows(&mut app, 70, 20).join("\n");
-        assert!(!live.contains("Done"), "no Done terminal while live: {live}");
+        assert!(
+            !live.contains("Done"),
+            "no Done terminal while live: {live}"
+        );
     }
 
     /// A finished bash command keeps its output under its header while
@@ -42671,7 +44105,10 @@ fn a() {}
         });
         // Group still open: the finished command lingers with its output.
         let open = render_rows(&mut app, 60, 16).join("\n");
-        assert!(open.contains("\u{2022} Ran ls -la"), "command still shown: {open}");
+        assert!(
+            open.contains("\u{2022} Ran ls -la"),
+            "command still shown: {open}"
+        );
         assert!(
             open.contains("file_a.txt") && open.contains("file_b.txt"),
             "output stays visible after the result: {open}"
@@ -42679,10 +44116,15 @@ fn a() {}
 
         // The model answers: the group folds to its one-line summary, output gone
         // from the transcript (still reachable via expand).
-        app.apply(StreamEvent::Token { text: "Two files.".into() });
+        app.apply(StreamEvent::Token {
+            text: "Two files.".into(),
+        });
         app.transcript.flush_assistant();
         let folded = render_rows(&mut app, 60, 16).join("\n");
-        assert!(folded.contains("Ran ls -la"), "folds to a summary: {folded}");
+        assert!(
+            folded.contains("Ran ls -la"),
+            "folds to a summary: {folded}"
+        );
         assert!(
             !folded.contains("file_a.txt"),
             "output folds away once the step is past: {folded}"
@@ -42707,9 +44149,18 @@ fn a() {}
             diff: None,
         });
         let open = render_rows(&mut app, 50, 12).join("\n");
-        assert!(open.contains("Ran false (exit 2)"), "failure names its code: {open}");
-        assert!(open.contains("  \u{2514} boom"), "error output shows: {open}");
-        assert!(!open.contains("[exit 2]"), "the marker moved to the header: {open}");
+        assert!(
+            open.contains("Ran false (exit 2)"),
+            "failure names its code: {open}"
+        );
+        assert!(
+            open.contains("  \u{2514} boom"),
+            "error output shows: {open}"
+        );
+        assert!(
+            !open.contains("[exit 2]"),
+            "the marker moved to the header: {open}"
+        );
         let bullet = app
             .transcript
             .tool_group
@@ -42730,7 +44181,9 @@ fn a() {}
     #[test]
     fn ctrl_o_unfolds_and_refolds_traces() {
         let mut app = test_app();
-        app.apply(StreamEvent::Token { text: "<think>weigh it</think>".into() });
+        app.apply(StreamEvent::Token {
+            text: "<think>weigh it</think>".into(),
+        });
         app.apply(StreamEvent::ToolCall {
             id: "c1".into(),
             name: "grep".into(),
@@ -42742,14 +44195,31 @@ fn a() {}
             is_error: false,
             diff: None,
         });
-        app.apply(StreamEvent::Token { text: "the answer".into() });
+        app.apply(StreamEvent::Token {
+            text: "the answer".into(),
+        });
         app.transcript.flush_assistant();
 
-        assert!(render_rows(&mut app, 70, 20).join("\n").contains("Worked \u{b7}"), "folded by default");
+        assert!(
+            render_rows(&mut app, 70, 20)
+                .join("\n")
+                .contains("Worked \u{b7}"),
+            "folded by default"
+        );
         app.transcript.toggle_regions();
-        assert!(!render_rows(&mut app, 70, 20).join("\n").contains("Worked \u{b7}"), "Ctrl-O unfolds");
+        assert!(
+            !render_rows(&mut app, 70, 20)
+                .join("\n")
+                .contains("Worked \u{b7}"),
+            "Ctrl-O unfolds"
+        );
         app.transcript.toggle_regions();
-        assert!(render_rows(&mut app, 70, 20).join("\n").contains("Worked \u{b7}"), "Ctrl-O refolds");
+        assert!(
+            render_rows(&mut app, 70, 20)
+                .join("\n")
+                .contains("Worked \u{b7}"),
+            "Ctrl-O refolds"
+        );
     }
 
     /// The live growing rail: while an active run streams, each settled step
@@ -42762,7 +44232,9 @@ fn a() {}
         app.status = super::Status::Running;
         // reasoning, tool, reasoning, then a running tool -- three settled
         // members (two reasoning blocks + one closed group) with no answer yet.
-        app.apply(StreamEvent::Token { text: "<think>first</think>".into() });
+        app.apply(StreamEvent::Token {
+            text: "<think>first</think>".into(),
+        });
         app.apply(StreamEvent::ToolCall {
             id: "t1".into(),
             name: "grep".into(),
@@ -42774,7 +44246,9 @@ fn a() {}
             is_error: false,
             diff: None,
         });
-        app.apply(StreamEvent::Token { text: "<think>second</think>".into() });
+        app.apply(StreamEvent::Token {
+            text: "<think>second</think>".into(),
+        });
         app.apply(StreamEvent::ToolCall {
             id: "t2".into(),
             name: "bash".into(),
@@ -42787,10 +44261,19 @@ fn a() {}
 
         let live = render_rows(&mut app, 70, 20).join("\n");
         // No live fold header: the settled steps render on the rail instead.
-        assert!(!live.contains("Working \u{b7}"), "no live fold header: {live}");
-        assert!(live.contains("Thought"), "settled reasoning steps show: {live}");
+        assert!(
+            !live.contains("Working \u{b7}"),
+            "no live fold header: {live}"
+        );
+        assert!(
+            live.contains("Thought"),
+            "settled reasoning steps show: {live}"
+        );
         // The current step -- the running command -- shows as the frontier.
-        assert!(live.contains("Running cargo test"), "current step shows: {live}");
+        assert!(
+            live.contains("Running cargo test"),
+            "current step shows: {live}"
+        );
     }
 
     /// A live run shows both its settled step and the current reasoning step at
@@ -42799,7 +44282,9 @@ fn a() {}
     fn a_lone_finished_tool_is_not_folded() {
         let mut app = test_app();
         app.status = super::Status::Running;
-        app.apply(StreamEvent::Token { text: "here goes".into() });
+        app.apply(StreamEvent::Token {
+            text: "here goes".into(),
+        });
         app.transcript.flush_assistant(); // an answer, so what follows is a fresh active run
         app.apply(StreamEvent::ToolCall {
             id: "t1".into(),
@@ -42813,12 +44298,20 @@ fn a() {}
             diff: None,
         });
         // Reasoning now streams: one settled tool + the current reasoning step.
-        app.apply(StreamEvent::Token { text: "<think>analyzing the diff".into() });
+        app.apply(StreamEvent::Token {
+            text: "<think>analyzing the diff".into(),
+        });
 
         let live = render_rows(&mut app, 70, 20).join("\n");
-        assert!(!live.contains("Working \u{b7}"), "a lone step is not folded: {live}");
+        assert!(
+            !live.contains("Working \u{b7}"),
+            "a lone step is not folded: {live}"
+        );
         assert!(live.contains("git diff"), "the finished tool shows: {live}");
-        assert!(live.contains("analyzing the diff"), "the current reasoning shows: {live}");
+        assert!(
+            live.contains("analyzing the diff"),
+            "the current reasoning shows: {live}"
+        );
     }
 
     /// While the next tool call is still typing its arguments (the live typing
@@ -42828,7 +44321,9 @@ fn a() {}
     fn prior_steps_show_while_the_next_tool_call_is_typing() {
         let mut app = test_app();
         app.status = super::Status::Running;
-        app.apply(StreamEvent::Token { text: "<think>investigating</think>".into() });
+        app.apply(StreamEvent::Token {
+            text: "<think>investigating</think>".into(),
+        });
         app.apply(StreamEvent::ToolCall {
             id: "t1".into(),
             name: "bash".into(),
@@ -42851,9 +44346,18 @@ fn a() {}
         });
 
         let live = render_rows(&mut app, 70, 20).join("\n");
-        assert!(!live.contains("Working \u{b7}"), "no live fold header: {live}");
-        assert!(live.contains("grep needle"), "the prior command row shows on the rail: {live}");
-        assert!(live.contains("cargo build"), "the typing box is the current step: {live}");
+        assert!(
+            !live.contains("Working \u{b7}"),
+            "no live fold header: {live}"
+        );
+        assert!(
+            live.contains("grep needle"),
+            "the prior command row shows on the rail: {live}"
+        );
+        assert!(
+            live.contains("cargo build"),
+            "the typing box is the current step: {live}"
+        );
     }
 
     /// After an answer, a fresh run of settled steps renders on the growing rail
@@ -42863,7 +44367,9 @@ fn a() {}
     fn a_settled_run_shows_its_steps_in_the_gap() {
         let mut app = test_app();
         app.status = super::Status::Running;
-        app.apply(StreamEvent::Token { text: "I'll review this PR.".into() });
+        app.apply(StreamEvent::Token {
+            text: "I'll review this PR.".into(),
+        });
         app.transcript.flush_assistant(); // the answer, so what follows is a fresh run
         for (id, cmd) in [("t1", "grep alpha"), ("t2", "grep bravo")] {
             app.apply(StreamEvent::Token {
@@ -42884,16 +44390,34 @@ fn a() {}
         // No token in flight now: a bare gap, but the run is still live, so the
         // settled steps render on the rail rather than folding behind a header.
         let live = render_rows(&mut app, 90, 24).join("\n");
-        assert!(!live.contains("Working \u{b7}"), "no live fold header in the gap: {live}");
-        assert!(live.contains("grep alpha"), "settled step shows on the rail: {live}");
-        assert!(live.contains("grep bravo"), "settled step shows on the rail: {live}");
+        assert!(
+            !live.contains("Working \u{b7}"),
+            "no live fold header in the gap: {live}"
+        );
+        assert!(
+            live.contains("grep alpha"),
+            "settled step shows on the rail: {live}"
+        );
+        assert!(
+            live.contains("grep bravo"),
+            "settled step shows on the rail: {live}"
+        );
 
         // A Step event (the next turn) does not change that: the rail stays.
         app.apply(StreamEvent::Step { index: 3, max: 8 });
         let after = render_rows(&mut app, 90, 24).join("\n");
-        assert!(!after.contains("Working \u{b7}"), "still no fold header after a Step: {after}");
-        assert!(after.contains("grep alpha"), "steps stay visible after a Step: {after}");
-        assert!(after.contains("grep bravo"), "steps stay visible after a Step: {after}");
+        assert!(
+            !after.contains("Working \u{b7}"),
+            "still no fold header after a Step: {after}"
+        );
+        assert!(
+            after.contains("grep alpha"),
+            "steps stay visible after a Step: {after}"
+        );
+        assert!(
+            after.contains("grep bravo"),
+            "steps stay visible after a Step: {after}"
+        );
     }
 
     /// The active run shows its steps on the rail (no header of either tense);
@@ -42926,15 +44450,26 @@ fn a() {}
             !live.contains("Working \u{b7}") && !live.contains("Worked \u{b7}"),
             "no header while live: {live}"
         );
-        assert!(live.contains("grep alpha"), "steps show on the rail: {live}");
+        assert!(
+            live.contains("grep alpha"),
+            "steps show on the rail: {live}"
+        );
 
         // The run answers and ends: the finished trace folds to a static header.
-        app.apply(StreamEvent::Token { text: "reviewed it".into() });
+        app.apply(StreamEvent::Token {
+            text: "reviewed it".into(),
+        });
         app.transcript.flush_assistant();
         app.status = super::Status::Idle;
         let idle = render_rows(&mut app, 90, 24).join("\n");
-        assert!(idle.contains("Worked \u{b7}"), "finished trace folds: {idle}");
-        assert!(!idle.contains("Working"), "no phantom live header at idle: {idle}");
+        assert!(
+            idle.contains("Worked \u{b7}"),
+            "finished trace folds: {idle}"
+        );
+        assert!(
+            !idle.contains("Working"),
+            "no phantom live header at idle: {idle}"
+        );
         assert!(idle.contains("reviewed it"), "the answer shows: {idle}");
     }
 
@@ -42977,7 +44512,10 @@ fn a() {}
             .map(row_text)
             .find(|t| t.contains("Ran "))
             .unwrap();
-        assert!(has_tool_row(&app, "Shell", ToolState::Success), "row: {row}");
+        assert!(
+            has_tool_row(&app, "Shell", ToolState::Success),
+            "row: {row}"
+        );
     }
 
     #[test]
@@ -43121,7 +44659,10 @@ fn a() {}
             .map(row_text)
             .collect::<Vec<_>>()
             .join("\n");
-        assert!(has_tool_row(&app, "Wrote a.txt", ToolState::Failure), "{joined}");
+        assert!(
+            has_tool_row(&app, "Wrote a.txt", ToolState::Failure),
+            "{joined}"
+        );
         assert!(app.transcript.pending_rows.is_empty());
     }
 
@@ -43212,13 +44753,23 @@ fn a() {}
         args.session_id = Some(session.clone());
         app.args = Some(Arc::new(args));
         start_subagent(&mut app, "sub-alpha-1", "alpha");
-        app.apply(wrap("sub-alpha-1", "alpha", StreamEvent::Token { text: "live only".into() }));
+        app.apply(wrap(
+            "sub-alpha-1",
+            "alpha",
+            StreamEvent::Token {
+                text: "live only".into(),
+            },
+        ));
         app.apply(StreamEvent::SubagentEnd {
             run_id: "sub-alpha-1".into(),
             name: "alpha".into(),
             error: None,
         });
-        let root = app.args.as_ref().and_then(|a| a.project_root.clone()).expect("a project");
+        let root = app
+            .args
+            .as_ref()
+            .and_then(|a| a.project_root.clone())
+            .expect("a project");
         let scratch = crate::core::agent::project::scratch_dir(&root, &session);
         std::fs::create_dir_all(scratch.join("subagents")).unwrap();
         let dir = tauri_plugin_agent_tools::tools::spill::validated_subdir(
@@ -43228,8 +44779,12 @@ fn a() {}
         .unwrap();
         let mut rec = Recorder::start(&dir, "alpha", record_run_id, "the brief");
         for ev in [
-            StreamEvent::Reasoning { text: "weighing it".into() },
-            StreamEvent::Token { text: "Reading the record.".into() },
+            StreamEvent::Reasoning {
+                text: "weighing it".into(),
+            },
+            StreamEvent::Token {
+                text: "Reading the record.".into(),
+            },
             StreamEvent::ToolCall {
                 id: "c1".into(),
                 name: "read".into(),
@@ -43245,7 +44800,9 @@ fn a() {}
             rec.record(&ev);
         }
         rec.user_message(&json!({ "role": "user", "content": "also check b" }));
-        rec.record(&StreamEvent::Token { text: "From the record file.".into() });
+        rec.record(&StreamEvent::Token {
+            text: "From the record file.".into(),
+        });
         rec.finish(&Ok("From the record file.".into()));
         assert!(session_file(&dir, "alpha").is_file());
         (app, scratch)
@@ -43261,10 +44818,17 @@ fn a() {}
         assert_eq!(app.picker.as_ref().unwrap().kind, PickerKind::AgentDetail);
         let text = render_rows(&mut app, 100, 40).join("\n");
         let _ = std::fs::remove_dir_all(&scratch);
-        for want in ["Reading the record.", "also check b", "From the record file."] {
+        for want in [
+            "Reading the record.",
+            "also check b",
+            "From the record file.",
+        ] {
             assert!(text.contains(want), "{want:?} missing in:\n{text}");
         }
-        assert!(!text.contains("live only"), "the file replaced the live rows:\n{text}");
+        assert!(
+            !text.contains("live only"),
+            "the file replaced the live rows:\n{text}"
+        );
     }
 
     /// A file that belongs to another run under the same name is not this
@@ -43411,7 +44975,9 @@ fn a() {}
         let whole = "line of output\\n".repeat(6 * 1024);
         assert!(history.contains(&whole), "the 64 KB+ result is kept whole");
         let display = app.transcript.display_log.clone();
-        assert!(display.iter().any(|e| matches!(e, DisplayEntry::Note { .. })));
+        assert!(display
+            .iter()
+            .any(|e| matches!(e, DisplayEntry::Note { .. })));
         assert!(
             SessionWriter::open(&path).is_err(),
             "the live session holds the thread"
@@ -43422,12 +44988,20 @@ fn a() {}
 
         let mut first = test_app();
         first.agent_dir = agent_dir.clone();
-        apply_resume(&mut first, &ResumeRequest::resume(ResumeTarget::Id(id.clone()))).await;
+        apply_resume(
+            &mut first,
+            &ResumeRequest::resume(ResumeTarget::Id(id.clone())),
+        )
+        .await;
         assert_eq!(serde_json::to_string(&first.history).unwrap(), history);
         assert_eq!(first.transcript.display_log, display);
         let on_disk = std::fs::read(&path).unwrap();
         first.persist();
-        assert_eq!(std::fs::read(&path).unwrap(), on_disk, "resaving a resume writes nothing");
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            on_disk,
+            "resaving a resume writes nothing"
+        );
         first.session_writer = None;
 
         let mut second = test_app();
@@ -43500,11 +45074,11 @@ fn a() {}
             "folded reasoning is back"
         );
         assert!(resumed.contains("Thought"), "{resumed}");
-        assert!(has_tool_row(&fresh, "Created a.txt", ToolState::Success), "tool row: {resumed}");
         assert!(
-            resumed.contains("  \u{2514} 1 +x"),
-            "diff panel: {resumed}"
+            has_tool_row(&fresh, "Created a.txt", ToolState::Success),
+            "tool row: {resumed}"
         );
+        assert!(resumed.contains("  \u{2514} 1 +x"), "diff panel: {resumed}");
         assert!(resumed.contains("Answer."), "{resumed}");
         // Every rendered row returns; the turn receipt (`Worked for ...`) is
         // deliberately transient, like notes and permission prompts.
@@ -43743,7 +45317,11 @@ fn a() {}
         app.subagent_set
             .roster_add("explore", "sub-explore-1", "map the repo", false, None);
         app.stop_subagents();
-        assert_eq!(app.subagent_set.roster_lines().len(), 1, "Esc keeps the roster");
+        assert_eq!(
+            app.subagent_set.roster_lines().len(),
+            1,
+            "Esc keeps the roster"
+        );
         app.reset_session();
         assert!(
             app.subagent_set.roster_lines().is_empty(),
@@ -43795,7 +45373,10 @@ fn a() {}
     /// when it lands.
     async fn run_worktree_command(app: &mut App) {
         worktree_command(app);
-        assert!(app.transcript.rows.is_empty(), "nothing is shown before git answers");
+        assert!(
+            app.transcript.rows.is_empty(),
+            "nothing is shown before git answers"
+        );
         assert!(std::mem::take(&mut app.worktree_request));
         let mut task = Some(spawn_worktree_report(app));
         let report = await_job(&mut task).await.unwrap();
@@ -43822,7 +45403,9 @@ fn a() {}
         assert!(git(&["commit", "-q", "--no-gpg-sign", "-m", "a"]));
         let mut app = test_app();
         let ledger = app.subagent_set.workspaces.clone();
-        let (ws, lease) = ledger.assign(root.path(), "general", true, None, true).unwrap();
+        let (ws, lease) = ledger
+            .assign(root.path(), "general", true, None, true)
+            .unwrap();
         drop(lease);
         let branch = ws.worktree.as_ref().unwrap().branch.clone();
 
@@ -43836,7 +45419,10 @@ fn a() {}
             .join("\n");
         assert!(notes.contains("subagent worktrees:"), "{notes}");
         assert!(notes.contains(&branch), "{notes}");
-        assert!(notes.contains("(0 commit(s), 0 uncommitted file(s))"), "{notes}");
+        assert!(
+            notes.contains("(0 commit(s), 0 uncommitted file(s))"),
+            "{notes}"
+        );
         assert!(notes.contains("--worktree"), "{notes}");
         let _ = tokio::task::spawn_blocking(move || ledger.finish_session()).await;
     }
@@ -43855,7 +45441,8 @@ fn a() {}
                 .is_ok_and(|s| s.success())
         };
         std::fs::write(root.path().join("a.txt"), "a\n").ok()?;
-        (ok(&["init", "-q"]) && ok(&["add", "a.txt"])
+        (ok(&["init", "-q"])
+            && ok(&["add", "a.txt"])
             && ok(&["commit", "-q", "--no-gpg-sign", "-m", "a"]))
         .then_some(root)
     }
@@ -43895,7 +45482,9 @@ fn a() {}
 
     #[tokio::test]
     async fn new_and_clear_settle_the_conversations_subagent_worktrees() {
-        let Some(root) = conversation_repo() else { return };
+        let Some(root) = conversation_repo() else {
+            return;
+        };
         let mut app = test_app();
         let (idle, kept, branch) = two_worktrees(&app, root.path());
         app.reset_session();
@@ -43915,14 +45504,22 @@ fn a() {}
         assert!(err.contains("no earlier subagent"), "{err}");
         // Shown as the kept notice, one worktree per row.
         app.notice(&report, None);
-        let shown: String = app.transcript.rows.iter().map(row_text).collect::<Vec<_>>().join("\n");
+        let shown: String = app
+            .transcript
+            .rows
+            .iter()
+            .map(row_text)
+            .collect::<Vec<_>>()
+            .join("\n");
         assert!(shown.contains(&branch), "{shown}");
         let _ = std::fs::remove_dir_all(&kept);
     }
 
     #[tokio::test]
     async fn resuming_a_thread_settles_the_previous_conversations_worktrees() {
-        let Some(root) = conversation_repo() else { return };
+        let Some(root) = conversation_repo() else {
+            return;
+        };
         let mut app = test_app();
         let history = vec![json!({ "role": "user", "content": "first" })];
         let id = super::super::cli_save_thread(&app.agent_dir, None, "m", &history, None).unwrap();
@@ -43940,14 +45537,18 @@ fn a() {}
     /// and a later dispatch may still name them.
     #[tokio::test]
     async fn cancel_keeps_the_conversations_worktrees() {
-        let Some(root) = conversation_repo() else { return };
+        let Some(root) = conversation_repo() else {
+            return;
+        };
         let mut app = test_app();
         let (idle, kept, _) = two_worktrees(&app, root.path());
         app.cancel_run();
         assert!(idle.is_dir() && kept.is_dir());
         let reuse = crate::core::agent::child_workspace::WorkspaceRequest::Reuse("general".into());
         let ledger = app.subagent_set.workspaces.clone();
-        assert!(ledger.assign(root.path(), "next", true, Some(&reuse), true).is_ok());
+        assert!(ledger
+            .assign(root.path(), "next", true, Some(&reuse), true)
+            .is_ok());
         let _ = tokio::task::spawn_blocking(move || ledger.finish_session()).await;
         let _ = std::fs::remove_dir_all(&kept);
     }
@@ -43965,7 +45566,10 @@ fn a() {}
         let took = started.elapsed();
         assert_eq!(got, ["kept a"]);
         assert!(took < Duration::from_secs(2), "waited {took:?}");
-        assert!(late.send("kept b".to_string()).is_err(), "a late report is refused");
+        assert!(
+            late.send("kept b".to_string()).is_err(),
+            "a late report is refused"
+        );
     }
 
     /// `/new` hands the git to the blocking pool: a slow worktree does not
@@ -43973,12 +45577,18 @@ fn a() {}
     #[cfg(unix)]
     #[tokio::test]
     async fn a_switch_does_not_block_the_render_loop() {
-        let Some(root) = conversation_repo() else { return };
+        let Some(root) = conversation_repo() else {
+            return;
+        };
         let mut app = test_app();
         let (idle, kept, _) = two_worktrees(&app, root.path());
         let exclude = idle.join(".git/info/exclude");
         let _ = std::fs::remove_file(&exclude);
-        if !std::process::Command::new("mkfifo").arg(&exclude).status().is_ok_and(|s| s.success()) {
+        if !std::process::Command::new("mkfifo")
+            .arg(&exclude)
+            .status()
+            .is_ok_and(|s| s.success())
+        {
             return;
         }
         // Let the settle's status read through a second from now, before the
@@ -43998,7 +45608,10 @@ fn a() {}
         let took = started.elapsed();
         let report = tokio::time::timeout(Duration::from_secs(30), app.cleanup_rx.recv()).await;
         assert!(took < Duration::from_millis(500), "/new took {took:?}");
-        assert!(matches!(report, Ok(Some(_))), "the settle reports: {report:?}");
+        assert!(
+            matches!(report, Ok(Some(_))),
+            "the settle reports: {report:?}"
+        );
         let _ = std::fs::remove_dir_all(&idle);
         let _ = std::fs::remove_dir_all(&kept);
     }
@@ -44020,7 +45633,12 @@ fn a() {}
             dir: Some(std::path::PathBuf::from("/w")),
             checkouts: vec![
                 checkout("child-0001", CheckoutState::InUse { by: InUseBy::Child }),
-                checkout("other-0002", CheckoutState::InUse { by: InUseBy::Session }),
+                checkout(
+                    "other-0002",
+                    CheckoutState::InUse {
+                        by: InUseBy::Session,
+                    },
+                ),
                 checkout(
                     "dirty-0003",
                     CheckoutState::Uncommitted {
@@ -44048,8 +45666,10 @@ fn a() {}
     #[test]
     fn worktrees_picker_lists_actions_then_each_checkouts_state() {
         let items = worktrees_picker_items(&worktrees_fixture());
-        let labels: Vec<(&str, &str)> =
-            items.iter().map(|i| (i.value.as_str(), i.label.as_str())).collect();
+        let labels: Vec<(&str, &str)> = items
+            .iter()
+            .map(|i| (i.value.as_str(), i.label.as_str()))
+            .collect();
         assert_eq!(
             labels,
             [
@@ -44082,7 +45702,13 @@ fn a() {}
         for (row, job) in [
             ("safe", WorktreesJob::Prune(Prune::Safe)),
             ("cache", WorktreesJob::ClearCache),
-            ("wt:idle-0005", WorktreesJob::Prune(Prune::One { id: "idle-0005".into(), force: false })),
+            (
+                "wt:idle-0005",
+                WorktreesJob::Prune(Prune::One {
+                    id: "idle-0005".into(),
+                    force: false,
+                }),
+            ),
         ] {
             let mut app = test_app();
             enter_on_worktrees_row(&mut app, row).await;
@@ -44115,25 +45741,49 @@ fn a() {}
         assert_eq!(picker.kind, PickerKind::WorktreeConfirm);
         let text: Vec<&str> = picker.items.iter().map(|i| i.label.as_str()).collect();
         // Its branch is brought back first: only the files are lost.
-        assert!(text[1].ends_with("deletes 2 uncommitted file(s), for good"), "{text:?}");
-        assert!(text[2].contains("its branch (1 commit(s)) is brought back"), "{text:?}");
+        assert!(
+            text[1].ends_with("deletes 2 uncommitted file(s), for good"),
+            "{text:?}"
+        );
+        assert!(
+            text[2].contains("its branch (1 commit(s)) is brought back"),
+            "{text:?}"
+        );
         assert_eq!(picker.items[picker.selected].value, "keep");
         assert_eq!(app.worktrees_request, None);
         press(&mut app, KeyCode::Enter, KeyModifiers::NONE).await;
-        assert_eq!(app.picker.as_ref().map(|p| p.kind), Some(PickerKind::Worktrees));
+        assert_eq!(
+            app.picker.as_ref().map(|p| p.kind),
+            Some(PickerKind::Worktrees)
+        );
         assert_eq!(app.worktrees_request, None, "keep removes nothing");
 
         enter_on_worktrees_row(&mut app, "wt:ahead-0004").await;
-        let text: Vec<String> =
-            app.picker.as_ref().unwrap().items.iter().map(|i| i.label.clone()).collect();
-        assert!(text[1].contains("deletes 3 commit(s) not in your repository"), "{text:?}");
+        let text: Vec<String> = app
+            .picker
+            .as_ref()
+            .unwrap()
+            .items
+            .iter()
+            .map(|i| i.label.clone())
+            .collect();
+        assert!(
+            text[1].contains("deletes 3 commit(s) not in your repository"),
+            "{text:?}"
+        );
         press(&mut app, KeyCode::Esc, KeyModifiers::NONE).await;
-        assert_eq!(app.picker.as_ref().map(|p| p.kind), Some(PickerKind::Worktrees));
+        assert_eq!(
+            app.picker.as_ref().map(|p| p.kind),
+            Some(PickerKind::Worktrees)
+        );
 
         enter_on_worktrees_row(&mut app, "wt:ahead-0004").await;
         press(&mut app, KeyCode::Down, KeyModifiers::NONE).await;
         press(&mut app, KeyCode::Enter, KeyModifiers::NONE).await;
-        let force = Prune::One { id: "ahead-0004".into(), force: true };
+        let force = Prune::One {
+            id: "ahead-0004".into(),
+            force: true,
+        };
         assert_eq!(app.worktrees_request, Some(WorktreesJob::Prune(force)));
         assert!(app.picker.is_none());
     }
@@ -44143,12 +45793,18 @@ fn a() {}
     /// this session's busy checkout stays.
     #[tokio::test]
     async fn worktrees_lists_and_prunes_a_real_project() {
-        let Some(root) = conversation_repo() else { return };
+        let Some(root) = conversation_repo() else {
+            return;
+        };
         let mut app = test_app();
         app.project_root = root.path().to_path_buf();
         let ledger = app.subagent_set.workspaces.clone();
-        let (busy, lease) = ledger.assign(root.path(), "busy", true, None, true).unwrap();
-        let (idle, l2) = ledger.assign(root.path(), "idle", true, None, true).unwrap();
+        let (busy, lease) = ledger
+            .assign(root.path(), "busy", true, None, true)
+            .unwrap();
+        let (idle, l2) = ledger
+            .assign(root.path(), "idle", true, None, true)
+            .unwrap();
         drop(l2);
         let run = |app: &mut App| {
             let job = app.worktrees_request.take().expect("a job was asked for");
@@ -44158,7 +45814,11 @@ fn a() {}
         let mut task = run(&mut app);
         finish_worktrees_job(&mut app, await_job(&mut task).await.unwrap());
         let picker = app.picker.as_ref().expect("the listing opens the picker");
-        let labels: String = picker.items.iter().map(|i| format!("{}\n", i.label)).collect();
+        let labels: String = picker
+            .items
+            .iter()
+            .map(|i| format!("{}\n", i.label))
+            .collect();
         assert!(labels.contains("in use by a running subagent"), "{labels}");
         assert!(labels.contains("removable (no work in it)"), "{labels}");
 
@@ -44166,9 +45826,15 @@ fn a() {}
         let mut task = run(&mut app);
         finish_worktrees_job(&mut app, await_job(&mut task).await.unwrap());
         let notes: String = app.transcript.rows.iter().map(row_text).collect();
-        assert!(notes.contains("removed 1 subagent worktree(s); moved "), "{notes}");
+        assert!(
+            notes.contains("removed 1 subagent worktree(s); moved "),
+            "{notes}"
+        );
         assert!(busy.root.is_dir() && !idle.root.exists());
-        assert!(app.worktrees.is_none(), "the listing it acted on is dropped");
+        assert!(
+            app.worktrees.is_none(),
+            "the listing it acted on is dropped"
+        );
         drop(lease);
         let _ = tokio::task::spawn_blocking(move || ledger.finish_session()).await;
     }
@@ -44182,7 +45848,10 @@ fn a() {}
         app.input = "half a message".to_string();
         finish_worktrees_job(&mut app, WorktreesDone::Listed(worktrees_fixture()));
         assert!(app.picker.is_none());
-        assert!(app.worktrees.is_some(), "kept, so /worktrees shows it at once");
+        assert!(
+            app.worktrees.is_some(),
+            "kept, so /worktrees shows it at once"
+        );
         let notes: String = app.transcript.rows.iter().map(row_text).collect();
         assert!(notes.contains("worktree listing ready"), "{notes}");
 
@@ -44195,11 +45864,17 @@ fn a() {}
             armed_delete: None,
         });
         finish_worktrees_job(&mut app, WorktreesDone::Listed(worktrees_fixture()));
-        assert_eq!(app.picker.as_ref().map(|p| p.kind), Some(PickerKind::Agents));
+        assert_eq!(
+            app.picker.as_ref().map(|p| p.kind),
+            Some(PickerKind::Agents)
+        );
 
         let mut app = test_app();
         finish_worktrees_job(&mut app, WorktreesDone::Listed(worktrees_fixture()));
-        assert_eq!(app.picker.as_ref().map(|p| p.kind), Some(PickerKind::Worktrees));
+        assert_eq!(
+            app.picker.as_ref().map(|p| p.kind),
+            Some(PickerKind::Worktrees)
+        );
     }
 
     /// Once a prune or a clear lands, the listing it acted on is stale: it is
@@ -44208,7 +45883,10 @@ fn a() {}
     #[tokio::test]
     async fn a_finished_prune_drops_the_stale_listing() {
         use crate::core::agent::child_workspace::Pruned;
-        for done in [WorktreesDone::Pruned(Pruned::default()), WorktreesDone::Cleared(Ok(1))] {
+        for done in [
+            WorktreesDone::Pruned(Pruned::default()),
+            WorktreesDone::Cleared(Ok(1)),
+        ] {
             let mut app = test_app();
             app.worktrees = Some(worktrees_fixture());
             finish_worktrees_job(&mut app, done);
@@ -44752,7 +46430,10 @@ fn a() {}
     fn orphaned_group_walks_past_same_group_wrappers() {
         // jan (group 20, session 10) under a shell (group 10, session 10).
         let shell = (10, 1, 10, 10);
-        assert!(!orphaned(&[shell], 20, 10, 10), "a shell above jan can fg it");
+        assert!(
+            !orphaned(&[shell], 20, 10, 10),
+            "a shell above jan can fg it"
+        );
         // `cargo run`: jan's parent shares jan's group, its parent is the shell.
         let cargo = (30, 10, 20, 10);
         assert!(
@@ -44771,7 +46452,10 @@ fn a() {}
         assert!(orphaned(&[(10, 1, 10, 99)], 20, 10, 10));
         // Every ancestor is in jan's own group, up to init.
         let wrapper = (30, 1, 20, 10);
-        assert!(orphaned(&[wrapper], 20, 10, 30), "the chain ends in the group");
+        assert!(
+            orphaned(&[wrapper], 20, 10, 30),
+            "the chain ends in the group"
+        );
         // The parent has gone.
         assert!(orphaned(&[], 20, 10, 10));
         // A cycle in a racing table terminates.
@@ -44802,10 +46486,19 @@ fn a() {}
             assert!(restored.contains(alt_scroll_restore()));
             assert_eq!(entered.contains(MOUSE_TRACK_ON), mouse, "mouse={mouse}");
             for seq in ["\x1b[?1000l", "\x1b[?1002l", "\x1b[?1006l"] {
-                assert!(restored.contains(seq), "mouse off is unconditional: {seq:?}");
+                assert!(
+                    restored.contains(seq),
+                    "mouse off is unconditional: {seq:?}"
+                );
             }
-            assert!(restored.ends_with("\x1b[?25h"), "cursor shown last: {restored:?}");
-            assert!(restored.starts_with("\x1b[?2026l"), "held frame ended first");
+            assert!(
+                restored.ends_with("\x1b[?25h"),
+                "cursor shown last: {restored:?}"
+            );
+            assert!(
+                restored.starts_with("\x1b[?2026l"),
+                "held frame ended first"
+            );
         }
     }
 
@@ -44884,7 +46577,9 @@ fn a() {}
         let mut release = ctrl_z;
         release.kind = KeyEventKind::Release;
         assert!(!super::is_suspend_key(&release));
-        assert!(KEY_BINDINGS.iter().any(|(k, d)| *k == "Ctrl-Z" && d.contains("fg")));
+        assert!(KEY_BINDINGS
+            .iter()
+            .any(|(k, d)| *k == "Ctrl-Z" && d.contains("fg")));
     }
 
     /// Keyboard enhancement is not the mouse: it goes out whether or not
@@ -45041,7 +46736,12 @@ fn a() {}
         let area = Rect::new(0, 0, 14, 3);
         let mut buf = Buffer::empty(area);
         buf.set_string(0, 0, "\u{2502} tool output", Style::new());
-        buf.set_string(0, 1, "\u{2502} \u{250c}\u{2500}\u{2500}\u{2500}\u{2500}\u{2510}", Style::new());
+        buf.set_string(
+            0,
+            1,
+            "\u{2502} \u{250c}\u{2500}\u{2500}\u{2500}\u{2500}\u{2510}",
+            Style::new(),
+        );
         buf.set_string(0, 2, "\u{2502} \u{2502}   code \u{2502}", Style::new());
 
         let all = Selection {
@@ -45605,9 +47305,17 @@ fn a() {}
         app.status = Status::Running;
         let brief = "Build Flappy Space\nRocket dodging asteroids\n400x600 canvas";
         start_subagent_with_task(&mut app, "r0", "space", Some(brief));
-        start_subagent_with_task(&mut app, "r1", "fish", Some("Build Flappy Fish\nUnderwater"));
+        start_subagent_with_task(
+            &mut app,
+            "r1",
+            "fish",
+            Some("Build Flappy Fish\nUnderwater"),
+        );
         let space = agent_detail_text(&mut app, "r0", 100, 24);
-        assert!(space.contains("Build Flappy Space"), "brief missing: {space}");
+        assert!(
+            space.contains("Build Flappy Space"),
+            "brief missing: {space}"
+        );
         assert!(!space.contains("400x600"), "only the summary line: {space}");
         let fish = agent_detail_text(&mut app, "r1", 100, 24);
         assert!(fish.contains("Build Flappy Fish"), "{fish}");
@@ -45622,7 +47330,10 @@ fn a() {}
         app.status = Status::Running;
         start_subagent(&mut app, "r0", "alpha");
         let out = render_rows(&mut app, 100, 20).join("\n");
-        assert!(out.contains("1 subagent running") && out.contains("alpha"), "{out}");
+        assert!(
+            out.contains("1 subagent running") && out.contains("alpha"),
+            "{out}"
+        );
     }
 
     fn subagent_event(app: &mut App, run_id: &str, name: &str, event: StreamEvent) {
@@ -45660,7 +47371,11 @@ fn a() {}
         child_usage(&mut app, "r0", 1_000, Some(500));
         child_usage(&mut app, "r0", 3_000, Some(2_500));
         let items = agent_picker_items(&mut app.subagents, &[], &[], 200_000);
-        assert!(items[0].label.contains("75% cache hit"), "{}", items[0].label);
+        assert!(
+            items[0].label.contains("75% cache hit"),
+            "{}",
+            items[0].label
+        );
         let detail = agent_detail_text(&mut app, "r0", 80, 20);
         assert!(detail.contains("75% cache hit"), "{detail}");
     }
@@ -45703,7 +47418,10 @@ fn a() {}
         assert_eq!(app.session_cached_tokens, 0);
         assert_eq!(app.session_prompt_tokens, 0);
         assert!(!app.session_cache_reported);
-        let header: String = header_spans(&app).iter().map(|s| s.content.to_string()).collect();
+        let header: String = header_spans(&app)
+            .iter()
+            .map(|s| s.content.to_string())
+            .collect();
         assert!(!header.contains("cache"), "{header}");
     }
 
@@ -45722,7 +47440,10 @@ fn a() {}
             report: None,
         });
         assert!(app.run_compacting.is_some());
-        let header: String = header_spans(&app).iter().map(|s| s.content.to_string()).collect();
+        let header: String = header_spans(&app)
+            .iter()
+            .map(|s| s.content.to_string())
+            .collect();
         assert!(header.contains("compacting"), "{header}");
 
         app.apply(StreamEvent::Compaction {
@@ -45764,17 +47485,27 @@ fn a() {}
         app.apply(retry(2));
         app.apply(retry(3));
 
-        let header: String = header_spans(&app).iter().map(|s| s.content.to_string()).collect();
+        let header: String = header_spans(&app)
+            .iter()
+            .map(|s| s.content.to_string())
+            .collect();
         assert!(header.contains("retrying"), "{header}");
         let out = render_rows(&mut app, 120, 20).join("\n");
         assert!(out.contains("retrying in 2s (attempt 3/10)"), "{out}");
         assert!(out.contains("connection refused"), "{out}");
         let notes = transcript_text(&app);
-        assert_eq!(notes.matches("retrying").count(), 1, "one note per failure: {notes}");
+        assert_eq!(
+            notes.matches("retrying").count(),
+            1,
+            "one note per failure: {notes}"
+        );
 
         app.apply(StreamEvent::Token { text: "hi".into() });
         assert!(app.retrying.is_none());
-        let header: String = header_spans(&app).iter().map(|s| s.content.to_string()).collect();
+        let header: String = header_spans(&app)
+            .iter()
+            .map(|s| s.content.to_string())
+            .collect();
         assert!(!header.contains("retrying"), "{header}");
     }
 
@@ -45786,7 +47517,10 @@ fn a() {}
         app.apply(retry(2));
         app.cancel_run();
         assert!(app.retrying.is_none());
-        let header: String = header_spans(&app).iter().map(|s| s.content.to_string()).collect();
+        let header: String = header_spans(&app)
+            .iter()
+            .map(|s| s.content.to_string())
+            .collect();
         assert!(header.contains("ready"), "{header}");
     }
 
@@ -45801,7 +47535,10 @@ fn a() {}
                 code: "upstream".into(),
                 message: "connection refused".into(),
             }),
-            Some(StreamEvent::Done { stop_reason: "stop".into(), usage: None }),
+            Some(StreamEvent::Done {
+                stop_reason: "stop".into(),
+                usage: None,
+            }),
             None,
         ];
         for end in terminals {
@@ -45813,8 +47550,10 @@ fn a() {}
             assert!(app.retrying.is_some(), "{label}");
             apply_stream_event(&mut app, end, &mut current).await;
             assert!(app.retrying.is_none(), "{label}");
-            let header: String =
-                header_spans(&app).iter().map(|s| s.content.to_string()).collect();
+            let header: String = header_spans(&app)
+                .iter()
+                .map(|s| s.content.to_string())
+                .collect();
             assert!(!header.contains("retrying"), "{label}: {header}");
         }
     }
@@ -45845,11 +47584,21 @@ fn a() {}
         start_subagent(&mut app, "r1", "scout");
         subagent_event(&mut app, "r1", "scout", retry(2));
         assert!(app.retrying.is_none());
-        assert!(transcript_text(&app).contains("\u{2022} scout\n  \u{2514} Upstream request failed"));
+        assert!(
+            transcript_text(&app).contains("\u{2022} scout\n  \u{2514} Upstream request failed")
+        );
 
         app.apply(retry(2));
-        subagent_event(&mut app, "r1", "scout", StreamEvent::Token { text: "x".into() });
-        assert!(app.retrying.is_some(), "a child's token is not the parent's resend");
+        subagent_event(
+            &mut app,
+            "r1",
+            "scout",
+            StreamEvent::Token { text: "x".into() },
+        );
+        assert!(
+            app.retrying.is_some(),
+            "a child's token is not the parent's resend"
+        );
     }
 
     /// #512: an event a subagent raised is that agent's: its name is the
@@ -45860,7 +47609,12 @@ fn a() {}
         let mut app = test_app();
         start_subagent(&mut app, "r1", "general-4");
         let text = "Upstream request failed: connection reset by the peer while reading";
-        subagent_event(&mut app, "r1", "general-4", StreamEvent::Notice { text: text.into() });
+        subagent_event(
+            &mut app,
+            "r1",
+            "general-4",
+            StreamEvent::Notice { text: text.into() },
+        );
         assert_eq!(
             last_row_lines(&app, 40),
             [
@@ -45880,7 +47634,10 @@ fn a() {}
         subagent_event(&mut app, "r1", "general-4", retry(2));
         let lines = last_row_lines(&app, 80);
         assert_eq!(lines[0], "\u{2022} general-4");
-        assert!(lines[1].starts_with("  \u{2514} Upstream request failed"), "{lines:?}");
+        assert!(
+            lines[1].starts_with("  \u{2514} Upstream request failed"),
+            "{lines:?}"
+        );
         assert!(lines[1].ends_with("; retrying"), "{lines:?}");
     }
 
@@ -45891,8 +47648,18 @@ fn a() {}
         let mut app = test_app();
         app.submit_user("go".into());
         start_subagent(&mut app, "r1", "general-4");
-        let failed = format!("{}after 3s: make test", crate::core::agent::bg_shell::FAILED_PREFIX);
-        subagent_event(&mut app, "r1", "general-4", StreamEvent::Notice { text: failed.clone() });
+        let failed = format!(
+            "{}after 3s: make test",
+            crate::core::agent::bg_shell::FAILED_PREFIX
+        );
+        subagent_event(
+            &mut app,
+            "r1",
+            "general-4",
+            StreamEvent::Notice {
+                text: failed.clone(),
+            },
+        );
         let live = last_row_lines(&app, 60);
         assert_eq!(live[0], "\u{26a0} general-4", "{live:?}");
 
@@ -45934,7 +47701,9 @@ fn a() {}
     fn an_event_after_the_turn_receipt_is_set_off_by_a_blank_line() {
         let mut app = test_app();
         app.submit_user("go".into());
-        app.apply(StreamEvent::Token { text: "done".into() });
+        app.apply(StreamEvent::Token {
+            text: "done".into(),
+        });
         app.on_done("stop".into(), None);
         app.note("model switched to gpt-5-mini");
         let text: Vec<String> = app.transcript.rows.iter().map(row_text).collect();
@@ -46011,7 +47780,11 @@ fn a() {}
             }),
         });
         let rows = agents_list(&mut app);
-        assert_eq!(rows.len(), 1, "the running record became the finished one: {rows:?}");
+        assert_eq!(
+            rows.len(),
+            1,
+            "the running record became the finished one: {rows:?}"
+        );
         for part in [
             "compaction internal",
             "smol-model",
@@ -46024,13 +47797,22 @@ fn a() {}
         }
         let run_id = app.internal_agents[0].panel.run_id.clone();
         let detail = agent_detail_text(&mut app, &run_id, 100, 24);
-        assert!(detail.contains("Summarized 12 messages (~40K tokens)"), "{detail}");
+        assert!(
+            detail.contains("Summarized 12 messages (~40K tokens)"),
+            "{detail}"
+        );
         assert!(detail.contains("It reads JSON."), "{detail}");
 
         let out = transcript_text(&app);
         assert_eq!(out.lines().count(), 1, "one line in the transcript: {out}");
-        assert!(out.contains("compacted 12 messages into a summary"), "{out}");
-        assert!(!out.contains("parser"), "the summary stays in /agents: {out}");
+        assert!(
+            out.contains("compacted 12 messages into a summary"),
+            "{out}"
+        );
+        assert!(
+            !out.contains("parser"),
+            "the summary stays in /agents: {out}"
+        );
     }
 
     /// A `/compact` is listed the same way, timed from when it was asked for.
@@ -46051,12 +47833,20 @@ fn a() {}
         };
         finish_compaction(
             &mut app,
-            Ok((vec![json!({ "role": "user", "content": "s" })], Some(report))),
+            Ok((
+                vec![json!({ "role": "user", "content": "s" })],
+                Some(report),
+            )),
             5,
         );
         let rows = agents_list(&mut app);
         assert_eq!(rows.len(), 1, "{rows:?}");
-        for part in ["compaction internal", "run-model", "3s", "Completed - Short story."] {
+        for part in [
+            "compaction internal",
+            "run-model",
+            "3s",
+            "Completed - Short story.",
+        ] {
             assert!(rows[0].contains(part), "missing {part}: {rows:?}");
         }
         // Nothing to compact made no summarizer call, so there is no agent.
@@ -46106,7 +47896,9 @@ fn a() {}
         let rows = agents_list(&mut app);
         assert!(rows[0].contains("memory-tidy internal"), "{rows:?}");
         assert!(rows[0].contains("Running"), "{rows:?}");
-        app.apply(tidy(StreamEvent::Token { text: "archived pr-1".into() }));
+        app.apply(tidy(StreamEvent::Token {
+            text: "archived pr-1".into(),
+        }));
         app.apply(StreamEvent::SubagentEnd {
             run_id: "sub-memory-tidy-1".into(),
             name: "memory-tidy".into(),
@@ -46115,7 +47907,13 @@ fn a() {}
         assert!(app.subagents.is_empty());
         let rows = agents_list(&mut app);
         assert_eq!(rows.len(), 1, "{rows:?}");
-        for part in ["memory-tidy internal", "smol-model", "2.0K in", "30 out", "Completed - archived pr-1"] {
+        for part in [
+            "memory-tidy internal",
+            "smol-model",
+            "2.0K in",
+            "30 out",
+            "Completed - archived pr-1",
+        ] {
             assert!(rows[0].contains(part), "missing {part}: {rows:?}");
         }
         assert!(
@@ -46133,7 +47931,10 @@ fn a() {}
         use crate::core::agent::events::{CompactionPhase, CompactionReason};
         let mut app = test_app();
         start_subagent(&mut app, "r0", "alpha");
-        for (phase, messages) in [(CompactionPhase::Started, None), (CompactionPhase::Finished, Some(5))] {
+        for (phase, messages) in [
+            (CompactionPhase::Started, None),
+            (CompactionPhase::Finished, Some(5)),
+        ] {
             subagent_event(
                 &mut app,
                 "r0",
@@ -46216,9 +48017,15 @@ fn a() {}
 
         let rows = render_rows(&mut app, 100, 24);
         let out = rows.join("\n");
-        assert!(out.contains("2 subagents running"), "no consolidated header: {out}");
+        assert!(
+            out.contains("2 subagents running"),
+            "no consolidated header: {out}"
+        );
         let items = agent_picker_items(&mut app.subagents, &[], &[], 128_000);
-        for (item, pct) in items.iter().zip(["1 tool \u{b7} 1 req \u{b7} 10% ctx", "1 tool \u{b7} 1 req \u{b7} 20% ctx"]) {
+        for (item, pct) in items.iter().zip([
+            "1 tool \u{b7} 1 req \u{b7} 10% ctx",
+            "1 tool \u{b7} 1 req \u{b7} 20% ctx",
+        ]) {
             assert!(item.label.contains(pct), "missing {pct}: {}", item.label);
         }
         // Two agents -> one activity line each, so the block stays scannable.
@@ -46280,7 +48087,9 @@ fn a() {}
         );
         let rows = render_rows(&mut app, 100, 24);
         assert_eq!(
-            rows.iter().filter(|r| r.contains("subagents running")).count(),
+            rows.iter()
+                .filter(|r| r.contains("subagents running"))
+                .count(),
             1,
             "one panel head only: {rows:?}"
         );
@@ -46405,7 +48214,11 @@ fn a() {}
                 args: json!({ "path": "flappy-2d.html" }),
             },
         );
-        assert_eq!(app.subagents[0].calls.len(), 1, "completed call should count");
+        assert_eq!(
+            app.subagents[0].calls.len(),
+            1,
+            "completed call should count"
+        );
         assert!(
             app.subagents[0].active.is_none(),
             "in-flight view should clear once the call lands"
@@ -46506,7 +48319,11 @@ fn a() {}
                     .find(|r| r.contains("(Esc to cancel, type to steer"))
                     .expect("running row");
                 assert!(row.starts_with("\u{203a} "), "{row:?}");
-                let words = if think { &THINKING_WORDS } else { &WORKING_WORDS };
+                let words = if think {
+                    &THINKING_WORDS
+                } else {
+                    &WORKING_WORDS
+                };
                 let word = words.iter().find(|w| row.contains(*w)).expect("word");
                 assert_eq!(col(&row, word), Some(idle_text), "{row:?}");
                 hint_cols.push(col(&row, "(Esc").unwrap());
@@ -46535,7 +48352,8 @@ fn a() {}
             if !THINKING_WORDS.iter().any(|w| row.contains(w)) {
                 return false;
             }
-            (0..buf.area.width).any(|x| buf[(x, y)].style().fg == Some(super::theme::strong_accent()))
+            (0..buf.area.width)
+                .any(|x| buf[(x, y)].style().fg == Some(super::theme::strong_accent()))
         });
         assert!(orange, "thinking synonym not orange");
     }
@@ -46818,7 +48636,10 @@ fn a() {}
             args: json!({"command": "ls"}),
         });
         let out = render_rows(&mut app, 100, 60).join("\n");
-        assert!(out.contains("LAST thought"), "tail of the block missing: {out}");
+        assert!(
+            out.contains("LAST thought"),
+            "tail of the block missing: {out}"
+        );
         assert!(
             !out.contains("FIRST thought"),
             "the head should be truncated to the bounded tail: {out}"
@@ -47506,7 +49327,10 @@ fn a() {}
     fn bare_usage_is_the_overview_and_session_is_still_reachable() {
         assert_eq!(super::parse_usage_mode(""), super::UsageMode::Overview);
         assert_eq!(super::parse_usage_mode("  "), super::UsageMode::Overview);
-        assert_eq!(super::parse_usage_mode("session"), super::UsageMode::Session);
+        assert_eq!(
+            super::parse_usage_mode("session"),
+            super::UsageMode::Session
+        );
     }
 
     /// The overview renders the session estimate immediately, without waiting
@@ -47564,11 +49388,16 @@ fn a() {}
         let text = readout_text(&app);
 
         // Each half names its source in its own heading.
-        let session_at = text.find("THIS SESSION (estimated)").expect("session heading");
+        let session_at = text
+            .find("THIS SESSION (estimated)")
+            .expect("session heading");
         let account_at = text
             .find("ON YOUR ACCOUNT (recorded by the provider)")
             .expect("account heading");
-        assert!(session_at < account_at, "local first, recorded second: {text}");
+        assert!(
+            session_at < account_at,
+            "local first, recorded second: {text}"
+        );
 
         // The account's exact recorded figure, unrounded.
         assert!(text.contains("$1240.10224445"), "{text}");
@@ -47579,7 +49408,10 @@ fn a() {}
         assert!(text.contains("not a bill"), "{text}");
         // No combined figure anywhere.
         assert!(!text.contains("total spend"), "{text}");
-        assert!(text.contains("/usage account"), "points at the detail: {text}");
+        assert!(
+            text.contains("/usage account"),
+            "points at the detail: {text}"
+        );
     }
 
     /// A provider with no usage API still gets an overview: the estimate, and
@@ -47628,7 +49460,10 @@ fn a() {}
         );
         let text = readout_text(&app);
         assert!(text.contains("could not reach the server"), "{text}");
-        assert!(text.contains("THIS SESSION"), "the estimate survives: {text}");
+        assert!(
+            text.contains("THIS SESSION"),
+            "the estimate survives: {text}"
+        );
     }
 
     /// An account result fills the overview's slot rather than replacing the
@@ -47773,7 +49608,11 @@ fn a() {}
             }
             _ => panic!("the readout should hold the failure"),
         }
-        assert!(readout_text(&app).contains("not found"), "{}", readout_text(&app));
+        assert!(
+            readout_text(&app).contains("not found"),
+            "{}",
+            readout_text(&app)
+        );
     }
 
     /// A live account summary, trimmed to six models. Shaped exactly as
@@ -47832,14 +49671,23 @@ fn a() {}
 
         press(&mut app, KeyCode::Char('m'), KeyModifiers::NONE).await;
         assert!(
-            matches!(app.readout, Some(super::Readout::Reported { all_rows: true, .. })),
+            matches!(
+                app.readout,
+                Some(super::Readout::Reported { all_rows: true, .. })
+            ),
             "m expands"
         );
         assert!(readout_text(&app).contains("cheap-model"));
 
         press(&mut app, KeyCode::Char('m'), KeyModifiers::NONE).await;
         assert!(
-            matches!(app.readout, Some(super::Readout::Reported { all_rows: false, .. })),
+            matches!(
+                app.readout,
+                Some(super::Readout::Reported {
+                    all_rows: false,
+                    ..
+                })
+            ),
             "m folds back"
         );
         // Folding is a view change, not a close.
@@ -47958,7 +49806,10 @@ fn a() {}
         report.cached_tokens = 90_000;
         report.cache_write_tokens = 12_000;
 
-        let rows = context_lines(&report, 60).iter().map(line_text).collect::<Vec<_>>();
+        let rows = context_lines(&report, 60)
+            .iter()
+            .map(line_text)
+            .collect::<Vec<_>>();
         let at = rows
             .iter()
             .position(|r| r.starts_with("Prompt cache (last request)"))
@@ -48109,9 +49960,15 @@ fn a() {}
             execution_id: None,
         });
         assert_eq!(app.turn_prompt_tokens, 2_000);
-        assert_eq!(app.turn_cached_tokens, 0, "no read count from the older request");
+        assert_eq!(
+            app.turn_cached_tokens, 0,
+            "no read count from the older request"
+        );
         assert_eq!(app.turn_cache_write_tokens, 0);
-        assert!(!app.turn_cache_reported, "the latest request reported no cache field");
+        assert!(
+            !app.turn_cache_reported,
+            "the latest request reported no cache field"
+        );
         assert!(app.session_cache_reported, "the session latch still holds");
         assert_eq!(app.session_cached_tokens, 900);
     }
@@ -48302,9 +50159,9 @@ fn a() {}
                 Readout::Reported {
                     title: "account".to_string(),
                     query: crate::core::cli::tokamak::usage::Query::Summary,
-                    payload: Box::new(
-                        crate::core::cli::tokamak::usage::parse_payload_for_test(ACCOUNT_BODY),
-                    ),
+                    payload: Box::new(crate::core::cli::tokamak::usage::parse_payload_for_test(
+                        ACCOUNT_BODY,
+                    )),
                     all_rows: true,
                 },
                 Readout::ReportedError {
@@ -48515,10 +50372,7 @@ fn a() {}
             &mcp_servers,
         )
         .await;
-        assert!(
-            app.readout.is_none(),
-            "Esc must close the context overlay"
-        );
+        assert!(app.readout.is_none(), "Esc must close the context overlay");
         assert_eq!(app.status, Status::Running, "the turn keeps running");
         assert!(
             current.is_none(),
@@ -48699,10 +50553,7 @@ fn a() {}
             .collect();
         let joined = text.join("\n");
 
-        assert!(
-            text[0] == "• Writing game.html",
-            "no destination: {joined}"
-        );
+        assert!(text[0] == "• Writing game.html", "no destination: {joined}");
         assert!(
             joined.contains("… (streaming)"),
             "no streaming marker: {joined}"
@@ -49622,7 +51473,9 @@ fn a() {}
         restore_host_system_prompt(&mut app, Some(&meta));
         let prompt = |app: &App| app.args.as_ref().and_then(|a| a.host_system_prompt.clone());
         assert_eq!(prompt(&app).as_deref(), Some("You drive the arm."));
-        let saved = app.thread_metadata().expect("the prompt alone is worth saving");
+        let saved = app
+            .thread_metadata()
+            .expect("the prompt alone is worth saving");
         assert_eq!(saved[super::super::SYSTEM_PROMPT_KEY], "You drive the arm.");
 
         app.reset_session();
@@ -49694,7 +51547,11 @@ fn a() {}
             assert_eq!(app.tidy_request, None, "debounced: once per session");
             app.reset_session();
             app.maybe_auto_tidy();
-            assert_eq!(app.tidy_request, Some(TidyKind::Auto), "a new session checks again");
+            assert_eq!(
+                app.tidy_request,
+                Some(TidyKind::Auto),
+                "a new session checks again"
+            );
         });
     }
 
@@ -49712,7 +51569,11 @@ fn a() {}
             assert_eq!(app.tidy_request, None);
             fill_store(&app);
             app.maybe_auto_tidy();
-            assert_eq!(app.tidy_request, Some(TidyKind::Auto), "a later over-budget turn tidies");
+            assert_eq!(
+                app.tidy_request,
+                Some(TidyKind::Auto),
+                "a later over-budget turn tidies"
+            );
             app.tidy_request = None;
             let dir = crate::core::agent::project::store_root(&app.project_root).join("memory");
             std::fs::write(dir.join("later.md"), "Another note").unwrap();
@@ -49770,7 +51631,10 @@ fn a() {}
             memory_command(&mut app, "tidy");
             assert_eq!(app.tidy_request, None, "nothing queued in plan mode");
             let text: String = app.transcript.rows.iter().map(row_text).collect();
-            assert!(text.contains("plan mode") && text.contains("/plan exit"), "{text}");
+            assert!(
+                text.contains("plan mode") && text.contains("/plan exit"),
+                "{text}"
+            );
             app.run_mode = crate::core::agent::plan::RunMode::Normal;
             memory_command(&mut app, "tidy");
             assert_eq!(app.tidy_request, Some(TidyKind::Manual));
@@ -49807,17 +51671,35 @@ fn a() {}
         let (tx, _rx) = mpsc::unbounded_channel();
         let facts = begin_memory_tidy(&mut app, TidyKind::Manual).expect("facts gathering");
         let facts = facts.await.expect("facts task");
-        let task = start_memory_tidy(&mut app, facts, &tx).await.expect("tidy started");
+        let task = start_memory_tidy(&mut app, facts, &tx)
+            .await
+            .expect("tidy started");
         assert_eq!(app.tidy_running, Some(TidyKind::Manual));
-        assert_eq!(app.subagent_set.live_run_ids().len(), 1, "the tidy child is live");
+        assert_eq!(
+            app.subagent_set.live_run_ids().len(),
+            1,
+            "the tidy child is live"
+        );
         run_command(&mut app, "plan", &no_mcp()).await;
         assert_eq!(app.run_mode, RunMode::Plan);
-        assert!(app.subagent_set.live_run_ids().is_empty(), "the tidy child was aborted");
-        assert_eq!(app.tidy_running, None, "a later tidy may start once plan mode is left");
+        assert!(
+            app.subagent_set.live_run_ids().is_empty(),
+            "the tidy child was aborted"
+        );
+        assert_eq!(
+            app.tidy_running, None,
+            "a later tidy may start once plan mode is left"
+        );
         let collected = tokio::time::timeout(Duration::from_secs(5), task).await;
-        assert!(matches!(collected, Ok(Ok(Err(_)))), "the tidy produced no report");
+        assert!(
+            matches!(collected, Ok(Ok(Err(_)))),
+            "the tidy produced no report"
+        );
         let text: String = app.transcript.rows.iter().map(row_text).collect();
-        assert!(text.contains("memory tidy stopped: plan mode is read only"), "{text}");
+        assert!(
+            text.contains("memory tidy stopped: plan mode is read only"),
+            "{text}"
+        );
     }
 
     /// Starting a tidy never waits on its git facts: the loop gets the facts
@@ -49829,7 +51711,11 @@ fn a() {}
         own_project(&mut app);
         app.args = Some(test_args(&app, std::collections::HashMap::new()));
         let facts = begin_memory_tidy(&mut app, TidyKind::Manual).expect("facts gathering");
-        assert_eq!(app.tidy_running, Some(TidyKind::Manual), "running while facts are pending");
+        assert_eq!(
+            app.tidy_running,
+            Some(TidyKind::Manual),
+            "running while facts are pending"
+        );
         assert_eq!(app.tidy_run_id, None, "no child before the facts land");
         assert!(app.subagent_set.live_run_ids().is_empty());
         memory_command(&mut app, "tidy");
@@ -49861,7 +51747,10 @@ fn a() {}
         assert!(start_memory_tidy(&mut app, None, &tx).await.is_none());
         assert_eq!(app.tidy_running, None);
         let text: String = app.transcript.rows.iter().map(row_text).collect();
-        assert!(text.contains("over its budget: tidying in the background"), "{text}");
+        assert!(
+            text.contains("over its budget: tidying in the background"),
+            "{text}"
+        );
         assert!(text.contains("memory tidy failed to start"), "{text}");
     }
 
@@ -49879,14 +51768,23 @@ fn a() {}
         run_command(&mut app, "plan", &no_mcp()).await;
         assert_eq!(app.run_mode, RunMode::Plan);
         assert_eq!(app.tidy_running, None);
-        assert!(!app.auto_tidy_checked, "the auto tidy runs again after plan mode");
+        assert!(
+            !app.auto_tidy_checked,
+            "the auto tidy runs again after plan mode"
+        );
         let facts = facts.await.expect("facts task");
         let (tx, _rx) = mpsc::unbounded_channel();
-        assert!(start_memory_tidy(&mut app, facts, &tx).await.is_none(), "no tidy started");
+        assert!(
+            start_memory_tidy(&mut app, facts, &tx).await.is_none(),
+            "no tidy started"
+        );
         assert!(app.subagent_set.live_run_ids().is_empty(), "no child");
         assert_eq!(app.tidy_run_id, None);
         let text: String = app.transcript.rows.iter().map(row_text).collect();
-        assert!(text.contains("memory tidy stopped: plan mode is read only"), "{text}");
+        assert!(
+            text.contains("memory tidy stopped: plan mode is read only"),
+            "{text}"
+        );
     }
 
     /// A queued tidy is dropped by entering plan mode, from `/plan` or by
@@ -49900,7 +51798,10 @@ fn a() {}
         run_command(&mut app, "plan", &no_mcp()).await;
         assert_eq!(app.tidy_request, None);
         let text: String = app.transcript.rows.iter().map(row_text).collect();
-        assert!(text.contains("memory tidy stopped: plan mode is read only"), "{text}");
+        assert!(
+            text.contains("memory tidy stopped: plan mode is read only"),
+            "{text}"
+        );
 
         let meta = json!({ "run_mode": "plan" });
         let mut resumed = test_app();
@@ -49946,10 +51847,16 @@ fn a() {}
         let mut app = test_app();
         app.tidy_running = Some(TidyKind::Auto);
         finish_memory_tidy(&mut app, Ok("no changes".into()));
-        assert!(app.transcript.rows.is_empty(), "a quiet auto tidy adds no row");
+        assert!(
+            app.transcript.rows.is_empty(),
+            "a quiet auto tidy adds no row"
+        );
         assert!(app.tidy_running.is_none());
         app.tidy_running = Some(TidyKind::Auto);
-        finish_memory_tidy(&mut app, Ok("archived pr-1\ndeleted old: superseded".into()));
+        finish_memory_tidy(
+            &mut app,
+            Ok("archived pr-1\ndeleted old: superseded".into()),
+        );
         app.tidy_running = Some(TidyKind::Manual);
         finish_memory_tidy(&mut app, Ok("no changes".into()));
         let text: String = app.transcript.rows.iter().map(row_text).collect();
@@ -50028,17 +51935,35 @@ fn a() {}
         // The loop has no exit of its own here; the tidy lands well inside this.
         let _ = tokio::time::timeout(
             Duration::from_secs(8),
-            super::chat_loop(&mut terminal, &args, &registry, &asks, &mut app, None, None, &servers, false),
+            super::chat_loop(
+                &mut terminal,
+                &args,
+                &registry,
+                &asks,
+                &mut app,
+                None,
+                None,
+                &servers,
+                false,
+            ),
         )
         .await;
         assert!(app.tidy_running.is_none(), "the tidy was collected");
         terminal.draw(|f| super::draw(f, &mut app)).unwrap();
         let buf = terminal.backend().buffer().clone();
         let frame: String = (0..buf.area.height)
-            .map(|y| (0..buf.area.width).map(|x| buf[(x, y)].symbol()).collect::<String>() + "\n")
+            .map(|y| {
+                (0..buf.area.width)
+                    .map(|x| buf[(x, y)].symbol())
+                    .collect::<String>()
+                    + "\n"
+            })
             .collect();
         assert!(frame.contains("memory tidied: archived 70"), "{frame}");
-        assert!(!frame.contains("archived note-030"), "one line, not the full list: {frame}");
+        assert!(
+            !frame.contains("archived note-030"),
+            "one line, not the full list: {frame}"
+        );
     }
 
     /// A tidy the harness stopped at its cap says so in its note, even when
@@ -50064,7 +51989,10 @@ fn a() {}
         app.tidy_running = Some(TidyKind::Auto);
         finish_memory_tidy(&mut app, Ok(report));
         let text: String = app.transcript.rows.iter().map(row_text).collect();
-        assert!(text.contains("memory tidied: archived a; archived b; cap reached (2 changes)"), "{text}");
+        assert!(
+            text.contains("memory tidied: archived a; archived b; cap reached (2 changes)"),
+            "{text}"
+        );
     }
 
     /// A tidy never touches the conversation: no turn is started and the
@@ -50101,9 +52029,21 @@ fn a() {}
         app.history = (0..5)
             .map(|i| json!({ "role": "user", "content": format!("m{i}") }))
             .collect();
-        finish_compaction(&mut app, Ok((vec![json!({ "role": "user", "content": "s" })], None)), 5);
-        let start = app.args.as_ref().and_then(|a| a.session_start.clone()).unwrap();
-        let root = app.args.as_ref().and_then(|a| a.project_root.clone()).unwrap_or(app.project_root.clone());
+        finish_compaction(
+            &mut app,
+            Ok((vec![json!({ "role": "user", "content": "s" })], None)),
+            5,
+        );
+        let start = app
+            .args
+            .as_ref()
+            .and_then(|a| a.session_start.clone())
+            .unwrap();
+        let root = app
+            .args
+            .as_ref()
+            .and_then(|a| a.project_root.clone())
+            .unwrap_or(app.project_root.clone());
         assert_eq!(start, stale.with_fresh_memory(&root));
         assert!(start.memory().is_some(), "the memory index was re-taken");
     }
@@ -50131,14 +52071,25 @@ fn a() {}
         app.on_done("stop".into(), None);
 
         fork_at(&mut app, 1).await;
-        assert_eq!(start(&app), Some(stale.clone()), "the fork kept the source's snapshot");
-        assert!(!app.resume_notice_pending, "nothing in a fork predates its snapshot");
+        assert_eq!(
+            start(&app),
+            Some(stale.clone()),
+            "the fork kept the source's snapshot"
+        );
+        assert!(
+            !app.resume_notice_pending,
+            "nothing in a fork predates its snapshot"
+        );
 
         let mut resumed = test_app();
         resumed.agent_dir = app.agent_dir.clone();
         with_stale(&mut resumed);
         apply_resume(&mut resumed, &ResumeRequest::resume(ResumeTarget::Latest)).await;
-        assert_ne!(start(&resumed), Some(stale), "a resume takes its own snapshot");
+        assert_ne!(
+            start(&resumed),
+            Some(stale),
+            "a resume takes its own snapshot"
+        );
     }
 
     /// The first message after a resume carries the `<SYSTEM>` resumed notice,
@@ -50153,12 +52104,18 @@ fn a() {}
         };
         let mut app = test_app();
         record_full_turn(&mut app);
-        assert!(!app.history.iter().any(carries), "a fresh session has no notice");
+        assert!(
+            !app.history.iter().any(carries),
+            "a fresh session has no notice"
+        );
 
         let mut fresh = test_app();
         fresh.agent_dir = app.agent_dir.clone();
         apply_resume(&mut fresh, &ResumeRequest::resume(ResumeTarget::Latest)).await;
-        assert!(!fresh.history.iter().any(carries), "nothing is sent until the user speaks");
+        assert!(
+            !fresh.history.iter().any(carries),
+            "nothing is sent until the user speaks"
+        );
 
         fresh.submit_user("continue".to_string());
         let last = fresh.history.last().expect("the new message");
@@ -50170,7 +52127,11 @@ fn a() {}
 
         fresh.status = Status::Idle;
         fresh.submit_user("again".to_string());
-        assert_eq!(fresh.history.iter().filter(|m| carries(m)).count(), 1, "once");
+        assert_eq!(
+            fresh.history.iter().filter(|m| carries(m)).count(),
+            1,
+            "once"
+        );
     }
 
     #[test]
@@ -50532,7 +52493,9 @@ fn a() {}
         // (head row, child row, rule row) for the current state.
         let place = |app: &mut App| {
             let rows = render_rows(app, 80, 24);
-            let head = rows.iter().position(|r| r.contains("1 background shell running"));
+            let head = rows
+                .iter()
+                .position(|r| r.contains("1 background shell running"));
             let child = rows.iter().position(|r| r.contains("\u{2514} npm run dev"));
             let rule = rows.iter().rposition(|r| r.starts_with('\u{2500}'));
             (head, child, rule, rows)
@@ -50544,7 +52507,11 @@ fn a() {}
 
         let check = |app: &mut App, what: &str, input: &str| {
             let (h, c, r, rows) = place(app);
-            assert_eq!((h, c, r), (Some(head), Some(child), Some(rule)), "{what}: {rows:#?}");
+            assert_eq!(
+                (h, c, r),
+                (Some(head), Some(child), Some(rule)),
+                "{what}: {rows:#?}"
+            );
             assert!(rows[rule + 1].contains(input), "{what}: {rows:#?}");
         };
         app.submit_user("go".into());
@@ -50734,7 +52701,10 @@ fn a() {}
             .expect("no receipt");
         assert!(rows[receipt + 1].trim().is_empty(), "{rows:#?}");
         assert_eq!(
-            rows[receipt + 2].lines().map(str::trim_end).collect::<Vec<_>>(),
+            rows[receipt + 2]
+                .lines()
+                .map(str::trim_end)
+                .collect::<Vec<_>>(),
             vec!["\u{2022} general-4", "  \u{2514} something happened"],
             "{rows:#?}"
         );
@@ -50743,26 +52713,44 @@ fn a() {}
     #[test]
     fn turn_receipt_reads_as_one_dim_worked_for_line() {
         let line = |out, ms| {
-            let l =
-                super::turn_stats_line(43_000, out, Duration::from_millis(ms), "14:02".into());
-            (l.spans.iter().map(|s| s.content.to_string()).collect::<String>(), l)
+            let l = super::turn_stats_line(43_000, out, Duration::from_millis(ms), "14:02".into());
+            (
+                l.spans
+                    .iter()
+                    .map(|s| s.content.to_string())
+                    .collect::<String>(),
+                l,
+            )
         };
         let (text, l) = line(1_100, 12_000);
         assert_eq!(
             text,
             "  Worked for 12s \u{2022} 14:02 \u{2022} \u{2191} 43K \u{2193} 1.1K \u{2022} 91.7/s"
         );
-        assert!(l.spans.iter().all(|s| s.style.fg == Some(super::theme::muted())), "{l:?}");
+        assert!(
+            l.spans
+                .iter()
+                .all(|s| s.style.fg == Some(super::theme::muted())),
+            "{l:?}"
+        );
         // No output, no rate: `0.0/s` would read as a stalled model.
         let (text, _) = line(0, 65_000);
-        assert_eq!(text, "  Worked for 1m 05s \u{2022} 14:02 \u{2022} \u{2191} 43K \u{2193} 0");
+        assert_eq!(
+            text,
+            "  Worked for 1m 05s \u{2022} 14:02 \u{2022} \u{2191} 43K \u{2193} 0"
+        );
     }
 
     #[test]
     fn receipt_clock_names_the_day_only_when_it_is_not_today() {
         use chrono::TimeZone;
-        let finished = chrono::Local.with_ymd_and_hms(2026, 10, 7, 14, 2, 0).unwrap();
-        assert_eq!(super::receipt_clock(finished, finished.date_naive()), "14:02");
+        let finished = chrono::Local
+            .with_ymd_and_hms(2026, 10, 7, 14, 2, 0)
+            .unwrap();
+        assert_eq!(
+            super::receipt_clock(finished, finished.date_naive()),
+            "14:02"
+        );
         let next_day = finished.date_naive().succ_opt().unwrap();
         assert_eq!(super::receipt_clock(finished, next_day), "Oct 7 14:02");
     }
@@ -50805,13 +52793,19 @@ fn a() {}
         }
         // "working…" is 8 cells; the short hint adds 16.
         let mid = text(&super::working_row(&app, 34));
-        assert!(mid.contains("(Esc to cancel)") && !mid.contains("steer"), "{mid}");
+        assert!(
+            mid.contains("(Esc to cancel)") && !mid.contains("steer"),
+            "{mid}"
+        );
         let narrow = text(&super::working_row(&app, 20));
         assert!(!narrow.contains("Esc"), "{narrow}");
         // Rendered: still one row in the input box, and the elapsed time
         // appears once -- in the header, not beside the hint.
         let rows = render_rows(&mut app, 60, 12);
-        let working: Vec<_> = rows.iter().filter(|r| r.contains("Esc to cancel")).collect();
+        let working: Vec<_> = rows
+            .iter()
+            .filter(|r| r.contains("Esc to cancel"))
+            .collect();
         assert_eq!(working.len(), 1, "{rows:#?}");
         assert!(!working[0].contains("1m 05s"), "{rows:#?}");
         assert_eq!(
@@ -50840,18 +52834,26 @@ fn a() {}
         // Only the header animates; the child rows below carry their accent
         // verb in every mode, so they are not part of the motion signal.
         let rgb = |lines: &[Line<'static>]| {
-            lines[0].spans.iter().any(|s| {
-                matches!(s.style.fg, Some(ratatui::style::Color::Rgb(..)))
-            })
+            lines[0]
+                .spans
+                .iter()
+                .any(|s| matches!(s.style.fg, Some(ratatui::style::Color::Rgb(..))))
         };
-        let ansi16 = Theme { light: false, depth: ColorDepth::Ansi16 };
+        let ansi16 = Theme {
+            light: false,
+            depth: ColorDepth::Ansi16,
+        };
         let rest = ToolState::Running.bullet_style();
         let mut moved = false;
         for frame in 0..30 {
-            let moving = with_mode(MotionMode::Animated, || running_group_rows(group, frame, 80));
+            let moving = with_mode(MotionMode::Animated, || {
+                running_group_rows(group, frame, 80)
+            });
             let still = with_mode(MotionMode::Reduced, || running_group_rows(group, frame, 80));
             let flat = with_theme(ansi16, || {
-                with_mode(MotionMode::Animated, || running_group_rows(group, frame, 80))
+                with_mode(MotionMode::Animated, || {
+                    running_group_rows(group, frame, 80)
+                })
             });
             assert_eq!(lines_text(&moving), lines_text(&still), "frame {frame}");
             assert!(lines_text(&still).starts_with("\u{2022} Exploring"));
@@ -51064,14 +53066,17 @@ fn a() {}
     #[test]
     fn status_and_panel_glyphs_are_one_cell_and_distinct() {
         use unicode_width::UnicodeWidthStr;
-        let states = [
-            super::STATUS_GLYPH_IDLE,
-            super::STATUS_GLYPH_RUNNING,
-        ];
+        let states = [super::STATUS_GLYPH_IDLE, super::STATUS_GLYPH_RUNNING];
         for glyph in states {
             assert_eq!(glyph.width(), 1, "{glyph}");
         }
-        assert_eq!(states.iter().collect::<std::collections::HashSet<_>>().len(), 2);
+        assert_eq!(
+            states
+                .iter()
+                .collect::<std::collections::HashSet<_>>()
+                .len(),
+            2
+        );
         assert_eq!(super::TODO_PANEL_GLYPH.width(), 2, "glyph plus a space");
     }
 
@@ -51079,7 +53084,10 @@ fn a() {}
     fn the_status_glyph_follows_the_run_state() {
         let mut app = test_app();
         let badge = |app: &App| -> String {
-            header_spans(app).iter().map(|s| s.content.as_ref()).collect()
+            header_spans(app)
+                .iter()
+                .map(|s| s.content.as_ref())
+                .collect()
         };
         assert!(badge(&app).contains(&format!("{} [ready]", super::STATUS_GLYPH_IDLE)));
         app.status = Status::Running;
@@ -51137,8 +53145,14 @@ fn a() {}
             ],
         });
         let text = render_rows(&mut app, 100, 24).join("\n");
-        assert!(text.contains(" 2 monitors watching \u{b7} /monitors to view or stop"), "{text}");
-        assert!(text.contains("\u{2514} mon-1 build \u{b7} 3 polls"), "{text}");
+        assert!(
+            text.contains(" 2 monitors watching \u{b7} /monitors to view or stop"),
+            "{text}"
+        );
+        assert!(
+            text.contains("\u{2514} mon-1 build \u{b7} 3 polls"),
+            "{text}"
+        );
         assert!(text.contains("    mon-2 tests \u{b7} 1 poll"), "{text}");
         assert!(!text.contains("grep OK build.log"), "no script: {text}");
 
@@ -51165,7 +53179,11 @@ fn a() {}
         let mut app = test_app();
         app.todos = todos_from(vec![(
             "only",
-            vec![("wire routes", InProgress), ("add tests", Pending), ("ship", Pending)],
+            vec![
+                ("wire routes", InProgress),
+                ("add tests", Pending),
+                ("ship", Pending),
+            ],
         )]);
         app.monitors = (1..=4)
             .map(|i| monitor(&format!("mon-{i}"), "build", "grep OK build.log", i))
@@ -51247,7 +53265,10 @@ fn a() {}
     /// dock, trimmed.
     fn input_rows(app: &mut App, w: u16, h: u16) -> Vec<String> {
         let rows = render_rows(app, w, h);
-        let rule = rows.iter().rposition(|r| r.starts_with('\u{2500}')).expect("rule");
+        let rule = rows
+            .iter()
+            .rposition(|r| r.starts_with('\u{2500}'))
+            .expect("rule");
         rows[rule + 1..rows.len() - 1]
             .iter()
             .map(|r| r.trim_end().to_string())
@@ -51291,7 +53312,11 @@ fn a() {}
             ]
         );
         let screen = render_rows(&mut app, 100, 30).join("\n");
-        assert_eq!(screen.matches("kv-review").count(), 1, "not in the dock too: {screen}");
+        assert_eq!(
+            screen.matches("kv-review").count(),
+            1,
+            "not in the dock too: {screen}"
+        );
         assert!(screen.contains("Type here to chat with agent"), "{screen}");
         assert!(!screen.contains("Esc"), "Esc stops nothing here: {screen}");
     }
@@ -51309,7 +53334,9 @@ fn a() {}
             render_rows(app, 100, 30)
                 .into_iter()
                 .enumerate()
-                .filter(|(_, r)| r.contains("subagent") || r.contains("kv-review") || r.contains("perf-scan"))
+                .filter(|(_, r)| {
+                    r.contains("subagent") || r.contains("kv-review") || r.contains("perf-scan")
+                })
                 .collect()
         };
         let idle = rows_of(&mut app);
@@ -51329,11 +53356,25 @@ fn a() {}
         }
         app.status = Status::Running;
         let block = |rows: &[String]| {
-            rows.iter().filter(|r| r.contains("subagent") || r.contains(" \u{2514} ")).count()
+            rows.iter()
+                .filter(|r| r.contains("subagent") || r.contains(" \u{2514} "))
+                .count()
         };
-        assert_eq!(block(&render_rows(&mut app, 80, 30)), 2, "head + tree head row");
-        assert_eq!(block(&render_rows(&mut app, 80, 11)), 1, "trimmed to its head");
-        assert_eq!(block(&render_rows(&mut app, 80, 9)), 0, "gone before the conversation");
+        assert_eq!(
+            block(&render_rows(&mut app, 80, 30)),
+            2,
+            "head + tree head row"
+        );
+        assert_eq!(
+            block(&render_rows(&mut app, 80, 11)),
+            1,
+            "trimmed to its head"
+        );
+        assert_eq!(
+            block(&render_rows(&mut app, 80, 9)),
+            0,
+            "gone before the conversation"
+        );
         open_agents_picker(&mut app);
         assert!(subagent_text(&mut app, 80, Instant::now()).is_empty());
     }
@@ -51352,7 +53393,10 @@ fn a() {}
             error: None,
         });
         let rows = subagent_text(&mut app, 100, now);
-        assert!(rows[0].starts_with(" 1 subagent running \u{b7}"), "{rows:#?}");
+        assert!(
+            rows[0].starts_with(" 1 subagent running \u{b7}"),
+            "{rows:#?}"
+        );
         assert!(!rows.iter().any(|r| r.contains("kv-review")), "{rows:#?}");
         app.apply(StreamEvent::SubagentEnd {
             run_id: "r1".into(),
@@ -51378,7 +53422,10 @@ fn a() {}
         });
         let rows = subagent_text(&mut app, 100, Instant::now());
         assert_eq!(rows.len(), 1 + super::BACKGROUND_GROUP_ROWS, "{rows:#?}");
-        assert!(rows[0].contains("4 subagents running \u{b7} 1 queued"), "{rows:#?}");
+        assert!(
+            rows[0].contains("4 subagents running \u{b7} 1 queued"),
+            "{rows:#?}"
+        );
         assert_eq!(rows[3], "    +3 more", "{rows:#?}");
         assert_eq!(rows.join("\n").matches("/agents").count(), 1, "{rows:#?}");
     }
@@ -51403,7 +53450,10 @@ fn a() {}
     }
 
     fn group_text(group: &super::WorkGroup, max: usize) -> Vec<String> {
-        super::work_group_lines(group, 3, max).iter().map(line_text).collect()
+        super::work_group_lines(group, 3, max)
+            .iter()
+            .map(line_text)
+            .collect()
     }
 
     /// A child row too wide for the terminal gives up its facts from the last
@@ -51415,9 +53465,16 @@ fn a() {}
         let at = |max: usize| group_text(&group, max)[1].clone();
         let full = "  \u{2514} kv-review \u{b7} Queued (1) \u{b7} 1m 05s \u{b7} Read src/kv.rs";
         assert_eq!(at(80), full);
-        assert_eq!(at(full.width() - 1), "  \u{2514} kv-review \u{b7} Queued (1) \u{b7} 1m 05s");
+        assert_eq!(
+            at(full.width() - 1),
+            "  \u{2514} kv-review \u{b7} Queued (1) \u{b7} 1m 05s"
+        );
         assert_eq!(at(30), "  \u{2514} kv-review \u{b7} Queued (1)");
-        assert_eq!(at(20), "  \u{2514} kv-review", "every fact goes before the name");
+        assert_eq!(
+            at(20),
+            "  \u{2514} kv-review",
+            "every fact goes before the name"
+        );
 
         let long = work_group("npm run dev -- --port 3000", &["1m 05s"]);
         let row = group_text(&long, 20)[1].clone();
@@ -51431,8 +53488,14 @@ fn a() {}
     fn a_narrow_head_sheds_hints_then_counts_then_cuts() {
         let group = work_group("a", &[]);
         let head = |max: usize| group_text(&group, max)[0].clone();
-        assert_eq!(head(80), " 2 subagents running \u{b7} 1 queued \u{b7} /agents to view or stop");
-        assert_eq!(head(45), " 2 subagents running \u{b7} 1 queued \u{b7} /agents");
+        assert_eq!(
+            head(80),
+            " 2 subagents running \u{b7} 1 queued \u{b7} /agents to view or stop"
+        );
+        assert_eq!(
+            head(45),
+            " 2 subagents running \u{b7} 1 queued \u{b7} /agents"
+        );
         assert_eq!(head(35), " 2 subagents running \u{b7} 1 queued");
         assert_eq!(head(25), " 2 subagents running");
         assert_eq!(head(15), " 2 subagents...");
@@ -51444,8 +53507,18 @@ fn a() {}
     fn a_very_narrow_group_collapses_to_its_head() {
         let group = work_group("kv-review", &["12s"]);
         let min = super::child_prefix(true).width() + super::BACKGROUND_CHILD_MIN_NAME;
-        assert_eq!(group_text(&group, min - 1).len(), 1, "{:?}", group_text(&group, min - 1));
-        assert_eq!(group_text(&group, min).len(), 2, "{:?}", group_text(&group, min));
+        assert_eq!(
+            group_text(&group, min - 1).len(),
+            1,
+            "{:?}",
+            group_text(&group, min - 1)
+        );
+        assert_eq!(
+            group_text(&group, min).len(),
+            2,
+            "{:?}",
+            group_text(&group, min)
+        );
     }
 
     /// Measured in display columns: a wide-glyph name or fact cannot push a
@@ -51482,9 +53555,18 @@ fn a() {}
             start_subagent(&mut app, &format!("r{i}"), name);
         }
         let rows = render_rows(&mut app, 80, 11);
-        let rule = rows.iter().rposition(|r| r.starts_with('\u{2500}')).expect("rule");
-        assert!(rows[rule - 1].starts_with(" 3 subagents running"), "{rows:#?}");
-        assert!(!rows.iter().any(|r| r.contains("\u{2514} a")), "heads only: {rows:#?}");
+        let rule = rows
+            .iter()
+            .rposition(|r| r.starts_with('\u{2500}'))
+            .expect("rule");
+        assert!(
+            rows[rule - 1].starts_with(" 3 subagents running"),
+            "{rows:#?}"
+        );
+        assert!(
+            !rows.iter().any(|r| r.contains("\u{2514} a")),
+            "heads only: {rows:#?}"
+        );
         assert!(rows[rule + 1].starts_with('\u{203a}'), "{rows:#?}");
     }
 
@@ -51495,10 +53577,15 @@ fn a() {}
         let now = Instant::now();
         start_subagent(&mut app, "r0", "a-subagent-with-a-long-name");
         app.subagents[0].started = Some(now - Duration::from_secs(3_700));
-        app.subagents[0].calls.push("Read a/very/long/path/to/some/file.rs".into());
+        app.subagents[0]
+            .calls
+            .push("Read a/very/long/path/to/some/file.rs".into());
         for width in 1..120 {
             for line in super::background_rows(&mut app, width, 8, now) {
-                assert!(spans_width(&line.spans) <= width as usize, "{width}: {line:?}");
+                assert!(
+                    spans_width(&line.spans) <= width as usize,
+                    "{width}: {line:?}"
+                );
             }
         }
     }
@@ -51520,12 +53607,13 @@ fn a() {}
         start_subagent(&mut app, "r1", "perf-scan");
         app.subagents[0].started = Some(now - Duration::from_secs(5));
         for (pid, command) in [(1, "npm run dev"), (2, "tail -f app.log")] {
-            app.bg_shells.push(tauri_plugin_agent_tools::tools::proc::ShellInfo {
-                pid,
-                command: command.into(),
-                elapsed_secs: 65,
-                backgrounded: true,
-            });
+            app.bg_shells
+                .push(tauri_plugin_agent_tools::tools::proc::ShellInfo {
+                    pid,
+                    command: command.into(),
+                    elapsed_secs: 65,
+                    backgrounded: true,
+                });
         }
         let lines = super::background_rows(&mut app, 100, 20, now);
         assert_eq!(lines.len(), 9, "three heads, two children each: {lines:#?}");
@@ -51533,16 +53621,29 @@ fn a() {}
         let muted = Some(super::theme::muted());
         for group in lines.chunks(3) {
             let head = &group[0];
-            assert!(line_text(head).starts_with(' ') && !line_text(head).starts_with("  "), "{head:?}");
+            assert!(
+                line_text(head).starts_with(' ') && !line_text(head).starts_with("  "),
+                "{head:?}"
+            );
             for span in &head.spans {
                 let command = span.content.starts_with('/');
                 let sep = span.content.as_ref() == " \u{b7} ";
-                assert_eq!(span.style.fg, if command { accent } else { muted }, "{span:?}");
-                assert!(!span.content.contains('\u{b7}') || sep || command, "{span:?}");
+                assert_eq!(
+                    span.style.fg,
+                    if command { accent } else { muted },
+                    "{span:?}"
+                );
+                assert!(
+                    !span.content.contains('\u{b7}') || sep || command,
+                    "{span:?}"
+                );
             }
             for (i, child) in group[1..].iter().enumerate() {
                 assert_eq!(child.spans[0], super::child_prefix(i == 0), "{child:?}");
-                assert_eq!(child.spans[1].style, Style::new().fg(super::theme::accent()).bold());
+                assert_eq!(
+                    child.spans[1].style,
+                    Style::new().fg(super::theme::accent()).bold()
+                );
                 let facts = &child.spans[2..];
                 assert!(!facts.is_empty(), "{child:?}");
                 assert_eq!(facts[0].content.as_ref(), " \u{b7} ", "{child:?}");
@@ -51550,9 +53651,18 @@ fn a() {}
             }
         }
         let heads: Vec<String> = lines.chunks(3).map(|g| line_text(&g[0])).collect();
-        assert!(heads[0].starts_with(" 2 monitors watching \u{b7} /monitors"), "{heads:?}");
-        assert!(heads[1].starts_with(" 2 subagents running \u{b7} /agents"), "{heads:?}");
-        assert!(heads[2].starts_with(" 2 background shells running \u{b7} /shells"), "{heads:?}");
+        assert!(
+            heads[0].starts_with(" 2 monitors watching \u{b7} /monitors"),
+            "{heads:?}"
+        );
+        assert!(
+            heads[1].starts_with(" 2 subagents running \u{b7} /agents"),
+            "{heads:?}"
+        );
+        assert!(
+            heads[2].starts_with(" 2 background shells running \u{b7} /shells"),
+            "{heads:?}"
+        );
     }
 
     /// A short frame gives up child rows first, every group alike, then whole
@@ -51573,7 +53683,11 @@ fn a() {}
                 .count()
         };
         let at = |app: &mut App, n: usize| super::background_rows(app, 100, n, now).len();
-        assert_eq!(at(&mut app, 20), 2 + 4, "full: 1 monitor, 3 agents and a +1 row");
+        assert_eq!(
+            at(&mut app, 20),
+            2 + 4,
+            "full: 1 monitor, 3 agents and a +1 row"
+        );
         assert_eq!(at(&mut app, 5), 5, "two children a group");
         assert_eq!(heads(&mut app, 5), 2);
         assert_eq!(at(&mut app, 4), 4, "one row a group: mon-1, then +4 more");
@@ -51608,7 +53722,10 @@ fn a() {}
         assert!(answer < finished, "{text}");
         assert_eq!(text.matches("Finished kv-review").count(), 1, "{text}");
         assert_eq!(text.matches("Dispatched the review.").count(), 1, "{text}");
-        assert!(!text.contains("subagent kv-review"), "a row, not a note: {text}");
+        assert!(
+            !text.contains("subagent kv-review"),
+            "a row, not a note: {text}"
+        );
 
         app.on_done("stop".into(), None);
         let last = app.history.last().expect("answer recorded");
@@ -51878,20 +53995,28 @@ fn a() {}
         let mut app = test_app();
         app.history
             .push(serde_json::json!({ "role": "user", "content": "look" }));
-        app.subagent_set.send_test_message("sub-debug-1", "debug", "Found it in parse_command.");
+        app.subagent_set
+            .send_test_message("sub-debug-1", "debug", "Found it in parse_command.");
 
         app.submit_background_notices();
 
         assert!(app.want_start, "the message arms a turn");
         let last = app.history.last().unwrap();
-        assert!(last["content"].as_str().unwrap().contains("Found it"), "{last}");
+        assert!(
+            last["content"].as_str().unwrap().contains("Found it"),
+            "{last}"
+        );
         let shown = transcript_text(&app);
         let got = "\u{2022} Message from debug\n  \u{2514} Found it in parse_command.";
         assert!(shown.contains(got), "{shown}");
         assert_eq!(shown.matches("Found it").count(), 1, "{shown}");
         let mut resumed = test_app();
         replay_display_log(&mut resumed, app.transcript.display_log.clone());
-        assert!(transcript_text(&resumed).contains(got), "{}", transcript_text(&resumed));
+        assert!(
+            transcript_text(&resumed).contains(got),
+            "{}",
+            transcript_text(&resumed)
+        );
     }
 
     /// The loop drains the registry itself while a run is up, so the TUI's
@@ -52135,7 +54260,10 @@ fn a() {}
         let rows = render_rows(&mut app, 100, 24);
         let shown = rows.iter().filter(|r| r.contains("agent-")).count();
         assert!(shown < 9, "not every agent fits: {rows:?}");
-        assert!(rows.iter().any(|r| r.contains("+7 more")), "the rest are counted: {rows:?}");
+        assert!(
+            rows.iter().any(|r| r.contains("+7 more")),
+            "the rest are counted: {rows:?}"
+        );
     }
 
     #[tokio::test]
@@ -52764,8 +54892,7 @@ fn a() {}
         assert!(names(&app).contains(&"/feature-dev".to_string()));
 
         let store = crate::core::agent::project::store_root(&root);
-        std::fs::remove_file(store.join("plugins/feature-dev/commands/feature-dev.md"))
-            .unwrap();
+        std::fs::remove_file(store.join("plugins/feature-dev/commands/feature-dev.md")).unwrap();
         app.input = "/fea".into();
         app.reset_slash_hint();
         assert!(
@@ -53009,10 +55136,7 @@ fn a() {}
         // Nothing installed, nothing changed.
         run_command(&mut app, "reload plugin", &no_mcp()).await;
         let out = transcript_text(&app);
-        assert!(
-            out.contains("re-scanned installed plugins"),
-            "note: {out}"
-        );
+        assert!(out.contains("re-scanned installed plugins"), "note: {out}");
         assert!(
             out.contains("no changes since the last scan"),
             "diff: {out}"
@@ -53058,10 +55182,7 @@ fn a() {}
         let out = transcript_text(&app);
         assert!(out.contains("+ audit"), "diff: {out}");
         assert!(
-            app.slash_catalog
-                .skills
-                .iter()
-                .any(|m| m.name == "audit"),
+            app.slash_catalog.skills.iter().any(|m| m.name == "audit"),
             "skill must be live after reload"
         );
 
@@ -53073,10 +55194,7 @@ fn a() {}
         .unwrap();
         run_command(&mut app, "reload skills", &no_mcp()).await;
         let out = transcript_text(&app);
-        assert!(
-            out.contains("~ deploy (How to deploy."),
-            "diff: {out}"
-        );
+        assert!(out.contains("~ deploy (How to deploy."), "diff: {out}");
         assert!(out.contains("→ How to ship"), "diff: {out}");
 
         // Removed: a deleted skill leaves the catalog.
@@ -53098,7 +55216,10 @@ fn a() {}
     async fn skills_command_lists_scopes_and_marks_shadowing() {
         let (mut app, root) = skill_test_app("tui394-deploy", "Project deploy.");
         let user = crate::core::agent::skills::user_skills_dir().unwrap();
-        for (name, desc) in [("tui394-deploy", "User deploy."), ("tui394-review", "User review.")] {
+        for (name, desc) in [
+            ("tui394-deploy", "User deploy."),
+            ("tui394-review", "User review."),
+        ] {
             std::fs::create_dir_all(user.join(name)).unwrap();
             std::fs::write(
                 user.join(name).join("SKILL.md"),
@@ -53108,19 +55229,32 @@ fn a() {}
         }
         run_command(&mut app, "skills", &no_mcp()).await;
         let out = transcript_text(&app);
-        assert!(out.contains("precedence project > user > built-in"), "{out}");
-        assert!(out.contains("project   tui394-deploy · Project deploy."), "{out}");
+        assert!(
+            out.contains("precedence project > user > built-in"),
+            "{out}"
+        );
+        assert!(
+            out.contains("project   tui394-deploy · Project deploy."),
+            "{out}"
+        );
         assert!(
             out.contains("user      tui394-deploy (shadowed by project) · User deploy."),
             "{out}"
         );
-        assert!(out.contains("user      tui394-review · User review."), "{out}");
+        assert!(
+            out.contains("user      tui394-review · User review."),
+            "{out}"
+        );
         assert!(out.contains("built-in  jan"), "{out}");
 
         // The popup offers the user skill once `/reload skills` rescans.
         run_command(&mut app, "reload skills", &no_mcp()).await;
         assert!(transcript_text(&app).contains("+ tui394-review"));
-        assert!(app.slash_catalog.skills.iter().any(|m| m.name == "tui394-review"));
+        assert!(app
+            .slash_catalog
+            .skills
+            .iter()
+            .any(|m| m.name == "tui394-review"));
         app.input = "/skill:tui394-r".into();
         assert!(
             app.slash_matches()
@@ -53162,14 +55296,20 @@ fn a() {}
         std::fs::write(root.join("AGENTS.md"), "# Agents\n\nUse make.\n").unwrap();
         run_command(&mut app, "reload system-prompt", &no_mcp()).await;
         let out = flat_transcript(&app);
-        assert!(out.contains("AGENTS.md (") && !out.contains("fallback"), "{out}");
+        assert!(
+            out.contains("AGENTS.md (") && !out.contains("fallback"),
+            "{out}"
+        );
 
         std::fs::write(root.join("JAN.md"), "# Rules\n").unwrap();
         let before = transcript_text(&app).len();
         run_command(&mut app, "reload system-prompt", &no_mcp()).await;
         let out = transcript_text(&app);
         let tail = &out[before..];
-        assert!(tail.contains("legacy JAN.md") && !tail.contains("AGENTS.md"), "{tail}");
+        assert!(
+            tail.contains("legacy JAN.md") && !tail.contains("AGENTS.md"),
+            "{tail}"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -53267,7 +55407,10 @@ fn a() {}
         app.max_session_tokens_source = crate::core::cli::SessionBudgetSource::Flag;
         write_agent_toml(&root, "[budget]\nmax_tokens = 999\n");
         run_command(&mut app, "reload config", &no_mcp()).await;
-        assert_eq!(app.max_session_tokens, 42, "--max-session-tokens outranks the file");
+        assert_eq!(
+            app.max_session_tokens, 42,
+            "--max-session-tokens outranks the file"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -53344,17 +55487,25 @@ fn a() {}
             std::fs::write(
                 dir.join("plugin.toml"),
                 format!("name = \"{name}\"\ndescription = \"{description}\"\n"),
-            ).unwrap();
+            )
+            .unwrap();
         }
         for (directory, query) in [("alpha", "First"), ("beta", "Second"), ("gamma", "Third")] {
             run_command(&mut app, "plugin setup", &no_mcp()).await;
             route_paste_event(&mut app, Event::Paste(query.into()));
             handle_key(
-                &mut app, key(KeyCode::Enter), &PermissionRegistry::default(), &mut None, &no_mcp(),
-            ).await;
+                &mut app,
+                key(KeyCode::Enter),
+                &PermissionRegistry::default(),
+                &mut None,
+                &no_mcp(),
+            )
+            .await;
             let last = transcript_text(&app);
             assert!(
-                last.ends_with(&format!("plugin '{directory}' is ready - no connection required")),
+                last.ends_with(&format!(
+                    "plugin '{directory}' is ready - no connection required"
+                )),
                 "selection must use the installation directory: {last}",
             );
         }
@@ -53368,7 +55519,10 @@ fn a() {}
         let (mut app, root) = skill_test_app("deploy", "How to deploy.");
         for (name, description) in [
             ("alpha", "General development tools"),
-            ("figma", "Canvas design tools with a long description that must not hide the plugin name"),
+            (
+                "figma",
+                "Canvas design tools with a long description that must not hide the plugin name",
+            ),
             ("qjk-tools", "Keyboard tools"),
         ] {
             let dir = crate::core::agent::skills::plugins_dir(&root).join(name);
@@ -53376,52 +55530,100 @@ fn a() {}
             std::fs::write(
                 dir.join("plugin.toml"),
                 format!("name = \"{name}\"\ndescription = \"{description}\"\n"),
-            ).unwrap();
+            )
+            .unwrap();
         }
         run_command(&mut app, "plugin setup", &no_mcp()).await;
         let screen = render_rows(&mut app, 50, 20).join("\n");
-        assert!(screen.contains("figma"), "name must remain visible: {screen}");
+        assert!(
+            screen.contains("figma"),
+            "name must remain visible: {screen}"
+        );
 
         // q/j/k are search text here, not the generic picker's shortcuts.
         for ch in "qjk".chars() {
             handle_key(
-                &mut app, key(KeyCode::Char(ch)), &PermissionRegistry::default(), &mut None, &no_mcp(),
-            ).await;
+                &mut app,
+                key(KeyCode::Char(ch)),
+                &PermissionRegistry::default(),
+                &mut None,
+                &no_mcp(),
+            )
+            .await;
         }
         let screen = render_rows(&mut app, 70, 20).join("\n");
-        assert!(screen.contains("qjk-tools") && !screen.contains("alpha"), "{screen}");
+        assert!(
+            screen.contains("qjk-tools") && !screen.contains("alpha"),
+            "{screen}"
+        );
         handle_key(
-            &mut app, key(KeyCode::Esc), &PermissionRegistry::default(), &mut None, &no_mcp(),
-        ).await;
+            &mut app,
+            key(KeyCode::Esc),
+            &PermissionRegistry::default(),
+            &mut None,
+            &no_mcp(),
+        )
+        .await;
         run_command(&mut app, "plugin setup", &no_mcp()).await;
 
         // Paste matches descriptions case-insensitively and stays out of chat.
         route_paste_event(&mut app, Event::Paste("CANVAS".into()));
         assert!(app.input.is_empty(), "search paste leaked into chat");
         let screen = render_rows(&mut app, 70, 20).join("\n");
-        assert!(screen.contains("figma") && !screen.contains("alpha"), "{screen}");
+        assert!(
+            screen.contains("figma") && !screen.contains("alpha"),
+            "{screen}"
+        );
         handle_key(
-            &mut app, key(KeyCode::Char('é')), &PermissionRegistry::default(), &mut None, &no_mcp(),
-        ).await;
+            &mut app,
+            key(KeyCode::Char('é')),
+            &PermissionRegistry::default(),
+            &mut None,
+            &no_mcp(),
+        )
+        .await;
         let screen = render_rows(&mut app, 70, 20).join("\n");
         assert!(screen.contains("No plugins match"), "{screen}");
         handle_key(
-            &mut app, key(KeyCode::Enter), &PermissionRegistry::default(), &mut None, &no_mcp(),
-        ).await;
-        assert!(app.picker.is_some(), "Enter with no matches must keep search open");
+            &mut app,
+            key(KeyCode::Enter),
+            &PermissionRegistry::default(),
+            &mut None,
+            &no_mcp(),
+        )
+        .await;
+        assert!(
+            app.picker.is_some(),
+            "Enter with no matches must keep search open"
+        );
         handle_key(
-            &mut app, key(KeyCode::Backspace), &PermissionRegistry::default(), &mut None, &no_mcp(),
-        ).await;
+            &mut app,
+            key(KeyCode::Backspace),
+            &PermissionRegistry::default(),
+            &mut None,
+            &no_mcp(),
+        )
+        .await;
         handle_key(
-            &mut app, key(KeyCode::Enter), &PermissionRegistry::default(), &mut None, &no_mcp(),
-        ).await;
+            &mut app,
+            key(KeyCode::Enter),
+            &PermissionRegistry::default(),
+            &mut None,
+            &no_mcp(),
+        )
+        .await;
         assert!(app.picker.is_none());
         let transcript = transcript_text(&app);
-        assert!(transcript.contains("plugin 'figma' is ready"), "{transcript}");
-        assert!(!transcript.contains("alpha") && !transcript.contains("qjk-tools"), "{transcript}");
+        assert!(
+            transcript.contains("plugin 'figma' is ready"),
+            "{transcript}"
+        );
+        assert!(
+            !transcript.contains("alpha") && !transcript.contains("qjk-tools"),
+            "{transcript}"
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
-
 
     #[tokio::test]
     async fn plugin_setup_without_name_waits_for_one_selection() {
@@ -53434,38 +55636,79 @@ fn a() {}
                 std::fs::write(
                     dir.join(".mcp.json"),
                     r#"{"mcpServers":{"remote":{"url":"https://mcp.example.com/api"}}}"#,
-                ).unwrap();
+                )
+                .unwrap();
             }
         }
         let before = transcript_text(&app);
         run_command(&mut app, "plugin setup", &no_mcp()).await;
-        assert_eq!(transcript_text(&app), before, "opening setup must not run every plugin");
+        assert_eq!(
+            transcript_text(&app),
+            before,
+            "opening setup must not run every plugin"
+        );
         let screen = render_rows(&mut app, 100, 30).join("\n");
-        assert!(screen.contains("alpha") && screen.contains("figma"), "{screen}");
+        assert!(
+            screen.contains("alpha") && screen.contains("figma"),
+            "{screen}"
+        );
         assert!(!screen.contains("Enable and connect"), "{screen}");
         handle_key(
-            &mut app, key(KeyCode::Esc), &PermissionRegistry::default(), &mut None, &no_mcp(),
-        ).await;
+            &mut app,
+            key(KeyCode::Esc),
+            &PermissionRegistry::default(),
+            &mut None,
+            &no_mcp(),
+        )
+        .await;
         assert!(app.picker.is_none());
         assert!(app.mcp_job_request.is_none());
         assert_eq!(transcript_text(&app), before);
 
         run_command(&mut app, "plugin setup", &no_mcp()).await;
         let picker = app.picker.as_mut().unwrap();
-        picker.selected = picker.items.iter().position(|p| p.value == "figma").unwrap();
+        picker.selected = picker
+            .items
+            .iter()
+            .position(|p| p.value == "figma")
+            .unwrap();
         handle_key(
-            &mut app, key(KeyCode::Enter), &PermissionRegistry::default(), &mut None, &no_mcp(),
-        ).await;
+            &mut app,
+            key(KeyCode::Enter),
+            &PermissionRegistry::default(),
+            &mut None,
+            &no_mcp(),
+        )
+        .await;
         let screen = render_rows(&mut app, 100, 30).join("\n");
-        assert!(screen.contains("Enable and connect figma:remote"), "{screen}");
-        assert!(app.mcp_job_request.is_none(), "selection still requires connection consent");
+        assert!(
+            screen.contains("Enable and connect figma:remote"),
+            "{screen}"
+        );
+        assert!(
+            app.mcp_job_request.is_none(),
+            "selection still requires connection consent"
+        );
         handle_key(
-            &mut app, key(KeyCode::Down), &PermissionRegistry::default(), &mut None, &no_mcp(),
-        ).await;
+            &mut app,
+            key(KeyCode::Down),
+            &PermissionRegistry::default(),
+            &mut None,
+            &no_mcp(),
+        )
+        .await;
         handle_key(
-            &mut app, key(KeyCode::Enter), &PermissionRegistry::default(), &mut None, &no_mcp(),
-        ).await;
-        assert!(app.picker.is_none(), "skipping the selected plugin must not start another");
+            &mut app,
+            key(KeyCode::Enter),
+            &PermissionRegistry::default(),
+            &mut None,
+            &no_mcp(),
+        )
+        .await;
+        assert!(
+            app.picker.is_none(),
+            "skipping the selected plugin must not start another"
+        );
         assert!(app.mcp_job_request.is_none());
         assert_eq!(transcript_text(&app), before);
         std::fs::remove_dir_all(root).unwrap();
@@ -53529,12 +55772,20 @@ fn a() {}
             assert!(screen.contains("example.com"), "{screen}");
             assert!(super::super::mcp::get_server("design:remote").is_none());
             rt().block_on(handle_key(
-                &mut app, key(KeyCode::Esc), &PermissionRegistry::default(), &mut None, &no_mcp(),
+                &mut app,
+                key(KeyCode::Esc),
+                &PermissionRegistry::default(),
+                &mut None,
+                &no_mcp(),
             ));
             assert!(super::super::mcp::get_server("design:remote").is_none());
             rt().block_on(run_command(&mut app, "plugin setup design", &no_mcp()));
             rt().block_on(handle_key(
-                &mut app, key(KeyCode::Enter), &PermissionRegistry::default(), &mut None, &no_mcp(),
+                &mut app,
+                key(KeyCode::Enter),
+                &PermissionRegistry::default(),
+                &mut None,
+                &no_mcp(),
             ));
             let configured = super::super::mcp::get_server("design:remote").unwrap();
             assert!(configured.active);
@@ -53543,20 +55794,32 @@ fn a() {}
             {
                 use std::os::unix::fs::PermissionsExt;
                 let mode = std::fs::metadata(super::super::mcp::config_file_path())
-                    .unwrap().permissions().mode();
+                    .unwrap()
+                    .permissions()
+                    .mode();
                 assert_eq!(mode & 0o777, 0o600);
             }
             // An existing user-owned server must not be silently replaced.
             app.plugin_mcp_connecting = None;
-            super::super::mcp::upsert_server("design:remote", &serde_json::json!({
-                "type": "http", "url": "https://other.example/mcp",
-            })).unwrap();
+            super::super::mcp::upsert_server(
+                "design:remote",
+                &serde_json::json!({
+                    "type": "http", "url": "https://other.example/mcp",
+                }),
+            )
+            .unwrap();
             rt().block_on(run_command(&mut app, "plugin setup design", &no_mcp()));
             rt().block_on(handle_key(
-                &mut app, key(KeyCode::Enter), &PermissionRegistry::default(), &mut None, &no_mcp(),
+                &mut app,
+                key(KeyCode::Enter),
+                &PermissionRegistry::default(),
+                &mut None,
+                &no_mcp(),
             ));
             assert_eq!(
-                super::super::mcp::get_server("design:remote").unwrap().config["url"],
+                super::super::mcp::get_server("design:remote")
+                    .unwrap()
+                    .config["url"],
                 "https://other.example/mcp",
             );
             std::fs::remove_dir_all(root).unwrap();
@@ -53731,7 +55994,10 @@ fn a() {}
         );
         let text = flat_transcript(&app);
         assert!(text.contains("1 tools, 1 hooks"), "{text}");
-        assert!(text.contains("hook PreToolUse (bash): ./audit.sh"), "{text}");
+        assert!(
+            text.contains("hook PreToolUse (bash): ./audit.sh"),
+            "{text}"
+        );
         assert!(text.contains("tool scan: ./scan.sh"), "{text}");
         assert!(text.contains("[plugins] hooks = false"), "{text}");
         let _ = std::fs::remove_dir_all(&root);
@@ -54263,7 +56529,10 @@ fn a() {}
         app.max_session_tokens = 50_000;
         app.max_session_tokens_source = crate::core::cli::SessionBudgetSource::Config;
         app.set_model("claude-sonnet-4-6".to_string());
-        assert_eq!(app.max_session_tokens, 50_000, "a configured budget is not resized");
+        assert_eq!(
+            app.max_session_tokens, 50_000,
+            "a configured budget is not resized"
+        );
     }
 
     #[test]
@@ -54394,10 +56663,13 @@ fn a() {}
 
         finish_compaction(
             &mut app,
-            Ok((vec![
-                serde_json::json!({ "role": "system", "content": "summary" }),
-                serde_json::json!({ "role": "user", "content": "x".repeat(2_000_000) }),
-            ], None)),
+            Ok((
+                vec![
+                    serde_json::json!({ "role": "system", "content": "summary" }),
+                    serde_json::json!({ "role": "user", "content": "x".repeat(2_000_000) }),
+                ],
+                None,
+            )),
             10,
         );
 
@@ -54500,7 +56772,11 @@ fn a() {}
         app.session_prompt_tokens = 200_000;
         app.session_cached_tokens = 150_000;
 
-        assert!(header_text(&app).contains("cache hit 75%"), "{}", header_text(&app));
+        assert!(
+            header_text(&app).contains("cache hit 75%"),
+            "{}",
+            header_text(&app)
+        );
     }
 
     /// No badge means the route reports no cache usage at all -- never a `0%`
@@ -54665,11 +56941,22 @@ fn a() {}
                 .rows
                 .iter()
                 .flat_map(|row| row.lines(90))
-                .find(|l| l.spans.iter().any(|s| s.content.contains(brand::LOGO[0].trim())))
+                .find(|l| {
+                    l.spans
+                        .iter()
+                        .any(|s| s.content.contains(brand::LOGO[0].trim()))
+                })
                 .and_then(|l| l.style.fg.or(l.spans[0].style.fg))
         };
-        for depth in [ColorDepth::Truecolor, ColorDepth::Ansi256, ColorDepth::Ansi16] {
-            let theme = Theme { light: false, depth };
+        for depth in [
+            ColorDepth::Truecolor,
+            ColorDepth::Ansi256,
+            ColorDepth::Ansi16,
+        ] {
+            let theme = Theme {
+                light: false,
+                depth,
+            };
             let fg = with_theme(theme, wordmark_fg);
             assert_eq!(fg, Some(theme.fit(Color::Rgb(r, g, b))), "{depth:?}");
         }
@@ -54744,7 +57031,10 @@ fn a() {}
             let _ = std::fs::remove_dir_all(&root);
             std::fs::create_dir_all(&root).unwrap();
             let none = super::project_instructions_note(&root).expect("an invitation");
-            assert!(none.contains("/init") && none.contains("AGENTS.md"), "{none}");
+            assert!(
+                none.contains("/init") && none.contains("AGENTS.md"),
+                "{none}"
+            );
             std::fs::write(root.join("AGENTS.md"), "AGENTS_RULES").unwrap();
             assert_eq!(
                 super::project_instructions_note(&root),
@@ -54780,7 +57070,10 @@ fn a() {}
         };
         let limit = super::INSTRUCTIONS_WARN_CHARS;
         assert_eq!(super::instructions_size_warning(&[]), None);
-        assert_eq!(super::instructions_size_warning(&[file("/r/AGENTS.md", limit)]), None);
+        assert_eq!(
+            super::instructions_size_warning(&[file("/r/AGENTS.md", limit)]),
+            None
+        );
         let warning = super::instructions_size_warning(&[
             file("/r/AGENTS.md", limit / 2 + 1),
             file("/r/pkg/AGENTS.md", limit / 2),
@@ -54789,7 +57082,10 @@ fn a() {}
         assert!(warning.contains("/r/AGENTS.md"), "{warning}");
         assert!(warning.contains("/r/pkg/AGENTS.md"), "{warning}");
         assert!(warning.contains("/init"), "{warning}");
-        assert!(warning.contains(&format!("{} characters", limit + 1)), "{warning}");
+        assert!(
+            warning.contains(&format!("{} characters", limit + 1)),
+            "{warning}"
+        );
     }
 
     /// `/context` lists the files the project context holds, labelling a legacy
@@ -54814,7 +57110,10 @@ fn a() {}
         }
         let text = context_text(&report);
         assert!(text.contains("/repo/JAN.md (legacy JAN.md)"), "{text}");
-        assert!(!text.contains("AGENTS.md ("), "AGENTS.md is unlabelled: {text}");
+        assert!(
+            !text.contains("AGENTS.md ("),
+            "AGENTS.md is unlabelled: {text}"
+        );
         report.instruction_files = vec![("/repo/CLAUDE.md".into(), true)];
         assert!(context_text(&report).contains("CLAUDE.md (fallback)"));
     }
@@ -54825,8 +57124,7 @@ fn a() {}
     #[test]
     fn init_plan_defaults_to_agents_md_and_keeps_a_legacy_jan_md() {
         crate::core::agent::global_config::with_temp_home(|_| {
-            let root =
-                std::env::temp_dir().join(format!("jan_init_plan_{}", std::process::id()));
+            let root = std::env::temp_dir().join(format!("jan_init_plan_{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&root);
             std::fs::create_dir_all(&root).unwrap();
             let plan = |file, existing, seed| super::InitPlan {
@@ -54864,8 +57162,7 @@ fn a() {}
     #[test]
     fn init_prompt_names_the_planned_file() {
         crate::core::agent::global_config::with_temp_home(|_| {
-            let root =
-                std::env::temp_dir().join(format!("jan_init_seed_{}", std::process::id()));
+            let root = std::env::temp_dir().join(format!("jan_init_seed_{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&root);
             std::fs::create_dir_all(&root).unwrap();
             std::fs::write(root.join("CLAUDE.md"), "CLAUDE_RULES").unwrap();
@@ -54875,7 +57172,9 @@ fn a() {}
             let sent = app.history.last().expect("user message").to_string();
             assert!(sent.contains("Write `AGENTS.md`"), "{sent}");
             assert!(sent.contains("has `CLAUDE.md`"), "{sent}");
-            assert!(transcript_text(&app).contains("writing AGENTS.md from this project's CLAUDE.md"));
+            assert!(
+                transcript_text(&app).contains("writing AGENTS.md from this project's CLAUDE.md")
+            );
             let _ = std::fs::remove_dir_all(&app.agent_dir);
 
             std::fs::write(root.join("JAN.md"), "JAN_RULES").unwrap();
@@ -55035,7 +57334,11 @@ fn a() {}
         app.transcript.assistant_buf = "Done.".into();
         app.transcript.flush_assistant();
         let prose = last_row(&app);
-        assert_eq!(prose[0], ("\u{2022} ".to_string(), Style::new().dim()), "answer");
+        assert_eq!(
+            prose[0],
+            ("\u{2022} ".to_string(), Style::new().dim()),
+            "answer"
+        );
     }
 
     #[test]
@@ -55862,7 +58165,10 @@ fn a() {}
                 "{mode:?}: throbber in {row:?}"
             );
             assert!(!row.contains('\u{1f44b}'), "{mode:?}: {row}");
-            assert!(WORKING_WORDS.iter().any(|w| row.contains(w)), "{mode:?}: {row}");
+            assert!(
+                WORKING_WORDS.iter().any(|w| row.contains(w)),
+                "{mode:?}: {row}"
+            );
         }
     }
 
@@ -55887,7 +58193,10 @@ fn a() {}
         let mut unpinned = test_app();
         unpinned.agent_dir = app.agent_dir.clone();
         apply_resume(&mut unpinned, &ResumeRequest::resume(ResumeTarget::Latest)).await;
-        assert_eq!(unpinned.model, "saved-model", "without --model the thread's model wins");
+        assert_eq!(
+            unpinned.model, "saved-model",
+            "without --model the thread's model wins"
+        );
     }
 
     /// `with_isolated_login_state`, with Tokamak installed as the session-scoped
@@ -55932,8 +58241,8 @@ fn a() {}
     }
 
     fn assert_native_tokamak_untouched(before: &[u8], sink: &str) {
-        let after =
-            std::fs::read(crate::core::agent::global_config::global_config_path().unwrap()).unwrap();
+        let after = std::fs::read(crate::core::agent::global_config::global_config_path().unwrap())
+            .unwrap();
         assert_eq!(after, before, "{sink}: config.toml must be byte-identical");
         assert!(
             crate::core::cli::auth::CredentialStore::load("tokamak")
@@ -55977,7 +58286,10 @@ fn a() {}
             super::open_login_picker(&mut app);
             assert_eq!(app.picker.as_ref().unwrap().items[0].value, "tokamak");
             rt.block_on(press(&mut app, KeyCode::Enter, KeyModifiers::NONE));
-            assert!(app.login.is_none() && !app.login_device_request, "no sign-in starts");
+            assert!(
+                app.login.is_none() && !app.login_device_request,
+                "no sign-in starts"
+            );
             assert!(refused(&app), "Enter: {}", transcript_text(&app));
 
             let mut app = test_app();
@@ -56020,9 +58332,15 @@ fn a() {}
                     // A second `d` would confirm a delete: it must not either.
                     rt.block_on(press(&mut app, code, KeyModifiers::NONE));
                 }
-                assert!(app.provider_prompt.is_none(), "{code:?}: no edit form opens");
+                assert!(
+                    app.provider_prompt.is_none(),
+                    "{code:?}: no edit form opens"
+                );
                 assert!(refused(&app), "{code:?}: {}", transcript_text(&app));
-                assert_native_tokamak_untouched(&before, &format!("/settings > providers {code:?}"));
+                assert_native_tokamak_untouched(
+                    &before,
+                    &format!("/settings > providers {code:?}"),
+                );
             }
         });
     }
@@ -56041,7 +58359,10 @@ fn a() {}
             app.provider_prompt = Some(prompt);
             let rt = tokio::runtime::Runtime::new().unwrap();
             rt.block_on(press(&mut app, KeyCode::Enter, KeyModifiers::NONE));
-            let prompt = app.provider_prompt.as_ref().expect("the form stays open on the refusal");
+            let prompt = app
+                .provider_prompt
+                .as_ref()
+                .expect("the form stays open on the refusal");
             assert_eq!(
                 prompt.error.as_deref(),
                 Some(super::super::session_provider::TOKAMAK_REFUSAL)
@@ -56092,7 +58413,10 @@ fn a() {}
             assert!(!agent_toml.exists(), "no agent.toml write");
 
             app.set_model("band-model".into());
-            assert!(!agent_toml.exists(), "a session-provider pick is not persisted");
+            assert!(
+                !agent_toml.exists(),
+                "a session-provider pick is not persisted"
+            );
             assert!(transcript_text(&app).contains("(this session only)"));
         });
     }
@@ -56111,7 +58435,10 @@ fn a() {}
             let map = rt.block_on(args.provider_configs.lock());
             let tokamak = map.get("tokamak").expect("present");
             assert_eq!(tokamak.bearer_key_chain(), vec!["tk-session".to_string()]);
-            assert_eq!(tokamak.base_url.as_deref(), Some("https://api-stag.tokamak.sh/v1"));
+            assert_eq!(
+                tokamak.base_url.as_deref(),
+                Some("https://api-stag.tokamak.sh/v1")
+            );
             assert!(tokamak.models.is_empty(), "not the native roster");
         });
     }
@@ -56164,13 +58491,19 @@ fn a() {}
     async fn find_jumps_to_an_offscreen_match_and_highlights_it() {
         let mut app = long_answer_app();
         let before = frame_text(&find_frame(&mut app, 60, 12));
-        assert!(!before.contains("needle"), "match starts off-screen: {before}");
+        assert!(
+            !before.contains("needle"),
+            "match starts off-screen: {before}"
+        );
 
         // Case-insensitive: the term is typed in capitals.
         run_command(&mut app, "find NEEDLE", &no_mcp()).await;
         let buf = find_frame(&mut app, 60, 12);
         let text = frame_text(&buf);
-        assert!(text.contains("needle at top"), "viewport moved to the match: {text}");
+        assert!(
+            text.contains("needle at top"),
+            "viewport moved to the match: {text}"
+        );
         // By cell, not by byte: the gutter glyphs left of it are multibyte.
         let (x, y) = (0..buf.area.height)
             .find_map(|y| {
@@ -56193,7 +58526,10 @@ fn a() {}
         let mut app = long_answer_app();
         let rows = app.transcript.rows.len();
         run_command(&mut app, "find zzz-not-here", &no_mcp()).await;
-        let find = app.find.as_ref().expect("a failed search still shows state");
+        let find = app
+            .find
+            .as_ref()
+            .expect("a failed search still shows state");
         assert!(find.current.is_none());
         let footer = footer_text(&app);
         assert!(footer.contains("no match"), "{footer}");
@@ -56263,7 +58599,10 @@ fn a() {}
         let _ = find_frame(&mut app, 60, 12);
         press_esc(&mut app).await;
         assert!(app.find.is_none());
-        assert!(app.last_esc.is_none(), "clearing a search does not arm rewind");
+        assert!(
+            app.last_esc.is_none(),
+            "clearing a search does not arm rewind"
+        );
         let buf = find_frame(&mut app, 60, 12);
         let lit = (0..buf.area.height)
             .any(|y| (0..buf.area.width).any(|x| buf[(x, y)].style().bg == Some(Color::Yellow)));
@@ -56361,7 +58700,11 @@ fn a() {}
             // Stepping rescans at the new width; it must find the same two.
             press(&mut app, KeyCode::Enter, KeyModifiers::NONE).await;
             let buf_after = find_frame(&mut app, width, 70);
-            assert_eq!(app.find.as_ref().unwrap().hits.len(), 2, "after a step at width {width}");
+            assert_eq!(
+                app.find.as_ref().unwrap().hits.len(),
+                2,
+                "after a step at width {width}"
+            );
 
             // Every occurrence is highlighted whole, on whichever lines it fell.
             for b in [&buf, &buf_after] {
@@ -56374,7 +58717,10 @@ fn a() {}
                 p[0].trim_end().ends_with("brown") && p[1].trim_start().starts_with("fox")
             });
         }
-        assert!(split_somewhere, "no width wrapped between the words, so this proved nothing");
+        assert!(
+            split_somewhere,
+            "no width wrapped between the words, so this proved nothing"
+        );
     }
 
     // The same session searched at two widths steps through the same hits.

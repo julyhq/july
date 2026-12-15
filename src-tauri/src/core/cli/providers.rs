@@ -737,7 +737,9 @@ async fn probe_models(
     let configs = load_provider_configs(project_root, &overrides)?;
     let mut to_fetch: Vec<(ProviderConfig, Vec<String>)> = configs
         .values()
-        .filter(|c| (global.contains_key(&c.provider) || is_scoped(&c.provider)) && is_cli_reachable(c))
+        .filter(|c| {
+            (global.contains_key(&c.provider) || is_scoped(&c.provider)) && is_cli_reachable(c)
+        })
         // Filtered before the key is fetched so a re-open cannot re-prompt for
         // a provider already probed.
         .filter(|c| select(c))
@@ -1016,7 +1018,10 @@ pub fn load_provider_configs(
 }
 
 /// Providers by id, and which layer each one's base URL came from.
-pub(crate) type LayeredConfigs = (HashMap<String, ProviderConfig>, HashMap<String, BaseUrlSource>);
+pub(crate) type LayeredConfigs = (
+    HashMap<String, ProviderConfig>,
+    HashMap<String, BaseUrlSource>,
+);
 
 /// [`load_provider_configs`], plus which layer each provider's base URL came
 /// from (for `jan cli agent status`). One implementation, so the reported
@@ -1610,15 +1615,27 @@ mod tests {
         let mut configs = HashMap::new();
         configs.insert(
             "anthropic".to_string(),
-            cfg("anthropic", Some("https://api.anthropic.com/v1"), &["claude-sonnet-5"]),
+            cfg(
+                "anthropic",
+                Some("https://api.anthropic.com/v1"),
+                &["claude-sonnet-5"],
+            ),
         );
         configs.insert(
             "tokamak".to_string(),
-            cfg("tokamak", Some("https://api.tokamak.sh/v1"), &["tokamak-1-preview"]),
+            cfg(
+                "tokamak",
+                Some("https://api.tokamak.sh/v1"),
+                &["tokamak-1-preview"],
+            ),
         );
         configs.insert(
             "openai".to_string(),
-            cfg("openai", Some("https://api.openai.com/v1"), &["gpt-5", "gpt-4o"]),
+            cfg(
+                "openai",
+                Some("https://api.openai.com/v1"),
+                &["gpt-5", "gpt-4o"],
+            ),
         );
 
         assert_eq!(
@@ -1637,8 +1654,14 @@ mod tests {
     #[test]
     fn without_tokamak_the_order_is_unchanged() {
         let mut configs = HashMap::new();
-        configs.insert("zeta".to_string(), cfg("zeta", Some("https://z.example/v1"), &["z1"]));
-        configs.insert("alpha".to_string(), cfg("alpha", Some("https://a.example/v1"), &["a1"]));
+        configs.insert(
+            "zeta".to_string(),
+            cfg("zeta", Some("https://z.example/v1"), &["z1"]),
+        );
+        configs.insert(
+            "alpha".to_string(),
+            cfg("alpha", Some("https://a.example/v1"), &["a1"]),
+        );
         assert_eq!(
             reachable_models(&configs),
             vec![
@@ -1795,7 +1818,7 @@ mod tests {
                     clear_api_key: false,
                     models: Some(vec![]),
                     api_type: None,
-                                    ..Default::default()
+                    ..Default::default()
                 },
             )
             .unwrap();
@@ -1862,7 +1885,10 @@ mod tests {
     #[test]
     fn an_automatic_probe_keeps_an_id_the_endpoint_stopped_listing() {
         crate::core::agent::global_config::with_temp_home(|_| {
-            let addr = models_stub(serde_json::json!({"data": [{"id": "gpt-4o"}]}).to_string(), 1);
+            let addr = models_stub(
+                serde_json::json!({"data": [{"id": "gpt-4o"}]}).to_string(),
+                1,
+            );
             crate::core::agent::global_config::set_provider(
                 "gateway",
                 crate::core::agent::global_config::ProviderUpdate {
@@ -1897,7 +1923,10 @@ mod tests {
     #[test]
     fn an_explicit_refresh_drops_an_id_the_endpoint_stopped_listing() {
         crate::core::agent::global_config::with_temp_home(|_| {
-            let addr = models_stub(serde_json::json!({"data": [{"id": "gpt-4o"}]}).to_string(), 1);
+            let addr = models_stub(
+                serde_json::json!({"data": [{"id": "gpt-4o"}]}).to_string(),
+                1,
+            );
             crate::core::agent::global_config::set_provider(
                 "gateway",
                 crate::core::agent::global_config::ProviderUpdate {
@@ -1996,7 +2025,7 @@ mod tests {
                     clear_api_key: false,
                     models: Some(vec![]),
                     api_type: None,
-                                    ..Default::default()
+                    ..Default::default()
                 },
             )
             .unwrap();
@@ -2032,7 +2061,9 @@ mod tests {
                 let body = serde_json::json!({"data": [{"id": models}]}).to_string();
                 let barrier = barrier.clone();
                 std::thread::spawn(move || {
-                    let Ok((mut stream, _)) = listener.accept() else { return };
+                    let Ok((mut stream, _)) = listener.accept() else {
+                        return;
+                    };
                     let mut buf = [0u8; 4096];
                     let _ = std::io::Read::read(&mut stream, &mut buf);
                     barrier.wait();
@@ -2056,7 +2087,7 @@ mod tests {
                         clear_api_key: false,
                         models: Some(vec![]),
                         api_type: None,
-                                            ..Default::default()
+                        ..Default::default()
                     },
                 )
                 .unwrap();
@@ -2350,7 +2381,7 @@ mod tests {
                     clear_api_key: false,
                     models: Some(vec![]),
                     api_type: None,
-                                    ..Default::default()
+                    ..Default::default()
                 },
             )
             .unwrap();
@@ -2517,7 +2548,8 @@ mod tests {
                     },
                 )
                 .unwrap();
-                CredentialStore::store("deepseek", &Credential::ApiKey("sk-stored".into())).unwrap();
+                CredentialStore::store("deepseek", &Credential::ApiKey("sk-stored".into()))
+                    .unwrap();
 
                 // A CLI/env override is the most explicit, most ephemeral signal
                 // and must win over the persisted secret.
@@ -2568,13 +2600,20 @@ mod tests {
             ..Default::default()
         }
         .with_env_from(&env);
-        assert_eq!(defaulted.api_key.as_deref(), Some("tk-env"), "the key fallback stays");
+        assert_eq!(
+            defaulted.api_key.as_deref(),
+            Some("tk-env"),
+            "the key fallback stays"
+        );
         assert_eq!(defaulted.base_url, None);
         assert!(defaulted.headers.is_empty());
         assert_eq!(defaulted.session_scoped_provider(), None);
 
         let explicit = named("tokamak").with_env_from(&env);
-        assert_eq!(explicit.base_url.as_deref(), Some("https://api-stag.tokamak.sh/v1"));
+        assert_eq!(
+            explicit.base_url.as_deref(),
+            Some("https://api-stag.tokamak.sh/v1")
+        );
         assert_eq!(explicit.base_url_source, Some(OverrideSource::Env));
         assert_eq!(
             explicit.headers,
@@ -2604,7 +2643,10 @@ mod tests {
             ..named("gw")
         }
         .with_env_from(env_of(&[("JAN_BASE_URL", "https://env.example/v1")]));
-        assert_eq!(overrides.base_url.as_deref(), Some("https://flag.example/v1"));
+        assert_eq!(
+            overrides.base_url.as_deref(),
+            Some("https://flag.example/v1")
+        );
         assert_eq!(overrides.base_url_source, Some(OverrideSource::Flag));
     }
 
@@ -2624,7 +2666,8 @@ mod tests {
         assert!(parse_base_url("not a url").is_err());
         assert!(parse_base_url("ftp://files.example").is_err());
         // From the environment an unusable value is ignored, not half-applied.
-        let ignored = named("gw").with_env_from(env_of(&[("JAN_BASE_URL", "http://gw.example/v1")]));
+        let ignored =
+            named("gw").with_env_from(env_of(&[("JAN_BASE_URL", "http://gw.example/v1")]));
         assert_eq!(ignored.base_url, None);
     }
 
@@ -2667,12 +2710,11 @@ mod tests {
     #[test]
     fn a_base_url_and_headers_reach_only_an_explicit_provider() {
         let mut configs = parse_provider_store(STORE);
-        configs.get_mut("openai").unwrap().custom_headers = vec![
-            crate::core::state::ProviderCustomHeader {
+        configs.get_mut("openai").unwrap().custom_headers =
+            vec![crate::core::state::ProviderCustomHeader {
                 header: "X-Team".into(),
                 value: "from-config".into(),
-            },
-        ];
+            }];
         let overrides = ProviderOverrides {
             provider: Some("openai".into()),
             base_url: Some("https://gateway.example/v1".into()),
@@ -2681,7 +2723,10 @@ mod tests {
         };
         assert_eq!(apply_overrides(&mut configs, &overrides), None);
         let openai = configs.get("openai").unwrap();
-        assert_eq!(openai.base_url.as_deref(), Some("https://api.openai.com/v1"));
+        assert_eq!(
+            openai.base_url.as_deref(),
+            Some("https://api.openai.com/v1")
+        );
         assert_eq!(openai.custom_headers[0].value, "from-config");
 
         let explicit = ProviderOverrides {
@@ -2690,9 +2735,15 @@ mod tests {
         };
         apply_overrides(&mut configs, &explicit);
         let openai = configs.get("openai").unwrap();
-        assert_eq!(openai.base_url.as_deref(), Some("https://gateway.example/v1"));
+        assert_eq!(
+            openai.base_url.as_deref(),
+            Some("https://gateway.example/v1")
+        );
         assert_eq!(openai.custom_headers.len(), 1, "one header per name");
-        assert_eq!(openai.custom_headers[0].value, "from-env", "the env beats the config");
+        assert_eq!(
+            openai.custom_headers[0].value, "from-env",
+            "the env beats the config"
+        );
         // The key the store held survives a base-URL-only override.
         assert_eq!(openai.api_key, None);
         assert_eq!(
@@ -2784,7 +2835,9 @@ mod tests {
     /// written -- byte-identical, not merely "still parses".
     fn home_files(home: &std::path::Path) -> std::collections::BTreeMap<String, Vec<u8>> {
         fn walk(dir: &std::path::Path, out: &mut std::collections::BTreeMap<String, Vec<u8>>) {
-            let Ok(entries) = std::fs::read_dir(dir) else { return };
+            let Ok(entries) = std::fs::read_dir(dir) else {
+                return;
+            };
             for entry in entries.flatten() {
                 let path = entry.path();
                 if path.is_dir() {
@@ -2815,11 +2868,20 @@ mod tests {
             );
 
             let rt = tokio::runtime::Runtime::new().unwrap();
-            rt.block_on(refresh_models_once(None, &mut std::collections::HashSet::new()))
-                .expect("probe");
+            rt.block_on(refresh_models_once(
+                None,
+                &mut std::collections::HashSet::new(),
+            ))
+            .expect("probe");
             let request = seen.recv_timeout(Duration::from_secs(10)).expect("listed");
-            assert!(request.contains("\r\nauthorization: bearer tk-session\r\n"), "{request}");
-            assert!(request.contains("\r\nx-client-name: jan-agent\r\n"), "{request}");
+            assert!(
+                request.contains("\r\nauthorization: bearer tk-session\r\n"),
+                "{request}"
+            );
+            assert!(
+                request.contains("\r\nx-client-name: jan-agent\r\n"),
+                "{request}"
+            );
         });
     }
 
@@ -2845,7 +2907,10 @@ mod tests {
                 "the picker lists the band's models: {pairs:?}"
             );
             let configs = load_provider_configs(None, &ProviderOverrides::session()).unwrap();
-            assert_eq!(provider_for_model("m-2", &configs).as_deref(), Some("tokamak"));
+            assert_eq!(
+                provider_for_model("m-2", &configs).as_deref(),
+                Some("tokamak")
+            );
             let info = super::super::model_catalog::effective();
             assert!(info
                 .get(Some("tokamak"), "anthropic/claude-x")
@@ -2862,10 +2927,17 @@ mod tests {
 
             // The first `/model` open re-lists it, into memory again.
             let refreshed = rt
-                .block_on(refresh_models_once(None, &mut std::collections::HashSet::new()))
+                .block_on(refresh_models_once(
+                    None,
+                    &mut std::collections::HashSet::new(),
+                ))
                 .expect("probe");
             assert_eq!(refreshed.listed.len(), 1);
-            assert_eq!(home_files(home), before, "config.toml and model_catalog.json untouched");
+            assert_eq!(
+                home_files(home),
+                before,
+                "config.toml and model_catalog.json untouched"
+            );
         });
     }
 
@@ -2899,7 +2971,9 @@ mod tests {
             assert!(matches!(probed, Some((_, Err(_)))), "{probed:?}");
 
             let effective = super::super::model_catalog::effective();
-            assert!(effective.get(Some("tokamak"), "anthropic/claude-x").is_none());
+            assert!(effective
+                .get(Some("tokamak"), "anthropic/claude-x")
+                .is_none());
             assert!(super::super::model_catalog::load()
                 .with_session_overlay()
                 .get(Some("tokamak"), "anthropic/claude-x")
@@ -2912,7 +2986,10 @@ mod tests {
             )
             .is_err());
             let configs = load_provider_configs(None, &ProviderOverrides::session()).unwrap();
-            assert!(configs["tokamak"].models.is_empty(), "no roster from another endpoint");
+            assert!(
+                configs["tokamak"].models.is_empty(),
+                "no roster from another endpoint"
+            );
         });
     }
 
@@ -2962,12 +3039,21 @@ mod tests {
                         .ok()
                         .and_then(|v| v["providers"].get("tokamak").cloned())
                 };
-                let config_entry = || load_global_config().unwrap().get("tokamak").cloned().map(|c| (c.models, c.base_url, c.api_key));
+                let config_entry = || {
+                    load_global_config()
+                        .unwrap()
+                        .get("tokamak")
+                        .cloned()
+                        .map(|c| (c.models, c.base_url, c.api_key))
+                };
                 let (catalog_before, config_before) = (tokamak_entry(), config_entry());
 
                 let rt = tokio::runtime::Runtime::new().unwrap();
                 let refreshed = rt
-                    .block_on(refresh_models_once(None, &mut std::collections::HashSet::new()))
+                    .block_on(refresh_models_once(
+                        None,
+                        &mut std::collections::HashSet::new(),
+                    ))
                     .expect("probe");
                 assert_eq!(refreshed.listed.len(), 2, "{refreshed:?}");
                 // The sign-in to another provider and a sign-out from it.
@@ -3055,10 +3141,16 @@ mod tests {
                 .unwrap();
                 let rt = tokio::runtime::Runtime::new().unwrap();
                 let refreshed = rt
-                    .block_on(refresh_models_once(None, &mut std::collections::HashSet::new()))
+                    .block_on(refresh_models_once(
+                        None,
+                        &mut std::collections::HashSet::new(),
+                    ))
                     .expect("probe");
                 assert!(refreshed.changed_any());
-                assert_eq!(load_global_config().unwrap()["prov"].models, vec!["m-a".to_string()]);
+                assert_eq!(
+                    load_global_config().unwrap()["prov"].models,
+                    vec!["m-a".to_string()]
+                );
             });
         }
     }

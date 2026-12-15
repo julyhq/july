@@ -734,7 +734,10 @@ mod tests {
         );
         assert_eq!(set.load_notices().len(), 1, "{:?}", set.load_notices());
         let notice = &set.load_notices()[0];
-        assert!(notice.contains("PreToolUse matcher in hooks.json"), "{notice}");
+        assert!(
+            notice.contains("PreToolUse matcher in hooks.json"),
+            "{notice}"
+        );
         assert!(notice.contains("now `shell`"), "{notice}");
         let notices: Vec<&str> = set.load_notices().iter().map(String::as_str).collect();
         assert_eq!(set.renamed_notices("shell"), notices);
@@ -756,11 +759,21 @@ mod tests {
         );
         assert_eq!(set.matching(HookEvent::PreToolUse, Some("memory")).len(), 1);
         // A broad guard that caught `memory_write` keeps firing for memory.
-        assert_eq!(set.matching(HookEvent::PostToolUse, Some("memory")).len(), 1);
+        assert_eq!(
+            set.matching(HookEvent::PostToolUse, Some("memory")).len(),
+            1
+        );
         assert_eq!(set.load_notices().len(), 2, "{:?}", set.load_notices());
         let notice = &set.load_notices()[0];
-        assert!(notice.contains("PreToolUse matcher in hooks.json names `memory_write`"), "{notice}");
-        assert!(set.load_notices()[1].contains("`*write*`, which matched"), "{:?}", set.load_notices());
+        assert!(
+            notice.contains("PreToolUse matcher in hooks.json names `memory_write`"),
+            "{notice}"
+        );
+        assert!(
+            set.load_notices()[1].contains("`*write*`, which matched"),
+            "{:?}",
+            set.load_notices()
+        );
         assert_eq!(set.renamed_notices("memory").len(), 2);
         assert!(set.renamed_notices("shell").is_empty());
     }
@@ -950,11 +963,7 @@ mod tests {
         let empty: Vec<String> = Vec::new();
         let mut set = HookSet::new();
         set.extend_from(
-            vec![entry(
-                "PreToolUse",
-                None,
-                &format!("cat > {}", shq(&out)),
-            )],
+            vec![entry("PreToolUse", None, &format!("cat > {}", shq(&out)))],
             Path::new("x"),
         );
         let payload = HookPayload {
@@ -1131,7 +1140,11 @@ mod tests {
         let empty: Vec<String> = Vec::new();
         let mut set = HookSet::new();
         set.extend_from(
-            vec![entry("PreToolUse", None, &format!("touch {}", shq(&marker)))],
+            vec![entry(
+                "PreToolUse",
+                None,
+                &format!("touch {}", shq(&marker)),
+            )],
             Path::new("x"),
         );
         let outcome = run_hooks(

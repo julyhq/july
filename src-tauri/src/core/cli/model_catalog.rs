@@ -758,7 +758,10 @@ mod tests {
             let mut catalog = Catalog::default();
             assert!(!catalog.rejects_reasoning("groq", "m"));
             assert!(catalog.remember_reasoning_rejected("groq", "m"));
-            assert!(!catalog.remember_reasoning_rejected("groq", "m"), "already known");
+            assert!(
+                !catalog.remember_reasoning_rejected("groq", "m"),
+                "already known"
+            );
             catalog.save().expect("save");
 
             let mut reloaded = load();
@@ -766,11 +769,11 @@ mod tests {
             assert!(!reloaded.rejects_reasoning("groq", "other"));
             assert!(!reloaded.rejects_reasoning("other", "m"));
 
-            reloaded.set_provider(
-                "groq",
-                parse_listing(&json!({"data": [router_entry("m")]})),
+            reloaded.set_provider("groq", parse_listing(&json!({"data": [router_entry("m")]})));
+            assert!(
+                reloaded.rejects_reasoning("groq", "m"),
+                "a refresh keeps it"
             );
-            assert!(reloaded.rejects_reasoning("groq", "m"), "a refresh keeps it");
 
             reloaded.remove_provider("groq");
             assert!(!reloaded.rejects_reasoning("groq", "m"));
@@ -820,7 +823,10 @@ mod tests {
             })
             .expect("update");
             let after = load();
-            assert!(after.rejects_reasoning("groq", "m"), "the rejection survives a refresh");
+            assert!(
+                after.rejects_reasoning("groq", "m"),
+                "the rejection survives a refresh"
+            );
             assert_eq!(after.provider_ids("groq"), vec!["m".to_string()]);
             // Nothing changed: no write at all.
             let stamp = std::fs::metadata(&path).unwrap().modified().unwrap();
@@ -859,7 +865,10 @@ mod tests {
                 if i % 2 == 0 {
                     assert!(after.rejects_reasoning("p", &format!("m{i}")), "m{i}");
                 } else {
-                    assert_eq!(after.provider_ids(&format!("provider{i}")), vec!["x".to_string()]);
+                    assert_eq!(
+                        after.provider_ids(&format!("provider{i}")),
+                        vec!["x".to_string()]
+                    );
                 }
             }
         });

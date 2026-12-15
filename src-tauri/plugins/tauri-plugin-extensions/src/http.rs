@@ -153,7 +153,8 @@ pub fn check_request(
     req: &HttpRequest,
     local_api_port: Option<u16>,
 ) -> Result<CheckedRequest> {
-    let url = Url::parse(&req.url).map_err(|_| Error::Invalid(format!("'{}' is not an absolute URL", req.url)))?;
+    let url = Url::parse(&req.url)
+        .map_err(|_| Error::Invalid(format!("'{}' is not an absolute URL", req.url)))?;
     if !url_allowed(granted, &url, local_api_port) {
         let host = url.host_str().unwrap_or("");
         return Err(Error::Denied(format!(
@@ -167,7 +168,11 @@ pub fn check_request(
     }
     let method = reqwest::Method::from_bytes(method.as_bytes())
         .map_err(|_| Error::Invalid(format!("method '{method}' is not allowed")))?;
-    if req.body.as_ref().is_some_and(|b| b.len() > MAX_REQUEST_BYTES) {
+    if req
+        .body
+        .as_ref()
+        .is_some_and(|b| b.len() > MAX_REQUEST_BYTES)
+    {
         return Err(Error::TooLarge(format!(
             "the request body is larger than {MAX_REQUEST_BYTES} bytes"
         )));
@@ -228,7 +233,10 @@ struct InFlight<'a> {
 impl Drop for InFlight<'_> {
     fn drop(&mut self) {
         let mut requests = lock(&self.state.requests);
-        if requests.get(&self.key).is_some_and(|r| r.token == self.token) {
+        if requests
+            .get(&self.key)
+            .is_some_and(|r| r.token == self.token)
+        {
             requests.remove(&self.key);
         }
     }
@@ -240,13 +248,17 @@ fn register<'a>(
     request_id: &str,
 ) -> Result<(InFlight<'a>, oneshot::Receiver<()>)> {
     if request_id.is_empty() || request_id.len() > 64 {
-        return Err(Error::Invalid("the request id must be 1-64 characters".into()));
+        return Err(Error::Invalid(
+            "the request id must be 1-64 characters".into(),
+        ));
     }
     let key = format!("{id}\n{request_id}");
     let prefix = format!("{id}\n");
     let mut requests = lock(&state.requests);
     if requests.contains_key(&key) {
-        return Err(Error::Invalid(format!("request '{request_id}' is already running")));
+        return Err(Error::Invalid(format!(
+            "request '{request_id}' is already running"
+        )));
     }
     if requests.keys().filter(|k| k.starts_with(&prefix)).count() >= MAX_IN_FLIGHT_PER_EXTENSION {
         return Err(Error::Denied(format!(
@@ -279,11 +291,7 @@ pub fn cancel(state: &ExtensionsState, id: &str, request_id: &str) {
     }
 }
 
-async fn send(
-    state: &ExtensionsState,
-    id: &str,
-    req: &HttpRequest,
-) -> Result<reqwest::Response> {
+async fn send(state: &ExtensionsState, id: &str, req: &HttpRequest) -> Result<reqwest::Response> {
     let granted = network_grants(state, id)?;
     let checked = check_request(&granted, req, state.local_api_port())?;
     let mut builder = state.http.request(checked.method, checked.url);
@@ -459,7 +467,10 @@ mod tests {
             "not a url",
         ] {
             let err = check_request(&g, &req(url), Some(1337)).unwrap_err();
-            assert!(matches!(err, Error::Denied(_) | Error::Invalid(_)), "{url}: {err}");
+            assert!(
+                matches!(err, Error::Denied(_) | Error::Invalid(_)),
+                "{url}: {err}"
+            );
         }
     }
 
@@ -470,8 +481,17 @@ mod tests {
         r.headers.insert("Cookie".into(), "a=b".into());
         r.headers.insert("Authorization".into(), "Bearer x".into());
         let headers = check_request(&g, &r, None).unwrap().headers;
-        assert_eq!(headers, vec![("authorization".to_string(), "Bearer x".to_string())]);
-        for name in ["Host", "Content-Length", "Transfer-Encoding", "Proxy-Authorization", "Sec-Fetch-Site"] {
+        assert_eq!(
+            headers,
+            vec![("authorization".to_string(), "Bearer x".to_string())]
+        );
+        for name in [
+            "Host",
+            "Content-Length",
+            "Transfer-Encoding",
+            "Proxy-Authorization",
+            "Sec-Fetch-Site",
+        ] {
             let mut r = req("https://a.example.com/");
             r.headers.insert(name.into(), "x".into());
             assert!(check_request(&g, &r, None).is_err(), "{name}");
@@ -490,12 +510,18 @@ mod tests {
         r.method = Some("post".into());
         assert!(check_request(&g, &r, None).is_ok());
         r.body = Some("x".repeat(MAX_REQUEST_BYTES + 1));
-        assert!(matches!(check_request(&g, &r, None), Err(Error::TooLarge(_))));
+        assert!(matches!(
+            check_request(&g, &r, None),
+            Err(Error::TooLarge(_))
+        ));
     }
 
     fn in_flight(state: &ExtensionsState, id: &str) -> usize {
         let prefix = format!("{id}\n");
-        lock(&state.requests).keys().filter(|k| k.starts_with(&prefix)).count()
+        lock(&state.requests)
+            .keys()
+            .filter(|k| k.starts_with(&prefix))
+            .count()
     }
 
     #[test]
@@ -515,7 +541,10 @@ mod tests {
             assert!(first_rx.try_recv().is_ok());
             // Still counted, and still owning its id, until it is dropped.
             assert_eq!(in_flight(&state, id), 1);
-            assert!(matches!(register(&state, id, "same"), Err(Error::Invalid(_))));
+            assert!(matches!(
+                register(&state, id, "same"),
+                Err(Error::Invalid(_))
+            ));
             cancel(&state, id, "same");
             drop(first);
             assert_eq!(in_flight(&state, id), 0);
@@ -539,7 +568,10 @@ mod tests {
         let guards: Vec<_> = (0..MAX_IN_FLIGHT_PER_EXTENSION)
             .map(|i| register(&state, id, &format!("r{i}")).unwrap())
             .collect();
-        assert!(matches!(register(&state, id, "one-more"), Err(Error::Denied(_))));
+        assert!(matches!(
+            register(&state, id, "one-more"),
+            Err(Error::Denied(_))
+        ));
         drop(guards);
     }
 

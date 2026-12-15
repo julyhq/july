@@ -714,7 +714,8 @@ mod win {
         // name by listing each parent, which the container may not read, so it
         // fails with access denied. Resolved here, outside the container, and
         // without the verbatim prefix `canonicalize` adds, which cmd refuses.
-        let cwd = wide(super::working_dir(&req.workspace, req.workspace.canonicalize().ok()).as_os_str());
+        let cwd =
+            wide(super::working_dir(&req.workspace, req.workspace.canonicalize().ok()).as_os_str());
         // The helper's own environment, which `proc.rs` reduced to
         // `SANDBOX_ENV_ALLOW` before re-exec'ing it. Passed explicitly rather
         // than left to inheritance: see `environment_block`.
@@ -942,7 +943,12 @@ mod tests {
     fn the_cmd_command_line_hands_the_command_over_in_cmds_form() {
         let line = command_line(
             Path::new(r"C:\Windows\System32\cmd.exe"),
-            &["/D".into(), "/S".into(), "/C".into(), r#"echo "a b" && dir"#.into()],
+            &[
+                "/D".into(),
+                "/S".into(),
+                "/C".into(),
+                r#"echo "a b" && dir"#.into(),
+            ],
         );
         assert_eq!(
             line,

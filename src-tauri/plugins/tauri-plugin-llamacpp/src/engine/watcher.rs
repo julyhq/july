@@ -129,8 +129,8 @@ mod tests {
 
     #[test]
     fn reads_an_unload_the_engine_emitted() {
-        let p = parse_unload(&frame("qwen", Transition::Unloaded { exit_code: 0 }))
-            .expect("an unload");
+        let p =
+            parse_unload(&frame("qwen", Transition::Unloaded { exit_code: 0 })).expect("an unload");
         assert_eq!(p.model, "qwen");
         assert_eq!(p.exit_code, Some(0));
     }
@@ -139,8 +139,8 @@ mod tests {
     // way -- it never became usable.
     #[test]
     fn a_failed_load_is_forwarded_too() {
-        let p = parse_unload(&frame("qwen", Transition::Unloaded { exit_code: 1 }))
-            .expect("an unload");
+        let p =
+            parse_unload(&frame("qwen", Transition::Unloaded { exit_code: 1 })).expect("an unload");
         assert_eq!(p.exit_code, Some(1));
     }
 

@@ -30,7 +30,10 @@ pub const SESSION_SUFFIX: &str = "-session.jsonl";
 /// `<scratch>/subagents/<name>-session.jsonl`. The name was validated to
 /// `[A-Za-z0-9_-]` at dispatch, so it maps to one safe path component.
 pub fn session_path(scratch: &Path, name: &str) -> PathBuf {
-    session_file(&scratch.join(tauri_plugin_agent_tools::tools::spill::SUBAGENT_DIR), name)
+    session_file(
+        &scratch.join(tauri_plugin_agent_tools::tools::spill::SUBAGENT_DIR),
+        name,
+    )
 }
 
 /// `<dir>/<name>-session.jsonl`, for `dir` the scratch's validated `subagents/`.
@@ -295,7 +298,11 @@ mod tests {
     /// Bigger than any display cap (the TUI's is 64 KB), with a multibyte
     /// character on every byte offset, so a cut anywhere would show.
     fn big_result() -> String {
-        format!("{}\u{20ac}{}", "a".repeat(64 * 1024 - 1), "\u{e9}x".repeat(40 * 1024))
+        format!(
+            "{}\u{20ac}{}",
+            "a".repeat(64 * 1024 - 1),
+            "\u{e9}x".repeat(40 * 1024)
+        )
     }
 
     /// The wire history a resume would resend, with every field the model saw:
@@ -370,14 +377,20 @@ mod tests {
         r.finish(&Ok("answer".into()));
         let path = session_file(dir.path(), "w");
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.starts_with("{\"type\":\"session\",\"version\":1}\n"), "{text}");
+        assert!(
+            text.starts_with("{\"type\":\"session\",\"version\":1}\n"),
+            "{text}"
+        );
         let main_path = dir.path().join("t").join(session_log::SESSION_FILE);
         let mut main = SessionWriter::open(&main_path).unwrap();
         main.sync(&wire_history(), None).unwrap();
         let record: session_log::SessionRecord = session_log::load(&path).unwrap().record;
         assert_eq!(record.meta.unwrap().output.as_deref(), Some("answer"));
         assert_eq!(session_log::load(&main_path).unwrap().record.meta, None);
-        assert!(lock_released(&path), "a closed recorder lets go of the lock");
+        assert!(
+            lock_released(&path),
+            "a closed recorder lets go of the lock"
+        );
     }
 
     fn lock_released(path: &Path) -> bool {
@@ -502,7 +515,10 @@ mod tests {
         first.finish(&Ok("old".into()));
         let second = Recorder::start(dir.path(), "w", "sub-w-2", "two");
         let record = read(dir.path(), "w");
-        assert!(record.messages.is_empty() && record.display.is_empty(), "{record:?}");
+        assert!(
+            record.messages.is_empty() && record.display.is_empty(),
+            "{record:?}"
+        );
         assert_eq!(record.meta.unwrap().run_id, "sub-w-2");
         drop(second);
     }

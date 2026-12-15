@@ -155,7 +155,9 @@ fn read_capped(reader: impl Read, cap: u64) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     reader.take(cap + 1).read_to_end(&mut bytes)?;
     if bytes.len() as u64 > cap {
-        return Err(Error::TooLarge(format!("the tarball is larger than {cap} bytes")));
+        return Err(Error::TooLarge(format!(
+            "the tarball is larger than {cap} bytes"
+        )));
     }
     Ok(bytes)
 }
@@ -300,18 +302,16 @@ pub fn stage_tarball(
         }),
         permission_diff,
     };
-    slot.fill(
-        Stage {
-            id: stage_id,
-            dir,
-            manifest,
-            sha512,
-            source,
-            integrity_checked: trust.integrity_checked,
-            verified: trust.verified,
-            entry_sha512,
-        },
-    );
+    slot.fill(Stage {
+        id: stage_id,
+        dir,
+        manifest,
+        sha512,
+        source,
+        integrity_checked: trust.integrity_checked,
+        verified: trust.verified,
+        entry_sha512,
+    });
     Ok(staged)
 }
 
@@ -345,7 +345,10 @@ fn take_stage(state: &ExtensionsState, stage_id: &str) -> Result<Stage> {
     if !matches!(stages.get(stage_id), Some(Some(_))) {
         return Err(no_stage(stage_id));
     }
-    stages.remove(stage_id).flatten().ok_or_else(|| no_stage(stage_id))
+    stages
+        .remove(stage_id)
+        .flatten()
+        .ok_or_else(|| no_stage(stage_id))
 }
 
 /// Deletes a stage and its files.

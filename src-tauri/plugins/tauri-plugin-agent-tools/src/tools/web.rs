@@ -47,7 +47,12 @@ fn exa_api_key() -> Option<String> {
 fn backend(config: Option<&WebSearchConfig>) -> Result<Box<dyn SearchProvider>, String> {
     let mut config = config.cloned().unwrap_or_default();
     let is_exa = provider_meta(config.provider.as_deref()).is_some_and(|m| m.id == "exa");
-    if is_exa && !config.api_key.as_deref().is_some_and(|k| !k.trim().is_empty()) {
+    if is_exa
+        && !config
+            .api_key
+            .as_deref()
+            .is_some_and(|k| !k.trim().is_empty())
+    {
         config.api_key = exa_api_key();
     }
     config.create().map_err(|e| format!("ERROR: {e}"))
@@ -139,13 +144,17 @@ mod tests {
     #[tokio::test]
     async fn web_search_requires_query() {
         assert!(web_search(&json!({}), None).await.starts_with("ERROR"));
-        assert!(web_search(&json!({"query": "   "}), None).await.starts_with("ERROR"));
+        assert!(web_search(&json!({"query": "   "}), None)
+            .await
+            .starts_with("ERROR"));
     }
 
     #[tokio::test]
     async fn web_fetch_validates_url() {
         assert!(web_fetch(&json!({}), None).await.starts_with("ERROR"));
-        assert!(web_fetch(&json!({"url": "ftp://x"}), None).await.starts_with("ERROR"));
+        assert!(web_fetch(&json!({"url": "ftp://x"}), None)
+            .await
+            .starts_with("ERROR"));
     }
 
     /// A configured backend that cannot be built (a keyed provider with no
@@ -158,13 +167,19 @@ mod tests {
             ..Default::default()
         };
         let out = web_search(&json!({"query": "q"}), Some(&tavily)).await;
-        assert!(out.starts_with("ERROR") && out.contains("Tavily"), "got: {out}");
+        assert!(
+            out.starts_with("ERROR") && out.contains("Tavily"),
+            "got: {out}"
+        );
         let searx = WebSearchConfig {
             provider: Some("searxng".into()),
             ..Default::default()
         };
         let out = web_fetch(&json!({"url": "https://x.example"}), Some(&searx)).await;
-        assert!(out.starts_with("ERROR") && out.contains("SearXNG"), "got: {out}");
+        assert!(
+            out.starts_with("ERROR") && out.contains("SearXNG"),
+            "got: {out}"
+        );
     }
 
     #[test]

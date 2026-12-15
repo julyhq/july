@@ -29,10 +29,7 @@ pub fn read_gguf_metadata<R: Read + Seek>(reader: R) -> io::Result<GgufMetadata>
 /// Only the first split of a sharded model is read, so a tensor living in a
 /// later shard is reported absent -- the same limit upstream's
 /// `common_speculative_types_from_gguf` documents.
-pub fn find_gguf_tensors<R: Read + Seek>(
-    reader: R,
-    wanted: &[String],
-) -> io::Result<Vec<String>> {
+pub fn find_gguf_tensors<R: Read + Seek>(reader: R, wanted: &[String]) -> io::Result<Vec<String>> {
     if wanted.is_empty() {
         return Ok(Vec::new());
     }
@@ -275,16 +272,11 @@ mod tests {
     /// Hand-assembled because the point is to pin the byte layout the reader
     /// walks; a fixture file would hide it.
     fn gguf(version: u32, kv: &[(&str, &str)], tensors: &[(&str, &[u64])]) -> Vec<u8> {
-        let typed: Vec<(&str, &[u64], u32)> =
-            tensors.iter().map(|(n, d)| (*n, *d, 0u32)).collect();
+        let typed: Vec<(&str, &[u64], u32)> = tensors.iter().map(|(n, d)| (*n, *d, 0u32)).collect();
         gguf_typed(version, kv, &typed)
     }
 
-    fn gguf_typed(
-        version: u32,
-        kv: &[(&str, &str)],
-        tensors: &[(&str, &[u64], u32)],
-    ) -> Vec<u8> {
+    fn gguf_typed(version: u32, kv: &[(&str, &str)], tensors: &[(&str, &[u64], u32)]) -> Vec<u8> {
         let mut b = Vec::new();
         b.extend_from_slice(b"GGUF");
         b.write_u32::<LittleEndian>(version).unwrap();
@@ -297,7 +289,8 @@ mod tests {
         };
         for (k, v) in kv {
             string(&mut b, k);
-            b.write_u32::<LittleEndian>(GgufValueType::String as u32).unwrap();
+            b.write_u32::<LittleEndian>(GgufValueType::String as u32)
+                .unwrap();
             string(&mut b, v);
         }
         for (name, dims, type_id) in tensors {
@@ -318,12 +311,18 @@ mod tests {
 
     #[test]
     fn metadata_still_reads_with_a_tensor_block_present() {
-        let bytes = gguf(3, &[("general.architecture", "dflash")], &[("markov_w1.weight", &[4, 8])]);
+        let bytes = gguf(
+            3,
+            &[("general.architecture", "dflash")],
+            &[("markov_w1.weight", &[4, 8])],
+        );
         let meta = read_gguf_metadata(Cursor::new(bytes)).expect("metadata");
         assert_eq!(meta.version, 3);
         assert_eq!(meta.tensor_count, 1);
         assert_eq!(
-            meta.metadata.get("general.architecture").map(String::as_str),
+            meta.metadata
+                .get("general.architecture")
+                .map(String::as_str),
             Some("dflash")
         );
     }

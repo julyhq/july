@@ -14,7 +14,9 @@ use tauri_plugin_llamacpp::engine::worker::{self, WorkerError};
 const MODEL_ID: &str = "smoke-model";
 
 fn model_path() -> Option<String> {
-    std::env::var("JAN_TEST_GGUF").ok().filter(|p| !p.is_empty())
+    std::env::var("JAN_TEST_GGUF")
+        .ok()
+        .filter(|p| !p.is_empty())
 }
 
 /// Cargo builds the bin for us and hands over its path.

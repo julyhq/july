@@ -15,13 +15,27 @@ fn model_path() -> Option<String> {
     // model fails with no backend registered at all. Called from here because
     // it gates every test in the file and is idempotent.
     tauri_plugin_llamacpp::engine::load_backend_modules();
-    std::env::var("JAN_TEST_GGUF").ok().filter(|p| !p.is_empty())
+    std::env::var("JAN_TEST_GGUF")
+        .ok()
+        .filter(|p| !p.is_empty())
 }
 
 fn start(model: &str) -> Engine {
     let args: Vec<String> = [
-        "llama-server", "-m", model, "-c", "2048", "-ngl", "0",
-        "--no-warmup", "-t", "4", "-fit", "off", "-np", "1",
+        "llama-server",
+        "-m",
+        model,
+        "-c",
+        "2048",
+        "-ngl",
+        "0",
+        "--no-warmup",
+        "-t",
+        "4",
+        "-fit",
+        "off",
+        "-np",
+        "1",
     ]
     .iter()
     .map(|s| s.to_string())
@@ -343,8 +357,20 @@ fn a_load_reports_its_progress_through_the_state_callback() {
     let samples: Arc<Mutex<Vec<(String, f64)>>> = Arc::new(Mutex::new(Vec::new()));
     let sink = Arc::clone(&samples);
     let args: Vec<String> = [
-        "llama-server", "-m", &model, "-c", "2048", "-ngl", "0",
-        "--no-warmup", "-t", "4", "-fit", "off", "-np", "1",
+        "llama-server",
+        "-m",
+        &model,
+        "-c",
+        "2048",
+        "-ngl",
+        "0",
+        "--no-warmup",
+        "-t",
+        "4",
+        "-fit",
+        "off",
+        "-np",
+        "1",
     ]
     .iter()
     .map(|s| s.to_string())
@@ -363,7 +389,9 @@ fn a_load_reports_its_progress_through_the_state_callback() {
                     .and_then(|s| s.as_str())
                     .unwrap_or_default()
                     .to_string();
-                sink.lock().unwrap().push((format!("{state}:{stage}"), value));
+                sink.lock()
+                    .unwrap()
+                    .push((format!("{state}:{stage}"), value));
             }
         })),
     )
@@ -379,7 +407,8 @@ fn a_load_reports_its_progress_through_the_state_callback() {
     // 200ms throttle drops in between.
     assert_eq!(seen.first().map(|(_, v)| *v), Some(0.0), "{seen:?}");
     assert!(
-        seen.iter().any(|(s, v)| *v >= 1.0 && s == "loading:text_model"),
+        seen.iter()
+            .any(|(s, v)| *v >= 1.0 && s == "loading:text_model"),
         "the text model never reported completion: {seen:?}"
     );
 

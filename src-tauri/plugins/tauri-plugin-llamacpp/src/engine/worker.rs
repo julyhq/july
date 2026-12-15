@@ -354,7 +354,9 @@ fn remember_stderr_line(tail: &StderrTail, line: &str) {
 }
 
 fn stderr_lines(tail: &StderrTail) -> Vec<String> {
-    tail.lock().map(|t| t.iter().cloned().collect()).unwrap_or_default()
+    tail.lock()
+        .map(|t| t.iter().cloned().collect())
+        .unwrap_or_default()
 }
 
 /// How a worker that is no longer running ended, for the error the user sees.
@@ -404,8 +406,6 @@ pub const API_KEY_ENV: &str = "JAN_LLAMA_API_KEY";
 /// Generous because unwinding runs `jan_llama_engine_stop` per resident model,
 /// which terminates each `server_queue` loop and frees the model.
 const SHUTDOWN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
-
-
 
 /// A client for the worker's loopback port, with proxies switched off.
 ///
@@ -708,7 +708,10 @@ impl WorkerHandle {
 
     /// The backend modules the worker loaded, as ggml announced them.
     pub fn backends(&self) -> Vec<String> {
-        self.log.lock().map(|l| l.backends.clone()).unwrap_or_default()
+        self.log
+            .lock()
+            .map(|l| l.backends.clone())
+            .unwrap_or_default()
     }
 
     /// The latest fit-failure line, if one was printed after `mark`.
@@ -1087,7 +1090,9 @@ pub(crate) mod tests {
     fn a_metal_status_line_with_a_non_memory_detail_stays_a_backend_fault() {
         let mut r = FaultReader::default();
         r.feed("ggml_metal_synchronize: error: command buffer 0 failed with status 5");
-        let out = r.feed("error: Caused GPU Timeout Error (00000002:kIOGPUCommandBufferCallbackErrorTimeout)");
+        let out = r.feed(
+            "error: Caused GPU Timeout Error (00000002:kIOGPUCommandBufferCallbackErrorTimeout)",
+        );
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].0, RuntimeFault::Backend);
         assert!(out[0].1.contains("Timeout"), "{:?}", out[0].1);
@@ -1186,7 +1191,10 @@ pub(crate) mod tests {
                 port: 39271,
                 pid: 1234,
                 models: vec!["a".into(), "b".into()],
-                cuda_toolkit: Some(CudaVersion { major: 13, minor: 2 }),
+                cuda_toolkit: Some(CudaVersion {
+                    major: 13,
+                    minor: 2
+                }),
                 devices: None,
             }
         );
@@ -1231,7 +1239,10 @@ pub(crate) mod tests {
         .unwrap();
         assert_eq!(
             hs.devices,
-            Some(vec![id_name("CUDA0", "RTX 4060"), id_name("Vulkan1", "UHD")])
+            Some(vec![
+                id_name("CUDA0", "RTX 4060"),
+                id_name("Vulkan1", "UHD")
+            ])
         );
     }
 
@@ -1380,7 +1391,10 @@ pub(crate) mod tests {
     fn the_log_since_a_mark_holds_only_what_came_after_it() {
         let log = WorkerLog::default();
         record_log_line(&log, "before");
-        let mark = FitMark { fit: 0, log: log.lock().unwrap().total };
+        let mark = FitMark {
+            fit: 0,
+            log: log.lock().unwrap().total,
+        };
         record_log_line(&log, "during 1");
         record_log_line(&log, "during 2");
         let buf = log.lock().unwrap();
@@ -1392,7 +1406,10 @@ pub(crate) mod tests {
     #[test]
     fn the_log_is_bounded_and_backends_survive_eviction() {
         let log = WorkerLog::default();
-        record_log_line(&log, "load_backend: loaded CUDA backend from /home/u/jan/libggml-cuda.so");
+        record_log_line(
+            &log,
+            "load_backend: loaded CUDA backend from /home/u/jan/libggml-cuda.so",
+        );
         for i in 0..(WORKER_LOG_LINES + 50) {
             record_log_line(&log, &format!("line {i}"));
         }
@@ -1404,11 +1421,16 @@ pub(crate) mod tests {
     #[test]
     fn a_backend_line_drops_the_local_directory() {
         assert_eq!(
-            parse_backend_line(r"load_backend: loaded Vulkan backend from C:\Users\bob\jan\ggml-vulkan.dll")
-                .as_deref(),
+            parse_backend_line(
+                r"load_backend: loaded Vulkan backend from C:\Users\bob\jan\ggml-vulkan.dll"
+            )
+            .as_deref(),
             Some("Vulkan (ggml-vulkan.dll)")
         );
-        assert_eq!(parse_backend_line("ggml_vulkan: Found 1 Vulkan devices"), None);
+        assert_eq!(
+            parse_backend_line("ggml_vulkan: Found 1 Vulkan devices"),
+            None
+        );
     }
 
     #[cfg(unix)]
@@ -1432,7 +1454,10 @@ pub(crate) mod tests {
                 format!("killed by {name}")
             );
         }
-        assert_eq!(describe_exit(&ExitStatus::from_raw(100)), "killed by signal 100");
+        assert_eq!(
+            describe_exit(&ExitStatus::from_raw(100)),
+            "killed by signal 100"
+        );
     }
 
     #[cfg(windows)]
@@ -1462,7 +1487,18 @@ pub(crate) mod tests {
     #[cfg(unix)]
     pub(crate) async fn spawn_script(exe: &Path) -> Result<WorkerHandle, WorkerError> {
         for _ in 0..50 {
-            match spawn(exe, Path::new("/tmp/x.ini"), 0, "k", 1, 0, HashMap::new(), None).await {
+            match spawn(
+                exe,
+                Path::new("/tmp/x.ini"),
+                0,
+                "k",
+                1,
+                0,
+                HashMap::new(),
+                None,
+            )
+            .await
+            {
                 Err(WorkerError::Spawn(m)) if m.contains("os error 26") => {
                     tokio::time::sleep(Duration::from_millis(20)).await;
                 }
@@ -1500,9 +1536,18 @@ pub(crate) mod tests {
             .map(Path::new)
             .find(|p| p.is_file());
         let Some(exe) = exe else { return };
-        let err = spawn(exe, Path::new("/tmp/x.ini"), 0, "k", 1, 0, HashMap::new(), None)
-            .await
-            .expect_err("a silent exit must fail");
+        let err = spawn(
+            exe,
+            Path::new("/tmp/x.ini"),
+            0,
+            "k",
+            1,
+            0,
+            HashMap::new(),
+            None,
+        )
+        .await
+        .expect_err("a silent exit must fail");
         assert!(matches!(err, WorkerError::Handshake(_)), "got {err:?}");
     }
 }

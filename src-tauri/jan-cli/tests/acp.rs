@@ -151,12 +151,24 @@ impl Scratch {
     fn configure(&self, base_url: &str) {
         let out = self
             .command(&[
-                "config", "set", "--provider", "stub", "--api-key", "test-key", "--base-url",
-                base_url, "--model", "stub-model",
+                "config",
+                "set",
+                "--provider",
+                "stub",
+                "--api-key",
+                "test-key",
+                "--base-url",
+                base_url,
+                "--model",
+                "stub-model",
             ])
             .output()
             .expect("run `jan config set`");
-        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
     }
 
     fn open(&self) -> Acp {
@@ -172,7 +184,12 @@ impl Scratch {
             .expect("spawn `jan acp`");
         let input = child.stdin.take();
         let output = BufReader::new(child.stdout.take().expect("stdout"));
-        Acp { child, input, output, next: 1 }
+        Acp {
+            child,
+            input,
+            output,
+            next: 1,
+        }
     }
 }
 
@@ -199,7 +216,10 @@ impl Acp {
     /// Every stdout line must be a JSON-RPC 2.0 frame.
     fn read(&mut self) -> Value {
         let mut line = String::new();
-        assert!(self.output.read_line(&mut line).unwrap() > 0, "the channel closed");
+        assert!(
+            self.output.read_line(&mut line).unwrap() > 0,
+            "the channel closed"
+        );
         let frame: Value = serde_json::from_str(&line)
             .unwrap_or_else(|e| panic!("non-protocol bytes on stdout ({e}): {line:?}"));
         assert_eq!(frame["jsonrpc"], "2.0", "{frame}");
@@ -244,7 +264,10 @@ impl Acp {
 
     fn new_session(&mut self, cwd: &std::path::Path) -> String {
         let (reply, _) = self.call("session/new", json!({"cwd":cwd,"mcpServers":[]}), None);
-        reply["result"]["sessionId"].as_str().unwrap_or_else(|| panic!("{reply}")).to_string()
+        reply["result"]["sessionId"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{reply}"))
+            .to_string()
     }
 
     fn close(mut self) {
@@ -273,7 +296,9 @@ fn thread_ids(dir: &std::path::Path) -> Vec<String> {
 fn updates<'a>(frames: &'a [Value], tag: &str) -> Vec<&'a Value> {
     frames
         .iter()
-        .filter(|f| f["method"] == "session/update" && f["params"]["update"]["sessionUpdate"] == tag)
+        .filter(|f| {
+            f["method"] == "session/update" && f["params"]["update"]["sessionUpdate"] == tag
+        })
         .map(|f| &f["params"]["update"])
         .collect()
 }
@@ -281,12 +306,22 @@ fn updates<'a>(frames: &'a [Value], tag: &str) -> Vec<&'a Value> {
 #[test]
 fn acp_is_refused_without_the_experimental_opt_in() {
     let scratch = Scratch::new("gate");
-    let out = scratch.command(&["acp"]).stdin(Stdio::null()).output().expect("run `jan acp`");
+    let out = scratch
+        .command(&["acp"])
+        .stdin(Stdio::null())
+        .output()
+        .expect("run `jan acp`");
     assert_eq!(out.status.code(), Some(2));
     assert!(out.stdout.is_empty(), "nothing on the protocol channel");
     assert!(String::from_utf8_lossy(&out.stderr).contains("JAN_EXPERIMENTAL_ACP"));
-    let help = scratch.command(&["--help"]).output().expect("run `jan --help`");
-    assert!(!String::from_utf8_lossy(&help.stdout).contains("acp"), "hidden from help");
+    let help = scratch
+        .command(&["--help"])
+        .output()
+        .expect("run `jan --help`");
+    assert!(
+        !String::from_utf8_lossy(&help.stdout).contains("acp"),
+        "hidden from help"
+    );
 }
 
 #[test]
@@ -328,8 +363,14 @@ fn a_prompt_streams_updates_and_a_gated_write_asks_the_client() {
     assert_eq!(reply["result"]["stopReason"], "end_turn", "{reply}");
     assert!(!updates(&frames, "tool_call").is_empty(), "{frames:?}");
     let done = updates(&frames, "tool_call_update");
-    assert!(done.iter().any(|u| u["status"] == "completed"), "{frames:?}");
-    assert_eq!(std::fs::read_to_string(project.join("note.txt")).unwrap(), "hello");
+    assert!(
+        done.iter().any(|u| u["status"] == "completed"),
+        "{frames:?}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(project.join("note.txt")).unwrap(),
+        "hello"
+    );
 
     // Rejected: the same gate refuses the call, and nothing is written.
     std::fs::remove_file(project.join("note.txt")).unwrap();
@@ -339,7 +380,10 @@ fn a_prompt_streams_updates_and_a_gated_write_asks_the_client() {
         Some("reject_once"),
     );
     assert_eq!(reply["result"]["stopReason"], "end_turn", "{reply}");
-    assert!(!project.join("note.txt").exists(), "a rejected write must not run");
+    assert!(
+        !project.join("note.txt").exists(),
+        "a rejected write must not run"
+    );
     assert!(!updates(&frames, "tool_call_update").is_empty());
     acp.close();
 
@@ -384,14 +428,30 @@ fn load_replays_a_thread_another_surface_saved() {
     let project = scratch.project();
     std::fs::write(project.join("a.txt"), "alpha").unwrap();
     let out = scratch
-        .command(&["cli", "agent", "run", "--project", project.to_str().unwrap(), "--output-format", "json", "read a.txt"])
+        .command(&[
+            "cli",
+            "agent",
+            "run",
+            "--project",
+            project.to_str().unwrap(),
+            "--output-format",
+            "json",
+            "read a.txt",
+        ])
         .output()
         .expect("run `jan cli agent run`");
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let report: Value = serde_json::from_slice(&out.stdout).expect("the json result");
     // The report abbreviates the id for a person; the store holds it whole,
     // and that is what a client that remembers a session holds.
-    let short = report["session_id"].as_str().unwrap_or_else(|| panic!("{report}")).to_string();
+    let short = report["session_id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{report}"))
+        .to_string();
     let sid = thread_ids(&scratch.root)
         .into_iter()
         .find(|id| id.starts_with(&short))
@@ -399,7 +459,11 @@ fn load_replays_a_thread_another_surface_saved() {
 
     let mut acp = scratch.open();
     acp.initialize();
-    let (reply, frames) = acp.call("session/load", json!({"sessionId":sid,"cwd":project,"mcpServers":[]}), None);
+    let (reply, frames) = acp.call(
+        "session/load",
+        json!({"sessionId":sid,"cwd":project,"mcpServers":[]}),
+        None,
+    );
     assert!(reply.get("error").is_none(), "{reply}");
     let users: Vec<&str> = updates(&frames, "user_message_chunk")
         .iter()
@@ -410,9 +474,19 @@ fn load_replays_a_thread_another_surface_saved() {
     assert_eq!(calls.len(), 1, "{frames:?}");
     assert_eq!(calls[0]["toolCallId"], "call-r");
     let results = updates(&frames, "tool_call_update");
-    assert!(results[0]["content"][0]["content"]["text"].as_str().unwrap().contains("alpha"), "{frames:?}");
+    assert!(
+        results[0]["content"][0]["content"]["text"]
+            .as_str()
+            .unwrap()
+            .contains("alpha"),
+        "{frames:?}"
+    );
 
-    let (reply, _) = acp.call("session/prompt", json!({"sessionId":sid,"prompt":[{"type":"text","text":"go on"}]}), None);
+    let (reply, _) = acp.call(
+        "session/prompt",
+        json!({"sessionId":sid,"prompt":[{"type":"text","text":"go on"}]}),
+        None,
+    );
     assert_eq!(reply["result"]["stopReason"], "end_turn", "{reply}");
     acp.close();
 }
@@ -423,12 +497,18 @@ fn load_replays_a_thread_another_surface_saved() {
 #[test]
 fn cancel_during_a_pending_tool_call_neither_runs_it_nor_breaks_the_session() {
     let scratch = Scratch::new("cancel-tool");
-    scratch.configure(&stub_provider(vec![Some(write_call()), Some(prose("after"))]));
+    scratch.configure(&stub_provider(vec![
+        Some(write_call()),
+        Some(prose("after")),
+    ]));
     let project = scratch.project();
     let mut acp = scratch.open();
     acp.initialize();
     let sid = acp.new_session(&project);
-    let id = acp.request("session/prompt", json!({"sessionId":sid,"prompt":[{"type":"text","text":"write"}]}));
+    let id = acp.request(
+        "session/prompt",
+        json!({"sessionId":sid,"prompt":[{"type":"text","text":"write"}]}),
+    );
     // Wait for the gate prompt, then cancel instead of answering it.
     loop {
         let frame = acp.read();
@@ -444,9 +524,16 @@ fn cancel_during_a_pending_tool_call_neither_runs_it_nor_breaks_the_session() {
             break;
         }
     }
-    assert!(!project.join("note.txt").exists(), "a cancelled call must not run");
+    assert!(
+        !project.join("note.txt").exists(),
+        "a cancelled call must not run"
+    );
 
-    let (reply, frames) = acp.call("session/prompt", json!({"sessionId":sid,"prompt":[{"type":"text","text":"again"}]}), None);
+    let (reply, frames) = acp.call(
+        "session/prompt",
+        json!({"sessionId":sid,"prompt":[{"type":"text","text":"again"}]}),
+        None,
+    );
     assert_eq!(reply["result"]["stopReason"], "end_turn", "{reply}");
     let text: String = updates(&frames, "agent_message_chunk")
         .iter()
@@ -465,7 +552,10 @@ fn cancel_ends_an_in_flight_prompt_as_cancelled() {
     let mut acp = scratch.open();
     acp.initialize();
     let sid = acp.new_session(&project);
-    let id = acp.request("session/prompt", json!({"sessionId":sid,"prompt":[{"type":"text","text":"hang"}]}));
+    let id = acp.request(
+        "session/prompt",
+        json!({"sessionId":sid,"prompt":[{"type":"text","text":"hang"}]}),
+    );
     std::thread::sleep(Duration::from_millis(500));
     acp.send(json!({"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId":sid}}));
     loop {

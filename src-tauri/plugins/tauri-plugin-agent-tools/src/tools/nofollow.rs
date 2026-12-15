@@ -315,8 +315,8 @@ mod tests {
 
     fn dir() -> PathBuf {
         let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-        let d = std::env::temp_dir()
-            .join(format!("jan_nofollow_test_{}_{}", std::process::id(), n));
+        let d =
+            std::env::temp_dir().join(format!("jan_nofollow_test_{}_{}", std::process::id(), n));
         std::fs::create_dir_all(&d).unwrap();
         // Unix: macOS's temp dir sits behind the `/var -> /private/var` link,
         // which the walk would rightly refuse. Windows: keep the plain

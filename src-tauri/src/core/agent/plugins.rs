@@ -192,9 +192,7 @@ impl Manifest {
 /// key, so it must not contain path separators or control characters).
 fn is_env_name(name: &str) -> bool {
     !name.is_empty()
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
         && !name.chars().next().unwrap().is_ascii_digit()
 }
 
@@ -244,7 +242,9 @@ pub(crate) fn installed(root: &Path) -> Vec<InstalledPlugin> {
 pub(crate) fn find_installed(root: &Path, query: &str) -> Option<(String, InstalledPlugin)> {
     let query = skills::safe_stem(query).ok()?;
     let mut entries = installed_entries(root);
-    let index = entries.iter().position(|(directory, _)| directory == &query)
+    let index = entries
+        .iter()
+        .position(|(directory, _)| directory == &query)
         .or_else(|| entries.iter().position(|(_, plugin)| plugin.name == query))?;
     Some(entries.swap_remove(index))
 }
@@ -264,10 +264,7 @@ fn plugin_env_path(dir: &Path, plugin: &str) -> Result<PathBuf, String> {
 
 /// The stored env values for one plugin, resolved against the real plugin-env
 /// store directory. Missing or malformed file -> empty.
-fn stored_plugin_env_in(
-    dir: &Path,
-    plugin: &str,
-) -> std::collections::BTreeMap<String, String> {
+fn stored_plugin_env_in(dir: &Path, plugin: &str) -> std::collections::BTreeMap<String, String> {
     plugin_env_path(dir, plugin)
         .ok()
         .and_then(|p| std::fs::read_to_string(p).ok())
@@ -293,25 +290,26 @@ pub(crate) fn save_plugin_env_in(
         return Err(format!("invalid environment variable name '{key}'"));
     }
     if tauri_plugin_agent_tools::tools::proc::is_reserved_env_key(key) {
-        return Err(format!("'{key}' is reserved by the sandbox and cannot be set for a plugin"));
+        return Err(format!(
+            "'{key}' is reserved by the sandbox and cannot be set for a plugin"
+        ));
     }
     let path = plugin_env_path(dir, plugin)?;
-    let mut values: std::collections::BTreeMap<String, String> = match
-        std::fs::read_to_string(&path)
-    {
-        Ok(raw) => match toml::from_str(&raw) {
-            Ok(v) => v,
-            // Refuse to merge into a file we cannot parse: saving would
-            // silently destroy the other stored keys for this plugin.
-            Err(_) => {
-                return Err(format!(
-                    "stored env file {} is malformed - delete it and re-run setup",
-                    path.display()
-                ))
-            }
-        },
-        Err(_) => Default::default(),
-    };
+    let mut values: std::collections::BTreeMap<String, String> =
+        match std::fs::read_to_string(&path) {
+            Ok(raw) => match toml::from_str(&raw) {
+                Ok(v) => v,
+                // Refuse to merge into a file we cannot parse: saving would
+                // silently destroy the other stored keys for this plugin.
+                Err(_) => {
+                    return Err(format!(
+                        "stored env file {} is malformed - delete it and re-run setup",
+                        path.display()
+                    ))
+                }
+            },
+            Err(_) => Default::default(),
+        };
     values.insert(key.to_string(), value.to_string());
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("could not create {parent:?}: {e}"))?;
@@ -484,7 +482,8 @@ fn read_mcp_declarations(
         Ok(raw) => {
             let mut document: serde_json::Value = serde_json::from_str(&raw)
                 .map_err(|_| format!("invalid MCP JSON in {}", path.display()))?;
-            let entries = document.get_mut("mcpServers")
+            let entries = document
+                .get_mut("mcpServers")
                 .map(serde_json::Value::take)
                 .unwrap_or(document);
             let entries: std::collections::BTreeMap<String, serde_json::Value> =
@@ -537,14 +536,18 @@ fn resolved_mcp_servers(
                 let mut rest = original.as_str();
                 while let Some(start) = rest.find("${") {
                     text.push_str(&rest[..start]);
-                    let end = rest[start + 2..].find('}')
-                        .ok_or("unterminated variable in plugin MCP configuration")? + start + 2;
+                    let end = rest[start + 2..]
+                        .find('}')
+                        .ok_or("unterminated variable in plugin MCP configuration")?
+                        + start
+                        + 2;
                     let var = &rest[start + 2..end];
                     if var == "CLAUDE_PLUGIN_ROOT" {
                         text.push_str(&dir.to_string_lossy());
                     } else {
-                        let value = stored.get(var).filter(|v| !v.is_empty())
-                            .ok_or_else(|| format!("missing plugin key '{var}' - complete plugin setup first"))?;
+                        let value = stored.get(var).filter(|v| !v.is_empty()).ok_or_else(|| {
+                            format!("missing plugin key '{var}' - complete plugin setup first")
+                        })?;
                         text.push_str(value);
                     }
                     rest = &rest[end + 1..];
@@ -569,13 +572,20 @@ fn resolved_mcp_servers(
     let declarations = read_mcp_declarations(dir, metadata.mcp_servers)?;
     let mut out = Vec::new();
     for (name, mut config) in declarations {
-        let fields = config.as_object_mut()
+        let fields = config
+            .as_object_mut()
             .ok_or_else(|| format!("MCP server '{name}' must be an object"))?;
         // Claude permits URL-only remote entries and omitted stdio args.
-        let transport = if fields.contains_key("url") { "http" } else { "stdio" };
+        let transport = if fields.contains_key("url") {
+            "http"
+        } else {
+            "stdio"
+        };
         fields.entry("type").or_insert_with(|| transport.into());
         if fields.get("type").and_then(serde_json::Value::as_str) == Some("stdio") {
-            fields.entry("args").or_insert_with(|| serde_json::json!([]));
+            fields
+                .entry("args")
+                .or_insert_with(|| serde_json::json!([]));
         }
         expand(&mut config, dir, stored)?;
         out.push((name, config));
@@ -681,11 +691,7 @@ fn find_plugin_dirs(root: &Path) -> Vec<PathBuf> {
             if !is_dir {
                 continue;
             }
-            if entry
-                .file_name()
-                .to_string_lossy()
-                .starts_with('.')
-            {
+            if entry.file_name().to_string_lossy().starts_with('.') {
                 continue;
             }
             if plugin_has_content(&path) {
@@ -714,8 +720,12 @@ fn prompt_multi_choice(
     input: &mut dyn io::BufRead,
 ) -> Result<Vec<usize>, String> {
     let mut stdout = io::stdout().lock();
-    writeln!(stdout, "'{url}' is a plugin collection ({n} plugins):", n = paths.len())
-        .map_err(|e| format!("ERROR: {e}"))?;
+    writeln!(
+        stdout,
+        "'{url}' is a plugin collection ({n} plugins):",
+        n = paths.len()
+    )
+    .map_err(|e| format!("ERROR: {e}"))?;
     let width = paths.len().to_string().len();
     for (i, (path, inst)) in paths.iter().zip(already).enumerate() {
         let mark = if *inst { "  [installed]" } else { "" };
@@ -997,10 +1007,7 @@ fn install_git(
         };
         for idx in picked {
             let dir = candidates[idx].clone();
-            let fallback = dir
-                .file_name()
-                .and_then(|n| n.to_str())
-                .map(str::to_string);
+            let fallback = dir.file_name().and_then(|n| n.to_str()).map(str::to_string);
             targets.push((dir, fallback, true));
         }
     }
@@ -1075,7 +1082,11 @@ fn install_payload_dir(
     let name = match (manifest.name.as_deref(), fallback_name) {
         (Some(name), _) if !name.is_empty() => name.to_string(),
         (_, Some(dir)) => dir.to_string(),
-        _ => return Err(format!("ERROR: cannot determine plugin name from '{source_url}'")),
+        _ => {
+            return Err(format!(
+                "ERROR: cannot determine plugin name from '{source_url}'"
+            ))
+        }
     };
     let stem = match skills::safe_stem(&name) {
         Ok(stem) if stem == name => stem,
@@ -1178,10 +1189,7 @@ pub(crate) async fn install_interactive(
 /// one nested plugin) installs directly, so it's already done.
 // (cli-only)
 #[cfg(feature = "cli")]
-pub(crate) async fn list_collection(
-    root: &Path,
-    spec: &str,
-) -> Result<GitInstall, String> {
+pub(crate) async fn list_collection(root: &Path, spec: &str) -> Result<GitInstall, String> {
     install_with(root, spec, CollectionChoice::List).await
 }
 
@@ -1565,10 +1573,8 @@ mod tests {
     /// is its own plugin. Multiple children -> an actionable error naming them.
     #[tokio::test]
     async fn install_collection_lists_plugin_choices() {
-        let repo = std::env::temp_dir().join(format!(
-            "jan_plugin_collection_{}",
-            std::process::id()
-        ));
+        let repo =
+            std::env::temp_dir().join(format!("jan_plugin_collection_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&repo);
         for name in ["alpha", "beta"] {
             let d = repo.join(name).join("skills").join("prepare");
@@ -1616,15 +1622,16 @@ mod tests {
     /// A collection with a single plugin child auto-installs that one.
     #[tokio::test]
     async fn install_collection_with_single_plugin_installs_it() {
-        let repo = std::env::temp_dir().join(format!(
-            "jan_plugin_singleton_{}",
-            std::process::id()
-        ));
+        let repo =
+            std::env::temp_dir().join(format!("jan_plugin_singleton_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&repo);
         let d = repo.join("only").join("skills").join("prepare");
         std::fs::create_dir_all(&d).unwrap();
-        std::fs::write(d.join("SKILL.md"), "---\ndescription: only\n---\n\n# only\n\nBody.\n")
-            .unwrap();
+        std::fs::write(
+            d.join("SKILL.md"),
+            "---\ndescription: only\n---\n\n# only\n\nBody.\n",
+        )
+        .unwrap();
         std::fs::write(
             repo.join("only").join("plugin.toml"),
             "name = \"only\"\ndescription = \"only\"\n",
@@ -1658,16 +1665,21 @@ mod tests {
     /// list of relative paths and installs nothing by default.
     #[tokio::test]
     async fn install_nested_collection_lists_plugin_choices() {
-        let repo = std::env::temp_dir().join(format!(
-            "jan_nested_collection_{}",
-            std::process::id()
-        ));
+        let repo =
+            std::env::temp_dir().join(format!("jan_nested_collection_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&repo);
         for name in ["alpha", "beta"] {
-            let d = repo.join("plugins").join(name).join("skills").join("prepare");
+            let d = repo
+                .join("plugins")
+                .join(name)
+                .join("skills")
+                .join("prepare");
             std::fs::create_dir_all(&d).unwrap();
-            std::fs::write(d.join("SKILL.md"), format!("---\ndescription: {name}\n---\n\n# {name}\n\nBody.\n"))
-                .unwrap();
+            std::fs::write(
+                d.join("SKILL.md"),
+                format!("---\ndescription: {name}\n---\n\n# {name}\n\nBody.\n"),
+            )
+            .unwrap();
             std::fs::write(
                 repo.join("plugins").join(name).join("plugin.toml"),
                 format!("name = \"{name}\"\ndescription = \"{name}\"\n"),
@@ -1696,7 +1708,10 @@ mod tests {
         let err = install(&root, &format!("file://{}", repo.display()))
             .await
             .unwrap_err();
-        assert!(err.contains("plugins/alpha") && err.contains("plugins/beta"), "{err}");
+        assert!(
+            err.contains("plugins/alpha") && err.contains("plugins/beta"),
+            "{err}"
+        );
         assert!(err.contains("external_plugins/gamma"), "{err}");
         assert!(err.contains("plugin collection"), "{err}");
         assert!(
@@ -1717,15 +1732,20 @@ mod tests {
     /// A nested collection with a single plugin auto-installs it.
     #[tokio::test]
     async fn install_nested_collection_with_single_plugin_installs_it() {
-        let repo = std::env::temp_dir().join(format!(
-            "jan_nested_singleton_{}",
-            std::process::id()
-        ));
+        let repo =
+            std::env::temp_dir().join(format!("jan_nested_singleton_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&repo);
-        let d = repo.join("plugins").join("only").join("skills").join("prepare");
+        let d = repo
+            .join("plugins")
+            .join("only")
+            .join("skills")
+            .join("prepare");
         std::fs::create_dir_all(&d).unwrap();
-        std::fs::write(d.join("SKILL.md"), "---\ndescription: only\n---\n\n# only\n\nBody.\n")
-            .unwrap();
+        std::fs::write(
+            d.join("SKILL.md"),
+            "---\ndescription: only\n---\n\n# only\n\nBody.\n",
+        )
+        .unwrap();
         std::fs::write(
             repo.join("plugins").join("only").join("plugin.toml"),
             "name = \"only\"\ndescription = \"only\"\n",
@@ -1733,7 +1753,15 @@ mod tests {
         .unwrap();
         git(&["init", repo.to_str().unwrap()]).unwrap();
         git(&["-C", repo.to_str().unwrap(), "add", "-A"]).unwrap();
-        git(&["-C", repo.to_str().unwrap(), "commit", "--no-gpg-sign", "-m", "nested singleton"]).unwrap();
+        git(&[
+            "-C",
+            repo.to_str().unwrap(),
+            "commit",
+            "--no-gpg-sign",
+            "-m",
+            "nested singleton",
+        ])
+        .unwrap();
 
         let root = unique_root("nestedsingleton1");
         let p = install(&root, &format!("file://{}", repo.display()))
@@ -1854,8 +1882,16 @@ mod tests {
 
         // A second payload claiming an installed name is skipped, not an error.
         let again = stage("alpha");
-        match install_payload_dir(&root, &plugins, &tmp, &again, true, Some("alpha"), "http://x")
-            .unwrap()
+        match install_payload_dir(
+            &root,
+            &plugins,
+            &tmp,
+            &again,
+            true,
+            Some("alpha"),
+            "http://x",
+        )
+        .unwrap()
         {
             PayloadOutcome::AlreadyInstalled(stem) => assert_eq!(stem, "alpha"),
             PayloadOutcome::Installed(p) => panic!("reinstalled {}", p.name),
@@ -1867,7 +1903,8 @@ mod tests {
     /// A local git repo fixture that is a collection of two plugins, `alpha`
     /// and `beta`, at its root.
     fn make_collection(tag: &str) -> PathBuf {
-        let repo = std::env::temp_dir().join(format!("jan_plugin_coll_{tag}_{}", std::process::id()));
+        let repo =
+            std::env::temp_dir().join(format!("jan_plugin_coll_{tag}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&repo);
         for name in ["alpha", "beta"] {
             let d = repo.join(name).join("skills").join("prepare");
@@ -1885,7 +1922,15 @@ mod tests {
         }
         git(&["init", repo.to_str().unwrap()]).unwrap();
         git(&["-C", repo.to_str().unwrap(), "add", "-A"]).unwrap();
-        git(&["-C", repo.to_str().unwrap(), "commit", "--no-gpg-sign", "-m", "collection"]).unwrap();
+        git(&[
+            "-C",
+            repo.to_str().unwrap(),
+            "commit",
+            "--no-gpg-sign",
+            "-m",
+            "collection",
+        ])
+        .unwrap();
         repo
     }
 
@@ -1915,7 +1960,9 @@ mod tests {
         }
         // Listing must not have installed or left anything behind.
         assert_eq!(
-            std::fs::read_dir(skills::plugins_dir(&root)).unwrap().count(),
+            std::fs::read_dir(skills::plugins_dir(&root))
+                .unwrap()
+                .count(),
             1,
             "only the pre-install should be present"
         );
@@ -1940,13 +1987,10 @@ mod tests {
         assert!(!skills::plugins_dir(&root).join("alpha").exists());
 
         // Re-selecting beta alongside alpha skips beta, installs alpha.
-        let installed = install_selected(
-            &root,
-            &spec,
-            vec!["alpha".to_string(), "beta".to_string()],
-        )
-        .await
-        .unwrap();
+        let installed =
+            install_selected(&root, &spec, vec!["alpha".to_string(), "beta".to_string()])
+                .await
+                .unwrap();
         assert_eq!(installed.len(), 1);
         assert_eq!(installed[0].name, "alpha");
 
@@ -1966,10 +2010,18 @@ mod tests {
         std::fs::create_dir_all(root.join("plugins").join("a")).unwrap();
         std::fs::create_dir_all(root.join("plugins").join("b")).unwrap();
         // Real plugin payloads at two levels.
-        std::fs::write(root.join("plugins").join("a").join("plugin.toml"), "name=\"a\"").unwrap();
+        std::fs::write(
+            root.join("plugins").join("a").join("plugin.toml"),
+            "name=\"a\"",
+        )
+        .unwrap();
         std::fs::create_dir_all(root.join("plugins").join("b").join("skills").join("s")).unwrap();
         std::fs::write(
-            root.join("plugins").join("b").join("skills").join("s").join("SKILL.md"),
+            root.join("plugins")
+                .join("b")
+                .join("skills")
+                .join("s")
+                .join("SKILL.md"),
             "# s\n",
         )
         .unwrap();
@@ -1997,7 +2049,10 @@ mod tests {
             .collect();
         assert!(names.contains(&"a".to_string()));
         assert!(names.contains(&"b".to_string()));
-        assert!(!names.contains(&"out".to_string()), "symlinked dir was followed: {names:?}");
+        assert!(
+            !names.contains(&"out".to_string()),
+            "symlinked dir was followed: {names:?}"
+        );
         assert_eq!(names.len(), 2, "unexpected dirs: {names:?}");
 
         let _ = std::fs::remove_dir_all(&root);
@@ -2108,13 +2163,22 @@ mod tests {
             std::collections::BTreeMap::from([("ACME_TOKEN".to_string(), String::new())])
         );
         assert!(resolved_mcp_servers(&root, &Default::default()).is_err());
-        let stored = std::collections::BTreeMap::from([
-            ("ACME_TOKEN".to_string(), "secret-${NOT_A_TEMPLATE}".to_string()),
-        ]);
-        let servers: std::collections::BTreeMap<_, _> =
-            resolved_mcp_servers(&root, &stored).unwrap().into_iter().collect();
-        assert_eq!(servers["remote"]["headers"]["Authorization"], "Bearer secret-${NOT_A_TEMPLATE}");
-        assert_eq!(servers["local"]["args"][0], format!("{}/server.js", root.display()));
+        let stored = std::collections::BTreeMap::from([(
+            "ACME_TOKEN".to_string(),
+            "secret-${NOT_A_TEMPLATE}".to_string(),
+        )]);
+        let servers: std::collections::BTreeMap<_, _> = resolved_mcp_servers(&root, &stored)
+            .unwrap()
+            .into_iter()
+            .collect();
+        assert_eq!(
+            servers["remote"]["headers"]["Authorization"],
+            "Bearer secret-${NOT_A_TEMPLATE}"
+        );
+        assert_eq!(
+            servers["local"]["args"][0],
+            format!("{}/server.js", root.display())
+        );
         std::fs::write(root.join(".mcp.json"), "{broken").unwrap();
         assert!(resolved_mcp_servers(&root, &stored).is_err());
         std::fs::remove_dir_all(root).unwrap();
@@ -2132,7 +2196,10 @@ mod tests {
 
         save_plugin_env_in(dir.path(), "acme", "ACME_TOKEN", "secret").unwrap();
 
-        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
         let values = stored_plugin_env_in(dir.path(), "acme");
         assert_eq!(values.get("OTHER_TOKEN").map(String::as_str), Some("keep"));
         assert_eq!(values.get("ACME_TOKEN").map(String::as_str), Some("secret"));
@@ -2155,19 +2222,28 @@ mod tests {
             std::fs::write(
                 plugin.join("plugin.toml"),
                 "[setup.env]\nJAN_PLUGIN_ISOLATION_TOKEN = \"\"\n",
-            ).unwrap();
+            )
+            .unwrap();
             let store = root.join("key-store");
             save_plugin_env_in(&store, "acme", "JAN_PLUGIN_ISOLATION_TOKEN", value).unwrap();
             sync_env_registry_in(root, &store);
         }
         // Both projects are registered before either launches a shell.
         for (root, expected) in [
-            (&first, "first-secret"), (&second, "second-secret"), (&unrelated, "unset"),
+            (&first, "first-secret"),
+            (&second, "second-secret"),
+            (&unrelated, "unset"),
         ] {
             let child = proc::spawn(
-                proc::shell(), "printf '%s' \"${JAN_PLUGIN_ISOLATION_TOKEN-unset}\"", root, None,
-                proc::ShellEnv::default(), None,
-                ).await.unwrap();
+                proc::shell(),
+                "printf '%s' \"${JAN_PLUGIN_ISOLATION_TOKEN-unset}\"",
+                root,
+                None,
+                proc::ShellEnv::default(),
+                None,
+            )
+            .await
+            .unwrap();
             let pid = child.id().unwrap();
             let output = child.wait_with_output().await.unwrap();
             proc::unregister(None, pid);
@@ -2175,12 +2251,24 @@ mod tests {
             assert_eq!(String::from_utf8(output.stdout).unwrap(), expected);
         }
         // Dropping a manifest requirement must revoke the next shell's key.
-        std::fs::write(crate::core::agent::skills::plugins_dir(&first).join("acme").join("plugin.toml"), "name = \"acme\"\n").unwrap();
+        std::fs::write(
+            crate::core::agent::skills::plugins_dir(&first)
+                .join("acme")
+                .join("plugin.toml"),
+            "name = \"acme\"\n",
+        )
+        .unwrap();
         sync_env_registry_in(&first, &first.join("key-store"));
         let child = proc::spawn(
-            proc::shell(), "printf '%s' \"${JAN_PLUGIN_ISOLATION_TOKEN-unset}\"", &first, None,
-            proc::ShellEnv::default(), None,
-            ).await.unwrap();
+            proc::shell(),
+            "printf '%s' \"${JAN_PLUGIN_ISOLATION_TOKEN-unset}\"",
+            &first,
+            None,
+            proc::ShellEnv::default(),
+            None,
+        )
+        .await
+        .unwrap();
         let pid = child.id().unwrap();
         let output = child.wait_with_output().await.unwrap();
         proc::unregister(None, pid);
@@ -2196,7 +2284,11 @@ mod tests {
         let missing = missing_plugin_env_in(&root, &env_dir);
         assert_eq!(
             missing,
-            vec![("acme".to_string(), "ACME_TOKEN".to_string(), "https://x".to_string())]
+            vec![(
+                "acme".to_string(),
+                "ACME_TOKEN".to_string(),
+                "https://x".to_string()
+            )]
         );
 
         // Store a value: the requirement is satisfied.

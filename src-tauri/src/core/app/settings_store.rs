@@ -437,7 +437,10 @@ mod tests {
         }
         assert!(flush_to(&store, &path).is_err());
         let m = store.0.lock().unwrap();
-        assert!(m.dirty && m.flush_at.is_some(), "retried by the background flush");
+        assert!(
+            m.dirty && m.flush_at.is_some(),
+            "retried by the background flush"
+        );
     }
 
     #[test]
@@ -477,12 +480,23 @@ mod tests {
         let path = backup_path(&dir.path().join("settings.json"), "pre-x").unwrap();
         assert!(path.ends_with("settings.pre-x.json"));
         let store: Store = (Mutex::new(new_map()), Condvar::new());
-        store.0.lock().unwrap().set("code-sessions".into(), "old".into());
+        store
+            .0
+            .lock()
+            .unwrap()
+            .set("code-sessions".into(), "old".into());
 
         assert_eq!(backup_once_to(&store, &path), Ok(true));
-        store.0.lock().unwrap().set("code-sessions".into(), "new".into());
+        store
+            .0
+            .lock()
+            .unwrap()
+            .set("code-sessions".into(), "new".into());
         assert_eq!(backup_once_to(&store, &path), Ok(false));
-        assert_eq!(read_map(&path).get("code-sessions"), Some(&"old".to_string()));
+        assert_eq!(
+            read_map(&path).get("code-sessions"),
+            Some(&"old".to_string())
+        );
     }
 
     #[test]

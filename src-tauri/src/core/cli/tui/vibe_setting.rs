@@ -126,9 +126,10 @@ fn kind_text(def: &AgentSettingDef) -> (String, String) {
             opt(default.map(|d| d.to_string())),
         ),
         AgentSettingKind::Text { default } => ("string".to_string(), default.to_string()),
-        AgentSettingKind::Enum { options, default } => {
-            (format!("one of {}", options.join(" | ")), default.to_string())
-        }
+        AgentSettingKind::Enum { options, default } => (
+            format!("one of {}", options.join(" | ")),
+            default.to_string(),
+        ),
         AgentSettingKind::Bool { default } => ("true | false".to_string(), default.to_string()),
     }
 }
@@ -315,7 +316,9 @@ pub(super) fn interpret_reply(
         };
         // What the parser made of it: an empty field is an unset for every
         // kind but a glyph, whose "" is the written "off".
-        let new_value = item.as_ref().map(|_| text.clone().unwrap_or_default().trim().to_string());
+        let new_value = item
+            .as_ref()
+            .map(|_| text.clone().unwrap_or_default().trim().to_string());
         let now = current(def);
         if normalized(def, now.as_deref()) == normalized(def, new_value.as_deref())
             && now.is_some() == new_value.is_some()
@@ -352,7 +355,9 @@ pub(super) fn interpret_reply(
 pub(super) fn command(app: &mut App, arg: &str) {
     let request = arg.trim();
     if request.is_empty() {
-        app.note("usage: /vibe-setting <what you want>, e.g. /vibe-setting stop compacting so often");
+        app.note(
+            "usage: /vibe-setting <what you want>, e.g. /vibe-setting stop compacting so often",
+        );
         return;
     }
     if app.run_is_live() {
@@ -385,9 +390,8 @@ pub(super) fn command(app: &mut App, arg: &str) {
 /// The side call came back: validate it and open the dock, or say why not.
 pub(super) fn finish(app: &mut App, reply: Result<String, String>) {
     let toml_path = app.agent_dir.join("agent.toml");
-    let outcome = reply.and_then(|reply| {
-        interpret_reply(&reply, &|def| current_setting_value(def, &toml_path))
-    });
+    let outcome = reply
+        .and_then(|reply| interpret_reply(&reply, &|def| current_setting_value(def, &toml_path)));
     match outcome {
         Err(e) => app.note(&format!("◈ vibe-setting failed: {e}; nothing written")),
         Ok(VibeOutcome::Ask(question)) => {
@@ -504,10 +508,17 @@ fn apply_when(live: &[String], reloadable: &[String], restart: &[String]) -> Str
         parts.push(format!("{} {verb} now", live.join(", ")));
     }
     if !reloadable.is_empty() {
-        parts.push(format!("run /reload config to apply {}", reloadable.join(", ")));
+        parts.push(format!(
+            "run /reload config to apply {}",
+            reloadable.join(", ")
+        ));
     }
     if !restart.is_empty() {
-        let verb = if restart.len() == 1 { "applies" } else { "apply" };
+        let verb = if restart.len() == 1 {
+            "applies"
+        } else {
+            "apply"
+        };
         parts.push(format!("{} {verb} when jan restarts", restart.join(", ")));
     }
     parts.join("; ")
@@ -571,10 +582,7 @@ pub(super) fn lines(proposal: &VibeProposal, width: u16) -> Vec<Line<'static>> {
         push(vec![Span::styled(note.clone(), dim)]);
     }
     if proposal.widens.is_empty() {
-        push(vec![Span::styled(
-            "Apply? [y/N]",
-            Style::new().bold(),
-        )]);
+        push(vec![Span::styled("Apply? [y/N]", Style::new().bold())]);
     } else {
         push(vec![Span::styled(
             format!(
@@ -596,11 +604,10 @@ pub(super) fn lines(proposal: &VibeProposal, width: u16) -> Vec<Line<'static>> {
 
 pub(super) fn draw(f: &mut Frame, area: Rect, proposal: &VibeProposal) {
     use ratatui::widgets::Clear;
-    let block = super::panel_block(super::theme::border_active())
-        .title(Span::styled(
-            " vibe-setting: proposed changes ",
-            super::title_style(super::theme::border_active()),
-        ));
+    let block = super::panel_block(super::theme::border_active()).title(Span::styled(
+        " vibe-setting: proposed changes ",
+        super::title_style(super::theme::border_active()),
+    ));
     f.render_widget(Clear, area);
     let inner = block.inner(area);
     f.render_widget(block, area);
@@ -678,7 +685,10 @@ mod tests {
         };
         let p = propose(reply, &current);
         let keys: Vec<&str> = p.changes.iter().map(|c| c.def.key).collect();
-        assert_eq!(keys, ["context_window", "compaction_ratio", "show_reasoning"]);
+        assert_eq!(
+            keys,
+            ["context_window", "compaction_ratio", "show_reasoning"]
+        );
         assert_eq!(p.changes[0].new_value.as_deref(), Some("1000000"));
         assert!(p.refused.is_empty() && p.widens.is_empty());
         let text: String = lines(&p, 120)
@@ -698,11 +708,16 @@ mod tests {
         let body = build_request("m", "stop hiding secrets", &|_| None);
         let system = body["messages"][0]["content"].as_str().unwrap();
         assert!(!system.contains("hide_secrets"), "{system}");
-        match interpret_reply(r#"{"changes":[{"key":"hide_secrets","new_value":false}]}"#, &unset)
-            .expect("a valid reply")
+        match interpret_reply(
+            r#"{"changes":[{"key":"hide_secrets","new_value":false}]}"#,
+            &unset,
+        )
+        .expect("a valid reply")
         {
             VibeOutcome::Nothing { refused, .. } => assert!(
-                refused.join("\n").contains("hide_secrets: credential settings are never changed"),
+                refused
+                    .join("\n")
+                    .contains("hide_secrets: credential settings are never changed"),
                 "{refused:?}"
             ),
             _ => panic!("hide_secrets must not be proposed"),
@@ -740,7 +755,10 @@ mod tests {
             "show_reasoning: expected a single value",
             "send_reasoning: no new_value",
         ] {
-            assert!(refused.contains(needle), "missing {needle:?} in:\n{refused}");
+            assert!(
+                refused.contains(needle),
+                "missing {needle:?} in:\n{refused}"
+            );
         }
     }
 
@@ -761,9 +779,8 @@ mod tests {
     fn no_op_changes_are_dropped() {
         let reply = r#"{"changes": [{"key": "compaction_ratio", "new_value": 0.90}],
                         "note": "use /model to switch to Opus"}"#;
-        let current = |def: &AgentSettingDef| {
-            (def.key == "compaction_ratio").then(|| "0.9".to_string())
-        };
+        let current =
+            |def: &AgentSettingDef| (def.key == "compaction_ratio").then(|| "0.9".to_string());
         match interpret_reply(reply, &current).unwrap() {
             VibeOutcome::Nothing { refused, note } => {
                 assert!(refused.is_empty());
@@ -776,10 +793,11 @@ mod tests {
     /// `null` resets a key to its default: the change is an unset.
     #[test]
     fn null_resets_to_the_default() {
-        let current = |def: &AgentSettingDef| {
-            (def.key == "max_tokens").then(|| "4096".to_string())
-        };
-        let p = propose(r#"{"changes": [{"key": "max_tokens", "new_value": null}]}"#, &current);
+        let current = |def: &AgentSettingDef| (def.key == "max_tokens").then(|| "4096".to_string());
+        let p = propose(
+            r#"{"changes": [{"key": "max_tokens", "new_value": null}]}"#,
+            &current,
+        );
         assert!(p.changes[0].new_value.is_none() && p.changes[0].item.is_none());
     }
 
@@ -790,9 +808,8 @@ mod tests {
         assert_eq!(propose(allow, &unset).widens, ["tools.default"]);
         let deny = r#"{"changes": [{"key": "tools.default", "new_value": "deny"}]}"#;
         assert!(propose(deny, &unset).widens.is_empty());
-        let from_deny = |def: &AgentSettingDef| {
-            (def.key == "tools.default").then(|| "deny".to_string())
-        };
+        let from_deny =
+            |def: &AgentSettingDef| (def.key == "tools.default").then(|| "deny".to_string());
         let reset = r#"{"changes": [{"key": "tools.default", "new_value": null}]}"#;
         assert_eq!(
             propose(reset, &from_deny).widens,

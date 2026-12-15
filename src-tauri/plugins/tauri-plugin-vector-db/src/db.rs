@@ -1,5 +1,5 @@
-use crate::VectorDBError;
 use crate::utils::{cosine_similarity, from_le_bytes_vec, to_le_bytes_vec};
+use crate::VectorDBError;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -15,7 +15,6 @@ pub struct FileMetadata {
     pub file_type: Option<String>,
     pub size: Option<i64>,
 }
-
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct SearchResult {
@@ -75,7 +74,11 @@ pub fn collection_path(base: &Path, name: &str) -> Result<PathBuf, VectorDBError
 
 /// [`collection_path`] with the Windows-only `:` rule as a flag, so both
 /// platforms' behaviour can be tested on any host.
-fn collection_path_on(base: &Path, name: &str, reject_colon: bool) -> Result<PathBuf, VectorDBError> {
+fn collection_path_on(
+    base: &Path,
+    name: &str,
+    reject_colon: bool,
+) -> Result<PathBuf, VectorDBError> {
     let clean = name.replace(['/', '\\'], "_");
     if clean.is_empty()
         || clean.contains('\0')
@@ -296,8 +299,14 @@ pub fn create_schema(conn: &Connection, dimension: usize) -> Result<bool, Vector
     )?;
 
     conn.execute("CREATE INDEX IF NOT EXISTS idx_chunks_id ON chunks(id)", [])?;
-    conn.execute("CREATE INDEX IF NOT EXISTS idx_chunks_file_id ON chunks(file_id)", [])?;
-    conn.execute("CREATE INDEX IF NOT EXISTS idx_chunks_file_order ON chunks(file_id, chunk_file_order)", [])?;
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_chunks_file_id ON chunks(file_id)",
+        [],
+    )?;
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_chunks_file_order ON chunks(file_id, chunk_file_order)",
+        [],
+    )?;
 
     // Try to create vec virtual table
     let has_ann = ensure_vec_table(conn, dimension);
@@ -320,7 +329,10 @@ pub fn create_file(
     // Try get existing by path
     if let Ok(Some(id)) = tx
         .prepare("SELECT id FROM files WHERE path = ?1")
-        .and_then(|mut s| s.query_row(params![path], |r| r.get::<_, String>(0)).optional())
+        .and_then(|mut s| {
+            s.query_row(params![path], |r| r.get::<_, String>(0))
+                .optional()
+        })
     {
         let row: AttachmentFileInfo = {
             let mut stmt = tx.prepare(
@@ -345,12 +357,10 @@ pub fn create_file(
     // Determine file size if not provided
     let computed_size: Option<i64> = match size {
         Some(s) if s > 0 => Some(s),
-        _ => {
-            match std::fs::metadata(path) {
-                Ok(meta) => Some(meta.len() as i64),
-                Err(_) => None,
-            }
-        }
+        _ => match std::fs::metadata(path) {
+            Ok(meta) => Some(meta.len() as i64),
+            Err(_) => None,
+        },
     };
     tx.execute(
         "INSERT INTO files (id, path, name, type, size, chunk_count) VALUES (?1, ?2, ?3, ?4, ?5, 0)",
@@ -358,9 +368,8 @@ pub fn create_file(
     )?;
 
     let row: AttachmentFileInfo = {
-        let mut stmt = tx.prepare(
-            "SELECT id, path, name, type, size, chunk_count FROM files WHERE path = ?1",
-        )?;
+        let mut stmt = tx
+            .prepare("SELECT id, path, name, type, size, chunk_count FROM files WHERE path = ?1")?;
         stmt.query_row(params![path], |r| {
             Ok(AttachmentFileInfo {
                 id: r.get(0)?,
@@ -387,8 +396,7 @@ pub fn insert_chunks(
 
     // Check if vec table exists
     let has_vec = if vec_loaded {
-        conn
-            .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='chunks_vec'")
+        conn.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='chunks_vec'")
             .and_then(|mut s| s.query_row([], |r| r.get::<_, String>(0)).optional())
             .ok()
             .flatten()
@@ -503,8 +511,7 @@ pub fn search_collection(
     validate_embedding(query_embedding)?;
 
     let has_vec = if vec_loaded {
-        conn
-            .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='chunks_vec'")
+        conn.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='chunks_vec'")
             .and_then(|mut s| s.query_row([], |r| r.get::<_, String>(0)).optional())
             .ok()
             .flatten()
@@ -550,7 +557,8 @@ fn search_ann(
          FROM chunks_vec v
          JOIN chunks c ON c.rowid = v.rowid
          WHERE v.embedding MATCH ?1 AND k = ?2
-         ORDER BY v.distance".to_string()
+         ORDER BY v.distance"
+            .to_string()
     };
 
     let mut stmt = match conn.prepare(&query) {
@@ -562,10 +570,8 @@ fn search_ann(
     };
 
     let mut rows = if let Some(ids) = file_ids {
-        let mut params: Vec<Box<dyn rusqlite::ToSql>> = vec![
-            Box::new(json_vec),
-            Box::new(limit as i64),
-        ];
+        let mut params: Vec<Box<dyn rusqlite::ToSql>> =
+            vec![Box::new(json_vec), Box::new(limit as i64)];
         for id in ids {
             params.push(Box::new(id));
         }
@@ -631,8 +637,9 @@ fn search_linear(
     } else {
         (
             "SELECT c.id, c.text, c.embedding, c.file_id, c.chunk_file_order
-             FROM chunks c".to_string(),
-            Vec::new()
+             FROM chunks c"
+                .to_string(),
+            Vec::new(),
         )
     };
 
@@ -666,13 +673,13 @@ fn search_linear(
         }
     }
 
-    results.sort_by(|a, b| {
-        match (b.score, a.score) {
-            (Some(b_score), Some(a_score)) => b_score.partial_cmp(&a_score).unwrap_or(std::cmp::Ordering::Equal),
-            (Some(_), None) => std::cmp::Ordering::Less,
-            (None, Some(_)) => std::cmp::Ordering::Greater,
-            (None, None) => std::cmp::Ordering::Equal,
-        }
+    results.sort_by(|a, b| match (b.score, a.score) {
+        (Some(b_score), Some(a_score)) => b_score
+            .partial_cmp(&a_score)
+            .unwrap_or(std::cmp::Ordering::Equal),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => std::cmp::Ordering::Equal,
     });
     let take: Vec<SearchResult> = results.into_iter().take(limit).collect();
     println!("[VectorDB] Linear search returned {} results", take.len());
@@ -688,7 +695,10 @@ pub fn list_attachments(
     limit: Option<usize>,
 ) -> Result<Vec<AttachmentFileInfo>, VectorDBError> {
     let query = if let Some(lim) = limit {
-        format!("SELECT id, path, name, type, size, chunk_count FROM files LIMIT {}", lim)
+        format!(
+            "SELECT id, path, name, type, size, chunk_count FROM files LIMIT {}",
+            lim
+        )
     } else {
         "SELECT id, path, name, type, size, chunk_count FROM files".to_string()
     };
@@ -743,7 +753,7 @@ pub fn get_chunks(
     let mut stmt = conn.prepare(
         "SELECT id, text, chunk_file_order FROM chunks
          WHERE file_id = ?1 AND chunk_file_order >= ?2 AND chunk_file_order <= ?3
-         ORDER BY chunk_file_order"
+         ORDER BY chunk_file_order",
     )?;
     let mut rows = stmt.query(params![&file_id, start_order, end_order])?;
 
@@ -803,20 +813,33 @@ mod tests {
             collection_path(base, "attachments_01H8X").unwrap(),
             base.join("attachments_01H8X.db")
         );
-        assert_eq!(collection_path(base, "a/b\\c").unwrap(), base.join("a_b_c.db"));
+        assert_eq!(
+            collection_path(base, "a/b\\c").unwrap(),
+            base.join("a_b_c.db")
+        );
         for bad in ["", "a\0b", "nul", "CON.x", "com1"] {
             for reject_colon in [true, false] {
-                assert!(collection_path_on(base, bad, reject_colon).is_err(), "{bad:?}");
+                assert!(
+                    collection_path_on(base, bad, reject_colon).is_err(),
+                    "{bad:?}"
+                );
             }
         }
         // `:` is refused on Windows only.
         for colon in ["C:x", "c:", "a:b"] {
-            assert!(collection_path_on(base, colon, true).is_err(), "{colon:?} on Windows");
+            assert!(
+                collection_path_on(base, colon, true).is_err(),
+                "{colon:?} on Windows"
+            );
             assert_eq!(
                 collection_path_on(base, colon, false).unwrap(),
                 base.join(format!("{colon}.db"))
             );
-            assert_eq!(collection_path(base, colon).is_err(), cfg!(windows), "{colon:?}");
+            assert_eq!(
+                collection_path(base, colon).is_err(),
+                cfg!(windows),
+                "{colon:?}"
+            );
         }
     }
 
@@ -852,9 +875,9 @@ mod tests {
     fn searches_system_library_directories() {
         let paths = build_sqlite_vec_paths(None, None);
         assert!(
-            paths.iter().any(|p| p.starts_with("/usr/")
-                || p.starts_with("/opt/")
-                || p.starts_with("C:\\")),
+            paths
+                .iter()
+                .any(|p| p.starts_with("/usr/") || p.starts_with("/opt/") || p.starts_with("C:\\")),
             "{paths:?}"
         );
     }
@@ -865,10 +888,18 @@ mod tests {
     fn ends_with_bare_stems_for_the_loader_to_resolve() {
         let paths = build_sqlite_vec_paths(None, None);
         for stem in SQLITE_VEC_STEMS {
-            assert!(paths.contains(&stem.to_string()), "missing {stem} in {paths:?}");
+            assert!(
+                paths.contains(&stem.to_string()),
+                "missing {stem} in {paths:?}"
+            );
         }
-        let first_bare = paths.iter().position(|p| !p.contains('/') && !p.contains('\\'));
-        assert_eq!(first_bare.map(|i| i + SQLITE_VEC_STEMS.len()), Some(paths.len()));
+        let first_bare = paths
+            .iter()
+            .position(|p| !p.contains('/') && !p.contains('\\'));
+        assert_eq!(
+            first_bare.map(|i| i + SQLITE_VEC_STEMS.len()),
+            Some(paths.len())
+        );
     }
 
     #[test]
@@ -1089,11 +1120,8 @@ mod memory_tests {
     #[test]
     fn bundled_sqlite_ships_fts5() {
         let conn = Connection::open_in_memory().expect("open in-memory sqlite");
-        conn.execute(
-            "CREATE VIRTUAL TABLE t USING fts5(content)",
-            [],
-        )
-        .expect("bundled rusqlite must ship FTS5");
+        conn.execute("CREATE VIRTUAL TABLE t USING fts5(content)", [])
+            .expect("bundled rusqlite must ship FTS5");
     }
 
     #[test]

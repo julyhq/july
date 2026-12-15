@@ -12,8 +12,8 @@
 
 use std::convert::Infallible;
 use std::net::SocketAddr;
-use std::time::Duration;
 use std::sync::Arc;
+use std::time::Duration;
 
 use bytes::Bytes;
 use http_body_util::{combinators::BoxBody, BodyExt, Full, StreamBody};
@@ -229,12 +229,7 @@ impl EngineServer {
     /// completion task is posted. llama.cpp defers a slot action while that
     /// slot is generating, so each of these calls also serves as the barrier
     /// that keeps them from interleaving with a request already in flight.
-    async fn hand_over_slot(
-        &self,
-        engine: &Arc<super::Engine>,
-        model: &str,
-        hint: &SlotHint,
-    ) {
+    async fn hand_over_slot(&self, engine: &Arc<super::Engine>, model: &str, hint: &SlotHint) {
         let Some(state) = &self.slots else { return };
         let identity = {
             let mut reg = self.registry.lock().await;
@@ -652,9 +647,7 @@ impl EngineServer {
                 Err(RegistryError::Full { models_max }) => {
                     return json_error(
                         StatusCode::SERVICE_UNAVAILABLE,
-                        &format!(
-                            "all {models_max} model slots are busy; retry shortly"
-                        ),
+                        &format!("all {models_max} model slots are busy; retry shortly"),
                     )
                 }
                 Err(RegistryError::Engine(e)) => {
@@ -684,19 +677,11 @@ impl EngineServer {
         let engine = {
             let mut reg = self.registry.lock().await;
             let Some(first) = reg.loaded_models().into_iter().next() else {
-                return json_error(
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    "no model is loaded",
-                );
+                return json_error(StatusCode::SERVICE_UNAVAILABLE, "no model is loaded");
             };
             match tokio::task::block_in_place(|| reg.acquire(&first)) {
                 Ok(e) => (e, first),
-                Err(e) => {
-                    return json_error(
-                        StatusCode::SERVICE_UNAVAILABLE,
-                        &format!("{e:?}"),
-                    )
-                }
+                Err(e) => return json_error(StatusCode::SERVICE_UNAVAILABLE, &format!("{e:?}")),
             }
         };
         let (eng, id) = engine;
@@ -812,9 +797,8 @@ impl SlotState {
 /// worth saving".
 async fn slot_tokens(engine: &Arc<super::Engine>, slot: i32) -> u64 {
     let engine = Arc::clone(engine);
-    let body = tokio::task::block_in_place(move || {
-        engine.request(Route::Slots.as_shim_name(), "").body()
-    });
+    let body =
+        tokio::task::block_in_place(move || engine.request(Route::Slots.as_shim_name(), "").body());
     let Ok(v) = serde_json::from_str::<serde_json::Value>(&body) else {
         return 0;
     };
@@ -989,7 +973,10 @@ fn percent_decode(raw: &str) -> Option<String> {
 fn json_ok(v: &serde_json::Value) -> HttpResponse<Body> {
     HttpResponse::builder()
         .status(StatusCode::OK)
-        .header(hyper::header::CONTENT_TYPE, "application/json; charset=utf-8")
+        .header(
+            hyper::header::CONTENT_TYPE,
+            "application/json; charset=utf-8",
+        )
         .body(Full::new(Bytes::from(v.to_string())).boxed())
         .expect("a literal json response is always buildable")
 }
@@ -998,7 +985,10 @@ fn json_error(status: StatusCode, message: &str) -> HttpResponse<Body> {
     let v = serde_json::json!({ "error": { "message": message, "code": status.as_u16() } });
     HttpResponse::builder()
         .status(status)
-        .header(hyper::header::CONTENT_TYPE, "application/json; charset=utf-8")
+        .header(
+            hyper::header::CONTENT_TYPE,
+            "application/json; charset=utf-8",
+        )
         .body(Full::new(Bytes::from(v.to_string())).boxed())
         .expect("a literal json response is always buildable")
 }
@@ -1043,7 +1033,10 @@ mod tests {
         assert_eq!(request_model("", None), None);
         assert_eq!(request_model("", Some("reload=1")), None);
         assert_eq!(request_model("", Some("model=")), None);
-        assert_eq!(request_model("", Some("a=b&model=x&model=y")).as_deref(), Some("x"));
+        assert_eq!(
+            request_model("", Some("a=b&model=x&model=y")).as_deref(),
+            Some("x")
+        );
     }
 
     #[test]

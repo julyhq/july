@@ -394,7 +394,11 @@ fn test_mutating_commands_refuse_paths_outside_data_folder() {
         vec!["file://does-not-matter".into(), abs(&target)]
     )
     .is_err());
-    for escape in ["file:/../../escaped.txt", "file://../escaped.txt", "../escaped.txt"] {
+    for escape in [
+        "file:/../../escaped.txt",
+        "file://../escaped.txt",
+        "../escaped.txt",
+    ] {
         assert!(
             write_file_sync(app.handle().clone(), vec![escape.into(), "x".into()]).is_err(),
             "{escape} should be refused"
@@ -472,10 +476,17 @@ fn test_read_commands_scope() {
 
     app.state::<ReadGrants>().record_pick(model.path());
     assert!(exists_sync(app.handle().clone(), vec![config.clone()]).unwrap());
-    assert!(file_stat(app.handle().clone(), dir.clone()).unwrap().is_directory);
+    assert!(
+        file_stat(app.handle().clone(), dir.clone())
+            .unwrap()
+            .is_directory
+    );
     assert_eq!(
         read_file_sync(app.handle().clone(), vec![config]).unwrap(),
         "{\"a\":1}"
     );
-    assert_eq!(readdir_sync(app.handle().clone(), vec![dir]).unwrap().len(), 1);
+    assert_eq!(
+        readdir_sync(app.handle().clone(), vec![dir]).unwrap().len(),
+        1
+    );
 }

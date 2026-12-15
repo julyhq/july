@@ -4,13 +4,13 @@
 
 mod common;
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine as _;
 use common::*;
+use ed25519_dalek::{Signer, SigningKey};
 use serde_json::json;
 use tauri_plugin_extensions::catalog;
 use tauri_plugin_extensions::error::Error;
-use base64::engine::general_purpose::STANDARD;
-use base64::Engine as _;
-use ed25519_dalek::{Signer, SigningKey};
 use tauri_plugin_extensions::error::SignatureError;
 use tauri_plugin_extensions::index::{self, FetchedIndex};
 use tauri_plugin_extensions::install;
@@ -31,21 +31,21 @@ fn listing(tarball: &[u8], permissions: &[&str]) -> FetchedIndex {
 
 fn listing_bytes(tarball: &[u8], permissions: &[&str]) -> Vec<u8> {
     serde_json::to_vec(&json!({
-            "schema": 1,
-            "generatedAt": "2026-10-24T00:00:00Z",
-            "extensions": [{
-                "id": ID, "displayName": "Hello", "publisher": "Acme",
-                "versions": [{
-                    "version": "0.1.0",
-                    "tarball": "https://cdn.example.com/hello-0.1.0.tgz",
-                    "integrity": sha512_sri(tarball),
-                    "apiVersion": "^1.0.0",
-                    "engines": { "jan": ">=0.8.0" },
-                    "permissions": permissions,
-                }]
+        "schema": 1,
+        "generatedAt": "2026-10-24T00:00:00Z",
+        "extensions": [{
+            "id": ID, "displayName": "Hello", "publisher": "Acme",
+            "versions": [{
+                "version": "0.1.0",
+                "tarball": "https://cdn.example.com/hello-0.1.0.tgz",
+                "integrity": sha512_sri(tarball),
+                "apiVersion": "^1.0.0",
+                "engines": { "jan": ">=0.8.0" },
+                "permissions": permissions,
             }]
-        }))
-        .unwrap()
+        }]
+    }))
+    .unwrap()
 }
 
 fn slot(state: &ExtensionsState) -> StageSlot {
@@ -70,10 +70,21 @@ fn stages_and_records_an_index_install() {
     let tarball = extension(ID, "0.1.0", &["ui:notify", "tools"]);
     // Order does not matter, the set does.
     let index = listing(&tarball, &["tools", "ui:notify"]);
-    let staged = install::stage_index_tarball(&state, slot(&state), &source(), &index, ID, "0.1.0", &tarball).unwrap();
+    let staged = install::stage_index_tarball(
+        &state,
+        slot(&state),
+        &source(),
+        &index,
+        ID,
+        "0.1.0",
+        &tarball,
+    )
+    .unwrap();
     assert!(staged.integrity_checked);
     assert!(!staged.verified);
-    assert!(matches!(&staged.source, Source::Index { source_name, .. } if source_name == "Acme index"));
+    assert!(
+        matches!(&staged.source, Source::Index { source_name, .. } if source_name == "Acme index")
+    );
     install::confirm_install(&state, &staged.stage_id, &strings(&["ui:notify", "tools"])).unwrap();
 
     let entry = &registry::load(root.path()).unwrap().registry.extensions[ID];
@@ -100,20 +111,44 @@ fn a_manifest_index_permission_mismatch_is_rejected() {
     for listed in [&["ui:notify"][..], &["ui:notify", "tools"][..]] {
         let tarball = extension(ID, "0.1.0", &["ui:notify", "network:*"]);
         let index = listing(&tarball, listed);
-        let err = install::stage_index_tarball(&state, slot(&state), &source(), &index, ID, "0.1.0", &tarball).unwrap_err();
+        let err = install::stage_index_tarball(
+            &state,
+            slot(&state),
+            &source(),
+            &index,
+            ID,
+            "0.1.0",
+            &tarball,
+        )
+        .unwrap_err();
         assert!(matches!(err, Error::Tampered(_)), "{listed:?}: {err}");
     }
     let staging = root.path().join(".staging");
-    assert_eq!(std::fs::read_dir(&staging).map(|d| d.count()).unwrap_or(0), 0);
+    assert_eq!(
+        std::fs::read_dir(&staging).map(|d| d.count()).unwrap_or(0),
+        0
+    );
 }
 
 #[test]
 fn an_id_or_version_mismatch_is_rejected() {
     let root = tempfile::tempdir().unwrap();
     let state = state(root.path());
-    for tarball in [extension("acme.other", "0.1.0", &["ui:notify"]), extension(ID, "0.1.1", &["ui:notify"])] {
+    for tarball in [
+        extension("acme.other", "0.1.0", &["ui:notify"]),
+        extension(ID, "0.1.1", &["ui:notify"]),
+    ] {
         let index = listing(&tarball, &["ui:notify"]);
-        let err = install::stage_index_tarball(&state, slot(&state), &source(), &index, ID, "0.1.0", &tarball).unwrap_err();
+        let err = install::stage_index_tarball(
+            &state,
+            slot(&state),
+            &source(),
+            &index,
+            ID,
+            "0.1.0",
+            &tarball,
+        )
+        .unwrap_err();
         assert!(matches!(err, Error::Tampered(_)), "{err}");
     }
 }
@@ -124,7 +159,16 @@ fn a_tarball_that_does_not_match_its_pin_is_rejected() {
     let state = state(root.path());
     let tarball = extension(ID, "0.1.0", &["ui:notify"]);
     let index = listing(&extension(ID, "0.1.0", &["tools"]), &["ui:notify"]);
-    let err = install::stage_index_tarball(&state, slot(&state), &source(), &index, ID, "0.1.0", &tarball).unwrap_err();
+    let err = install::stage_index_tarball(
+        &state,
+        slot(&state),
+        &source(),
+        &index,
+        ID,
+        "0.1.0",
+        &tarball,
+    )
+    .unwrap_err();
     assert!(matches!(err, Error::Integrity(_)), "{err}");
 }
 
@@ -133,12 +177,16 @@ fn the_source_store_adds_removes_and_rejects_plain_http() {
     let root = tempfile::tempdir().unwrap();
     let state = state(root.path());
     assert!(catalog::list_sources(&state).unwrap().sources.is_empty());
-    let added = catalog::add_source(&state, "https://index.example.com/index.json", "Acme", None).unwrap();
+    let added =
+        catalog::add_source(&state, "https://index.example.com/index.json", "Acme", None).unwrap();
     assert!(matches!(
         catalog::add_source(&state, "http://index.example.com/index.json", "Plain", None),
         Err(Error::Invalid(_))
     ));
-    assert_eq!(catalog::list_sources(&state).unwrap().sources, vec![added.clone()]);
+    assert_eq!(
+        catalog::list_sources(&state).unwrap().sources,
+        vec![added.clone()]
+    );
     assert!(root.path().join("sources.json").is_file());
     catalog::remove_source(&state, &added.id).unwrap();
     assert!(catalog::list_sources(&state).unwrap().sources.is_empty());
@@ -152,7 +200,10 @@ async fn serve_once(status: &'static str, body: Vec<u8>) -> u16 {
         let (mut socket, _) = listener.accept().await.unwrap();
         let mut buf = vec![0u8; 4096];
         let _ = socket.read(&mut buf).await.unwrap();
-        let head = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+        let head = format!(
+            "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        );
         socket.write_all(head.as_bytes()).await.unwrap();
         socket.write_all(&body).await.unwrap();
         socket.shutdown().await.ok();
@@ -163,7 +214,8 @@ async fn serve_once(status: &'static str, body: Vec<u8>) -> u16 {
 #[tokio::test]
 async fn fetches_and_caps_over_a_local_listener() {
     let client = index::client().unwrap();
-    let doc = serde_json::to_vec(&json!({ "schema": 1, "generatedAt": "x", "extensions": [] })).unwrap();
+    let doc =
+        serde_json::to_vec(&json!({ "schema": 1, "generatedAt": "x", "extensions": [] })).unwrap();
     let port = serve_once("200 OK", doc).await;
     let bytes = index::get_capped(
         &client,
@@ -176,15 +228,25 @@ async fn fetches_and_caps_over_a_local_listener() {
     assert!(index::parse(&bytes).unwrap().extensions.is_empty());
 
     let port = serve_once("200 OK", vec![b' '; 4096]).await;
-    let err = index::get_capped(&client, &format!("http://127.0.0.1:{port}/"), 1024, index::INDEX_TIMEOUT)
-        .await
-        .unwrap_err();
+    let err = index::get_capped(
+        &client,
+        &format!("http://127.0.0.1:{port}/"),
+        1024,
+        index::INDEX_TIMEOUT,
+    )
+    .await
+    .unwrap_err();
     assert!(matches!(err, Error::TooLarge(_)), "{err}");
 
     let port = serve_once("404 Not Found", Vec::new()).await;
-    let err = index::get_capped(&client, &format!("http://127.0.0.1:{port}/"), 1024, index::INDEX_TIMEOUT)
-        .await
-        .unwrap_err();
+    let err = index::get_capped(
+        &client,
+        &format!("http://127.0.0.1:{port}/"),
+        1024,
+        index::INDEX_TIMEOUT,
+    )
+    .await
+    .unwrap_err();
     assert!(matches!(err, Error::Network(_)), "{err}");
 }
 
@@ -199,12 +261,17 @@ async fn catalog_and_index_installs_refuse_plain_http() {
         r#"{"schema":1,"sources":[{"id":"s","name":"x","url":"http://127.0.0.1:9/i.json","addedAt":"t"}]}"#,
     )
     .unwrap();
-    assert!(matches!(catalog::get_catalog(&state, "s").await, Err(Error::NotFound(_))));
+    assert!(matches!(
+        catalog::get_catalog(&state, "s").await,
+        Err(Error::NotFound(_))
+    ));
 
     let tarball = extension(ID, "0.1.0", &["ui:notify"]);
     let mut listed = listing(&tarball, &["ui:notify"]).index.extensions[0].versions[0].clone();
     listed.tarball = "http://127.0.0.1:9/hello.tgz".into();
-    let err = index::download_tarball(&index::client().unwrap(), &listed).await.unwrap_err();
+    let err = index::download_tarball(&index::client().unwrap(), &listed)
+        .await
+        .unwrap_err();
     assert!(matches!(err, Error::Invalid(_)), "{err}");
 }
 
@@ -213,22 +280,45 @@ fn an_index_update_of_a_bundle_install_diffs_against_its_grants() {
     let root = tempfile::tempdir().unwrap();
     let files = tempfile::tempdir().unwrap();
     let state = state(root.path());
-    let path = write(files.path(), "hello.tgz", &extension(ID, "0.0.9", &["ui:notify"]));
+    let path = write(
+        files.path(),
+        "hello.tgz",
+        &extension(ID, "0.0.9", &["ui:notify"]),
+    );
     let staged = install::stage_bundle(&state, &path).unwrap();
     install::confirm_install(&state, &staged.stage_id, &strings(&["ui:notify"])).unwrap();
 
     let tarball = extension(ID, "0.1.0", &["ui:notify", "tools"]);
     let index = listing(&tarball, &["ui:notify", "tools"]);
-    let staged = install::stage_index_tarball(&state, slot(&state), &source(), &index, ID, "0.1.0", &tarball).unwrap();
+    let staged = install::stage_index_tarball(
+        &state,
+        slot(&state),
+        &source(),
+        &index,
+        ID,
+        "0.1.0",
+        &tarball,
+    )
+    .unwrap();
     let existing = staged.existing.clone().unwrap();
     assert_eq!(existing.version, "0.0.9");
-    assert!(matches!(existing.source, Source::Bundle { .. }), "{:?}", existing.source);
+    assert!(
+        matches!(existing.source, Source::Bundle { .. }),
+        "{:?}",
+        existing.source
+    );
     assert!(!existing.verified);
     assert_eq!(staged.permission_diff.added, strings(&["tools"]));
-    let installed = install::confirm_install(&state, &staged.stage_id, &strings(&["ui:notify", "tools"])).unwrap();
+    let installed =
+        install::confirm_install(&state, &staged.stage_id, &strings(&["ui:notify", "tools"]))
+            .unwrap();
     assert!(matches!(installed.source, Source::Index { .. }));
     assert!(matches!(
-        registry::load(root.path()).unwrap().registry.extensions[ID].previous_record.as_ref().unwrap().source,
+        registry::load(root.path()).unwrap().registry.extensions[ID]
+            .previous_record
+            .as_ref()
+            .unwrap()
+            .source,
         Source::Bundle { .. }
     ));
 }
@@ -252,12 +342,18 @@ async fn index_and_tarball_fetches_refuse_redirects_to_ip_literals() {
             socket.write_all(head.as_bytes()).await.unwrap();
             socket.shutdown().await.ok();
         });
-        let err = index::get_capped(&client, &format!("http://127.0.0.1:{port}/index.json"), 1024, index::INDEX_TIMEOUT)
-            .await
-            .unwrap_err();
+        let err = index::get_capped(
+            &client,
+            &format!("http://127.0.0.1:{port}/index.json"),
+            1024,
+            index::INDEX_TIMEOUT,
+        )
+        .await
+        .unwrap_err();
         assert!(matches!(err, Error::Network(_)), "{err}");
     }
-    let reached = tokio::time::timeout(std::time::Duration::from_millis(200), internal.accept()).await;
+    let reached =
+        tokio::time::timeout(std::time::Duration::from_millis(200), internal.accept()).await;
     assert!(reached.is_err(), "a redirect reached the internal listener");
 }
 
@@ -285,7 +381,9 @@ async fn serve(routes: Vec<Route>) -> String {
     let port = listener.local_addr().unwrap().port();
     tokio::spawn(async move {
         loop {
-            let Ok((mut socket, _)) = listener.accept().await else { return };
+            let Ok((mut socket, _)) = listener.accept().await else {
+                return;
+            };
             let mut buf = vec![0u8; 4096];
             let n = socket.read(&mut buf).await.unwrap_or(0);
             let request = String::from_utf8_lossy(&buf[..n]).into_owned();
@@ -295,7 +393,10 @@ async fn serve(routes: Vec<Route>) -> String {
                 .find(|(p, _, _)| *p == path)
                 .map(|(_, s, b)| (*s, b.clone()))
                 .unwrap_or(("404 Not Found", Vec::new()));
-            let head = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+            let head = format!(
+                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
             let _ = socket.write_all(head.as_bytes()).await;
             let _ = socket.write_all(&body).await;
             let _ = socket.shutdown().await;
@@ -332,11 +433,22 @@ async fn a_keyed_source_installs_verified_from_a_signed_index() {
     let root = tempfile::tempdir().unwrap();
     let state = state(root.path());
     let source = keyed_source(&public_key(&key));
-    let staged = install::stage_index_tarball(&state, slot(&state), &source, &fetched, ID, "0.1.0", &tarball).unwrap();
+    let staged = install::stage_index_tarball(
+        &state,
+        slot(&state),
+        &source,
+        &fetched,
+        ID,
+        "0.1.0",
+        &tarball,
+    )
+    .unwrap();
     assert!(staged.verified && staged.integrity_checked);
-    let installed = install::confirm_install(&state, &staged.stage_id, &strings(&["ui:notify"])).unwrap();
+    let installed =
+        install::confirm_install(&state, &staged.stage_id, &strings(&["ui:notify"])).unwrap();
     assert!(installed.verified);
-    let value = serde_json::to_value(&registry::load(root.path()).unwrap().registry.extensions[ID]).unwrap();
+    let value = serde_json::to_value(&registry::load(root.path()).unwrap().registry.extensions[ID])
+        .unwrap();
     assert_eq!(value["verified"], true);
     assert_eq!(value["integrityChecked"], true);
     assert!(install::list(&state).unwrap().extensions[0].verified);
@@ -358,7 +470,16 @@ async fn an_unkeyed_source_reads_unsigned_and_never_verifies() {
     assert!(!fetched.signed);
     let root = tempfile::tempdir().unwrap();
     let state = state(root.path());
-    let staged = install::stage_index_tarball(&state, slot(&state), &source(), &fetched, ID, "0.1.0", &tarball).unwrap();
+    let staged = install::stage_index_tarball(
+        &state,
+        slot(&state),
+        &source(),
+        &fetched,
+        ID,
+        "0.1.0",
+        &tarball,
+    )
+    .unwrap();
     assert!(!staged.verified && staged.integrity_checked);
 }
 
@@ -374,22 +495,42 @@ async fn a_keyed_source_rejects_a_bad_or_missing_signature() {
     let cases: Vec<(&str, Vec<Route>, SignatureError)> = vec![
         (
             "tampered index byte",
-            vec![("/index.json", "200 OK", tampered), ("/index.json.sig", "200 OK", sign(&key, &doc))],
+            vec![
+                ("/index.json", "200 OK", tampered),
+                ("/index.json.sig", "200 OK", sign(&key, &doc)),
+            ],
             SignatureError::Mismatch,
         ),
         (
             "signed by another key",
-            vec![("/index.json", "200 OK", doc.clone()), ("/index.json.sig", "200 OK", sign(&signing_key(8), &doc))],
+            vec![
+                ("/index.json", "200 OK", doc.clone()),
+                ("/index.json.sig", "200 OK", sign(&signing_key(8), &doc)),
+            ],
             SignatureError::Mismatch,
         ),
         (
             "truncated signature",
-            vec![("/index.json", "200 OK", doc.clone()), ("/index.json.sig", "200 OK", good.trim().as_bytes()[..60].to_vec())],
+            vec![
+                ("/index.json", "200 OK", doc.clone()),
+                (
+                    "/index.json.sig",
+                    "200 OK",
+                    good.trim().as_bytes()[..60].to_vec(),
+                ),
+            ],
             SignatureError::Malformed,
         ),
         (
             "non-base64 signature",
-            vec![("/index.json", "200 OK", doc.clone()), ("/index.json.sig", "200 OK", b"%%% not a signature %%%".to_vec())],
+            vec![
+                ("/index.json", "200 OK", doc.clone()),
+                (
+                    "/index.json.sig",
+                    "200 OK",
+                    b"%%% not a signature %%%".to_vec(),
+                ),
+            ],
             SignatureError::Malformed,
         ),
         (
@@ -399,7 +540,10 @@ async fn a_keyed_source_rejects_a_bad_or_missing_signature() {
         ),
         (
             "redirected .sig",
-            vec![("/index.json", "200 OK", doc.clone()), ("/index.json.sig", "302 Found", Vec::new())],
+            vec![
+                ("/index.json", "200 OK", doc.clone()),
+                ("/index.json.sig", "302 Found", Vec::new()),
+            ],
             SignatureError::Missing(String::new()),
         ),
     ];
@@ -421,14 +565,28 @@ fn a_bad_signature_rejects_before_the_index_is_parsed() {
     let key = signing_key(7);
     // Not even JSON: a keyed source must fail on the signature, not on
     // parsing, so nothing of an unauthenticated index is ever interpreted.
-    let err = index::verify_and_parse(b"{ not json", Some(Ok(sign(&signing_key(8), b"x"))), Some(&public_key(&key)))
-        .unwrap_err();
-    assert!(matches!(err, Error::Signature(SignatureError::Mismatch)), "{err}");
+    let err = index::verify_and_parse(
+        b"{ not json",
+        Some(Ok(sign(&signing_key(8), b"x"))),
+        Some(&public_key(&key)),
+    )
+    .unwrap_err();
+    assert!(
+        matches!(err, Error::Signature(SignatureError::Mismatch)),
+        "{err}"
+    );
     let err = index::verify_and_parse(b"{ not json", None, Some(&public_key(&key))).unwrap_err();
-    assert!(matches!(err, Error::Signature(SignatureError::Missing(_))), "{err}");
+    assert!(
+        matches!(err, Error::Signature(SignatureError::Missing(_))),
+        "{err}"
+    );
     // A good signature over a bad document still fails to parse.
-    let err = index::verify_and_parse(b"{ not json", Some(Ok(sign(&key, b"{ not json"))), Some(&public_key(&key)))
-        .unwrap_err();
+    let err = index::verify_and_parse(
+        b"{ not json",
+        Some(Ok(sign(&key, b"{ not json"))),
+        Some(&public_key(&key)),
+    )
+    .unwrap_err();
     assert!(matches!(err, Error::Invalid(_)), "{err}");
 }
 
@@ -441,8 +599,14 @@ fn a_verified_flag_needs_a_pinned_integrity_too() {
         &state,
         slot(&state),
         &tarball,
-        Source::Bundle { file_name: "x.tgz".into(), sha512: sha512_sri(&tarball) },
-        install::Trust { integrity_checked: false, verified: true },
+        Source::Bundle {
+            file_name: "x.tgz".into(),
+            sha512: sha512_sri(&tarball),
+        },
+        install::Trust {
+            integrity_checked: false,
+            verified: true,
+        },
         None,
     )
     .unwrap();
@@ -450,7 +614,8 @@ fn a_verified_flag_needs_a_pinned_integrity_too() {
 }
 
 fn rotating_index(next: Option<&str>) -> Vec<u8> {
-    let mut doc: serde_json::Value = serde_json::from_slice(&listing_bytes(&extension(ID, "0.1.0", &[]), &[])).unwrap();
+    let mut doc: serde_json::Value =
+        serde_json::from_slice(&listing_bytes(&extension(ID, "0.1.0", &[]), &[])).unwrap();
     if let Some(next) = next {
         doc["nextPublicKey"] = json!(next);
     }
@@ -463,28 +628,63 @@ fn accepting_a_next_public_key_repins_only_on_explicit_confirmation() {
     let state = state(root.path());
     let old = signing_key(7);
     let new = signing_key(9);
-    let added = catalog::add_source(&state, "https://index.example.com/index.json", "Acme", Some(&public_key(&old))).unwrap();
+    let added = catalog::add_source(
+        &state,
+        "https://index.example.com/index.json",
+        "Acme",
+        Some(&public_key(&old)),
+    )
+    .unwrap();
     let doc = rotating_index(Some(&public_key(&new)));
-    let fetched = index::verify_and_parse(&doc, Some(Ok(sign(&old, &doc))), Some(&public_key(&old))).unwrap();
+    let fetched =
+        index::verify_and_parse(&doc, Some(Ok(sign(&old, &doc))), Some(&public_key(&old))).unwrap();
 
     // Reading the catalog only offers the key; nothing is re-pinned.
     let view = catalog::catalog_of(&added, fetched.clone());
     assert!(view.signed);
-    assert_eq!(view.next_public_key.as_deref(), Some(public_key(&new).as_str()));
-    assert_eq!(catalog::list_sources(&state).unwrap().sources[0].public_key.as_deref(), Some(public_key(&old).as_str()));
+    assert_eq!(
+        view.next_public_key.as_deref(),
+        Some(public_key(&new).as_str())
+    );
+    assert_eq!(
+        catalog::list_sources(&state).unwrap().sources[0]
+            .public_key
+            .as_deref(),
+        Some(public_key(&old).as_str())
+    );
 
     // Some other key than the one offered is refused.
-    let err = catalog::apply_rotation(&state, &added, &fetched, &public_key(&signing_key(10))).unwrap_err();
+    let err = catalog::apply_rotation(&state, &added, &fetched, &public_key(&signing_key(10)))
+        .unwrap_err();
     assert!(matches!(err, Error::Denied(_)), "{err}");
     // The user's confirmation re-pins exactly the offered key.
     let rotated = catalog::apply_rotation(&state, &added, &fetched, &public_key(&new)).unwrap();
-    assert_eq!(rotated.public_key.as_deref(), Some(public_key(&new).as_str()));
-    assert_eq!(catalog::list_sources(&state).unwrap().sources, vec![rotated.clone()]);
+    assert_eq!(
+        rotated.public_key.as_deref(),
+        Some(public_key(&new).as_str())
+    );
+    assert_eq!(
+        catalog::list_sources(&state).unwrap().sources,
+        vec![rotated.clone()]
+    );
 
     // The old key's signatures no longer verify; the new key's do.
     let next_doc = rotating_index(None);
-    assert!(index::verify_and_parse(&next_doc, Some(Ok(sign(&old, &next_doc))), Some(&public_key(&new))).is_err());
-    assert!(index::verify_and_parse(&next_doc, Some(Ok(sign(&new, &next_doc))), Some(&public_key(&new))).unwrap().signed);
+    assert!(index::verify_and_parse(
+        &next_doc,
+        Some(Ok(sign(&old, &next_doc))),
+        Some(&public_key(&new))
+    )
+    .is_err());
+    assert!(
+        index::verify_and_parse(
+            &next_doc,
+            Some(Ok(sign(&new, &next_doc))),
+            Some(&public_key(&new))
+        )
+        .unwrap()
+        .signed
+    );
 
     // A stale offer (the key was rotated since) changes nothing.
     let err = catalog::apply_rotation(&state, &added, &fetched, &public_key(&new)).unwrap_err();
@@ -496,7 +696,8 @@ fn an_unsigned_index_cannot_offer_a_key() {
     let root = tempfile::tempdir().unwrap();
     let state = state(root.path());
     let next = public_key(&signing_key(9));
-    let added = catalog::add_source(&state, "https://index.example.com/index.json", "Open", None).unwrap();
+    let added =
+        catalog::add_source(&state, "https://index.example.com/index.json", "Open", None).unwrap();
     let doc = rotating_index(Some(&next));
     let fetched = index::verify_and_parse(&doc, None, None).unwrap();
     let view = catalog::catalog_of(&added, fetched.clone());
@@ -504,16 +705,23 @@ fn an_unsigned_index_cannot_offer_a_key() {
     assert_eq!(view.next_public_key, None);
     let err = catalog::apply_rotation(&state, &added, &fetched, &next).unwrap_err();
     assert!(matches!(err, Error::Denied(_)), "{err}");
-    assert_eq!(catalog::list_sources(&state).unwrap().sources[0].public_key, None);
+    assert_eq!(
+        catalog::list_sources(&state).unwrap().sources[0].public_key,
+        None
+    );
 }
 
 #[test]
 fn provenance_and_next_public_key_are_checked_and_kept() {
     let tarball = extension(ID, "0.1.0", &[]);
     let mut doc: serde_json::Value = serde_json::from_slice(&listing_bytes(&tarball, &[])).unwrap();
-    doc["extensions"][0]["versions"][0]["provenance"] = json!("https://search.sigstore.dev/?hash=abc");
+    doc["extensions"][0]["versions"][0]["provenance"] =
+        json!("https://search.sigstore.dev/?hash=abc");
     let index = index::parse(&serde_json::to_vec(&doc).unwrap()).unwrap();
-    assert_eq!(index.extensions[0].versions[0].provenance.as_deref(), Some("https://search.sigstore.dev/?hash=abc"));
+    assert_eq!(
+        index.extensions[0].versions[0].provenance.as_deref(),
+        Some("https://search.sigstore.dev/?hash=abc")
+    );
     let mut bad = doc.clone();
     bad["extensions"][0]["versions"][0]["provenance"] = json!("http://plain.example.com/");
     assert!(index::parse(&serde_json::to_vec(&bad).unwrap()).is_err());
@@ -524,7 +732,8 @@ fn provenance_and_next_public_key_are_checked_and_kept() {
 
 /// The index document of `listing_bytes` with `generatedAt` and `expires`.
 fn dated_index(generated_at: &str, expires: Option<&str>) -> Vec<u8> {
-    let mut doc: serde_json::Value = serde_json::from_slice(&listing_bytes(&extension(ID, "0.1.0", &[]), &[])).unwrap();
+    let mut doc: serde_json::Value =
+        serde_json::from_slice(&listing_bytes(&extension(ID, "0.1.0", &[]), &[])).unwrap();
     doc["generatedAt"] = json!(generated_at);
     if let Some(expires) = expires {
         doc["expires"] = json!(expires);
@@ -544,32 +753,55 @@ fn a_replayed_older_signed_index_is_refused() {
     let root = tempfile::tempdir().unwrap();
     let state = state(root.path());
     let key = signing_key(7);
-    let added = catalog::add_source(&state, "https://index.example.com/index.json", "Acme", Some(&public_key(&key))).unwrap();
-    let signed = |doc: &[u8]| index::verify_and_parse(doc, Some(Ok(sign(&key, doc))), Some(&public_key(&key))).unwrap();
+    let added = catalog::add_source(
+        &state,
+        "https://index.example.com/index.json",
+        "Acme",
+        Some(&public_key(&key)),
+    )
+    .unwrap();
+    let signed = |doc: &[u8]| {
+        index::verify_and_parse(doc, Some(Ok(sign(&key, doc))), Some(&public_key(&key))).unwrap()
+    };
     let old = signed(&dated_index("2026-10-20T00:00:00Z", None));
     let new = signed(&dated_index("2026-10-22T00:00:00+02:00", None));
 
     // The first signed index is accepted and its generatedAt recorded.
     catalog::accept_index(&state, &added, &new, NOON).unwrap();
-    assert_eq!(stored(&state).last_generated_at.as_deref(), Some("2026-10-22T00:00:00+02:00"));
+    assert_eq!(
+        stored(&state).last_generated_at.as_deref(),
+        Some("2026-10-22T00:00:00+02:00")
+    );
     // Fetching the same index again is fine.
     catalog::accept_index(&state, &stored(&state), &new, NOON).unwrap();
     // The older one, validly signed by the same key, is a replay. Also
     // checked against the store, not only the caller's copy of the entry.
     for entry in [stored(&state), added.clone()] {
         let err = catalog::accept_index(&state, &entry, &old, NOON).unwrap_err();
-        assert!(matches!(err, Error::Signature(SignatureError::Rollback { .. })), "{err}");
+        assert!(
+            matches!(err, Error::Signature(SignatureError::Rollback { .. })),
+            "{err}"
+        );
         assert_eq!(err.kind(), "signature");
     }
-    assert_eq!(stored(&state).last_generated_at.as_deref(), Some("2026-10-22T00:00:00+02:00"));
+    assert_eq!(
+        stored(&state).last_generated_at.as_deref(),
+        Some("2026-10-22T00:00:00+02:00")
+    );
     // A newer one moves the mark forward; compared as instants, not text.
     let newer = signed(&dated_index("2026-10-21T23:00:00Z", None));
     catalog::accept_index(&state, &stored(&state), &newer, NOON).unwrap();
-    assert_eq!(stored(&state).last_generated_at.as_deref(), Some("2026-10-21T23:00:00Z"));
+    assert_eq!(
+        stored(&state).last_generated_at.as_deref(),
+        Some("2026-10-21T23:00:00Z")
+    );
     // The mark survives a restart.
     let reopened = common::state(root.path());
     let err = catalog::accept_index(&reopened, &stored(&reopened), &new, NOON).unwrap_err();
-    assert!(matches!(err, Error::Signature(SignatureError::Rollback { .. })), "{err}");
+    assert!(
+        matches!(err, Error::Signature(SignatureError::Rollback { .. })),
+        "{err}"
+    );
 }
 
 #[test]
@@ -577,23 +809,46 @@ fn an_expired_or_undated_signed_index_is_refused() {
     let root = tempfile::tempdir().unwrap();
     let state = state(root.path());
     let key = signing_key(7);
-    let added = catalog::add_source(&state, "https://index.example.com/index.json", "Acme", Some(&public_key(&key))).unwrap();
-    let signed = |doc: &[u8]| index::verify_and_parse(doc, Some(Ok(sign(&key, doc))), Some(&public_key(&key))).unwrap();
+    let added = catalog::add_source(
+        &state,
+        "https://index.example.com/index.json",
+        "Acme",
+        Some(&public_key(&key)),
+    )
+    .unwrap();
+    let signed = |doc: &[u8]| {
+        index::verify_and_parse(doc, Some(Ok(sign(&key, doc))), Some(&public_key(&key))).unwrap()
+    };
 
-    let expired = signed(&dated_index("2026-10-20T00:00:00Z", Some("2026-10-24T11:59:59Z")));
+    let expired = signed(&dated_index(
+        "2026-10-20T00:00:00Z",
+        Some("2026-10-24T11:59:59Z"),
+    ));
     let err = catalog::accept_index(&state, &added, &expired, NOON).unwrap_err();
-    assert!(matches!(err, Error::Signature(SignatureError::Expired(_))), "{err}");
+    assert!(
+        matches!(err, Error::Signature(SignatureError::Expired(_))),
+        "{err}"
+    );
     assert_eq!(stored(&state).last_generated_at, None);
-    let at_expiry = signed(&dated_index("2026-10-20T00:00:00Z", Some("2026-10-24T12:00:00Z")));
+    let at_expiry = signed(&dated_index(
+        "2026-10-20T00:00:00Z",
+        Some("2026-10-24T12:00:00Z"),
+    ));
     assert!(catalog::accept_index(&state, &added, &at_expiry, NOON).is_err());
 
-    let valid = signed(&dated_index("2026-10-20T00:00:00Z", Some("2026-10-25T00:00:00Z")));
+    let valid = signed(&dated_index(
+        "2026-10-20T00:00:00Z",
+        Some("2026-10-25T00:00:00Z"),
+    ));
     catalog::accept_index(&state, &added, &valid, NOON).unwrap();
 
     for (generated, expires) in [("yesterday", None), ("2026-10-20T00:00:00Z", Some("soon"))] {
         let undated = signed(&dated_index(generated, expires));
         let err = catalog::accept_index(&state, &stored(&state), &undated, NOON).unwrap_err();
-        assert!(matches!(err, Error::Signature(SignatureError::BadTimestamp(_))), "{err}");
+        assert!(
+            matches!(err, Error::Signature(SignatureError::BadTimestamp(_))),
+            "{err}"
+        );
     }
 }
 
@@ -602,14 +857,25 @@ fn a_future_dated_signed_index_is_refused_and_leaves_the_mark() {
     let root = tempfile::tempdir().unwrap();
     let state = state(root.path());
     let key = signing_key(7);
-    let added = catalog::add_source(&state, "https://index.example.com/index.json", "Acme", Some(&public_key(&key))).unwrap();
-    let signed = |doc: &[u8]| index::verify_and_parse(doc, Some(Ok(sign(&key, doc))), Some(&public_key(&key))).unwrap();
+    let added = catalog::add_source(
+        &state,
+        "https://index.example.com/index.json",
+        "Acme",
+        Some(&public_key(&key)),
+    )
+    .unwrap();
+    let signed = |doc: &[u8]| {
+        index::verify_and_parse(doc, Some(Ok(sign(&key, doc))), Some(&public_key(&key))).unwrap()
+    };
 
     // Accepted, it would refuse every later index as a replay.
     for generated in ["9999-12-31T23:59:59Z", "2026-10-25T12:00:01Z"] {
         let future = signed(&dated_index(generated, None));
         let err = catalog::accept_index(&state, &added, &future, NOON).unwrap_err();
-        assert!(matches!(err, Error::Signature(SignatureError::FromTheFuture(_))), "{err}");
+        assert!(
+            matches!(err, Error::Signature(SignatureError::FromTheFuture(_))),
+            "{err}"
+        );
         assert_eq!(err.kind(), "signature");
         assert_eq!(stored(&state).last_generated_at, None);
     }
@@ -619,14 +885,18 @@ fn a_future_dated_signed_index_is_refused_and_leaves_the_mark() {
     // And the source keeps taking normal newer indexes once time catches up.
     let later = signed(&dated_index("2026-10-26T00:00:00Z", None));
     catalog::accept_index(&state, &stored(&state), &later, NOON + 2 * 86_400).unwrap();
-    assert_eq!(stored(&state).last_generated_at.as_deref(), Some("2026-10-26T00:00:00Z"));
+    assert_eq!(
+        stored(&state).last_generated_at.as_deref(),
+        Some("2026-10-26T00:00:00Z")
+    );
 }
 
 #[test]
 fn an_unsigned_index_is_not_dated_or_recorded() {
     let root = tempfile::tempdir().unwrap();
     let state = state(root.path());
-    let added = catalog::add_source(&state, "https://index.example.com/index.json", "Open", None).unwrap();
+    let added =
+        catalog::add_source(&state, "https://index.example.com/index.json", "Open", None).unwrap();
     let doc = dated_index("whenever", Some("2000-01-01T00:00:00Z"));
     let fetched = index::verify_and_parse(&doc, None, None).unwrap();
     catalog::accept_index(&state, &added, &fetched, NOON).unwrap();
@@ -666,7 +936,10 @@ async fn a_replayed_index_served_over_the_wire_is_refused() {
     let fetched = fetch_at(&base, Some(&public_key(&key))).await.unwrap();
     assert!(fetched.signed);
     let err = catalog::accept_index(&state, &stored(&state), &fetched, NOON).unwrap_err();
-    assert!(matches!(err, Error::Signature(SignatureError::Rollback { .. })), "{err}");
+    assert!(
+        matches!(err, Error::Signature(SignatureError::Rollback { .. })),
+        "{err}"
+    );
 }
 
 #[test]
@@ -676,14 +949,21 @@ fn removing_a_keyed_source_remembers_its_pin() {
     let key = public_key(&signing_key(7));
     let url = "https://index.example.com/index.json";
     let keyed = catalog::add_source(&state, url, "Acme", Some(&key)).unwrap();
-    let open = catalog::add_source(&state, "https://open.example.com/i.json", "Open", None).unwrap();
+    let open =
+        catalog::add_source(&state, "https://open.example.com/i.json", "Open", None).unwrap();
     catalog::remove_source(&state, &open.id).unwrap();
-    assert!(catalog::list_sources(&state).unwrap().removed_pins.is_empty());
+    assert!(catalog::list_sources(&state)
+        .unwrap()
+        .removed_pins
+        .is_empty());
 
     catalog::remove_source(&state, &keyed.id).unwrap();
     let pins = catalog::list_sources(&state).unwrap().removed_pins;
     assert_eq!(pins.len(), 1);
-    assert_eq!((pins[0].url.as_str(), pins[0].public_key.as_str()), (url, key.as_str()));
+    assert_eq!(
+        (pins[0].url.as_str(), pins[0].public_key.as_str()),
+        (url, key.as_str())
+    );
 
     // Re-added without a key, the pin stays on record for the next warning.
     let readded = catalog::add_source(&state, url, "Acme", None).unwrap();
@@ -691,7 +971,10 @@ fn removing_a_keyed_source_remembers_its_pin() {
     catalog::remove_source(&state, &readded.id).unwrap();
     // Re-added with a key, the removal is settled.
     catalog::add_source(&state, url, "Acme", Some(&key)).unwrap();
-    assert!(catalog::list_sources(&state).unwrap().removed_pins.is_empty());
+    assert!(catalog::list_sources(&state)
+        .unwrap()
+        .removed_pins
+        .is_empty());
 }
 
 #[test]
@@ -720,10 +1003,16 @@ fn one_bad_source_entry_is_dropped_and_reported() {
     let notice = listed.notice.expect("a notice");
     assert_eq!(notice.dropped.len(), 2);
     assert_eq!(notice.dropped[0].name.as_deref(), Some("Weak"));
-    assert_eq!(notice.dropped[0].url.as_deref(), Some("https://b.example.com/i.json"));
+    assert_eq!(
+        notice.dropped[0].url.as_deref(),
+        Some("https://b.example.com/i.json")
+    );
     assert_eq!(notice.dropped[1].name, None);
     // The original is kept aside, and the repaired store was written back.
-    assert!(std::fs::read(&notice.moved_to).unwrap().windows(4).any(|w| w == b"Weak"));
+    assert!(std::fs::read(&notice.moved_to)
+        .unwrap()
+        .windows(4)
+        .any(|w| w == b"Weak"));
     let reopened = common::state(root.path());
     let again = catalog::list_sources(&reopened).unwrap();
     assert_eq!(again.sources.len(), 2);

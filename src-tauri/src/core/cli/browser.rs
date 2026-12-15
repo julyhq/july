@@ -54,8 +54,7 @@ pub(crate) fn opener_command(url: &str) -> Result<std::process::Command, String>
 /// Parse `url` and accept it only as an absolute http(s) URL with a host.
 fn web_url(url: &str) -> Result<url::Url, String> {
     let parsed = url::Url::parse(url.trim()).map_err(|_| "not a valid URL".to_string())?;
-    if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none_or(str::is_empty)
-    {
+    if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none_or(str::is_empty) {
         return Err(format!(
             "refusing to open a {}: URL; only http and https pages are opened",
             parsed.scheme()
@@ -141,9 +140,14 @@ mod tests {
         assert!(!s.contains([' ', '"']), "{s}");
 
         let (program, args) = opener_argv(Opener::Rundll32, &url);
-        assert!(program.to_string_lossy().ends_with("\\System32\\rundll32.exe"));
+        assert!(program
+            .to_string_lossy()
+            .ends_with("\\System32\\rundll32.exe"));
         assert_eq!(args, ["url.dll,FileProtocolHandler", s]);
-        assert!(!program.to_string_lossy().to_ascii_lowercase().contains("cmd"));
+        assert!(!program
+            .to_string_lossy()
+            .to_ascii_lowercase()
+            .contains("cmd"));
 
         let (program, args) = opener_argv(Opener::Open, &url);
         assert_eq!(program, std::path::PathBuf::from("/usr/bin/open"));

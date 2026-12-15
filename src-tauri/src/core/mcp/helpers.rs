@@ -19,8 +19,8 @@ use tokio::{
 
 use crate::core::{
     app::commands::get_jan_data_folder_path,
-    mcp::models::{extract_active_status, extract_command_args, McpSettings},
     mcp::identity,
+    mcp::models::{extract_active_status, extract_command_args, McpSettings},
     mcp::oauth,
     mcp::progress::JanClientHandler,
     state::{AppState, RunningMcpService, SharedMcpServers},
@@ -430,10 +430,9 @@ async fn schedule_mcp_start_task<R: Runtime>(
         // base client so every request carries the bearer token. `None` means
         // there is no OAuth here -- nothing stored, or the user configured their
         // own `Authorization` header, which the base client already sends.
-        let authorized =
-            oauth::authorized_client(&app_path, &name, &url, &config, base.clone())
-                .await
-                .map_err(|detail| oauth::NEEDS_AUTH_PREFIX.to_string() + &detail)?;
+        let authorized = oauth::authorized_client(&app_path, &name, &url, &config, base.clone())
+            .await
+            .map_err(|detail| oauth::NEEDS_AUTH_PREFIX.to_string() + &detail)?;
         let had_credentials = authorized.is_some();
 
         // rmcp 3.x dropped the SSE client transport (MCP deprecated HTTP+SSE for

@@ -73,7 +73,11 @@ struct Shape {
 
 static SHAPES: LazyLock<Vec<Shape>> = LazyLock::new(|| {
     let table: &[(&str, &str, usize)] = &[
-        ("PRIVATEKEY", r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----", 0),
+        (
+            "PRIVATEKEY",
+            r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----",
+            0,
+        ),
         ("GITHUBTOKEN", r"\bgh[pousr]_[A-Za-z0-9]{20,}", 0),
         ("GITHUBTOKEN", r"\bgithub_pat_[A-Za-z0-9_]{20,}", 0),
         ("GITLABTOKEN", r"\bglpat-[A-Za-z0-9_-]{20,}", 0),
@@ -82,11 +86,23 @@ static SHAPES: LazyLock<Vec<Shape>> = LazyLock::new(|| {
         ("GOOGLEKEY", r"\bAIza[0-9A-Za-z_-]{30,}", 0),
         ("SLACKTOKEN", r"\bxox[abprs]-[A-Za-z0-9-]{10,}", 0),
         ("NPMTOKEN", r"\bnpm_[A-Za-z0-9]{30,}", 0),
-        ("STRIPEKEY", r"\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}", 0),
+        (
+            "STRIPEKEY",
+            r"\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}",
+            0,
+        ),
         ("STRIPEKEY", r"\bwhsec_[A-Za-z0-9]{16,}", 0),
         ("HFTOKEN", r"\bhf_[A-Za-z0-9]{30,}", 0),
-        ("SENDGRIDKEY", r"\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}", 0),
-        ("JWT", r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}", 0),
+        (
+            "SENDGRIDKEY",
+            r"\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}",
+            0,
+        ),
+        (
+            "JWT",
+            r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}",
+            0,
+        ),
         ("BEARER", r"(?i)\bbearer\s+([A-Za-z0-9._~+/=-]{16,})", 1),
         ("URLPASSWORD", r"://[^\s:/@]+:([^\s@/]{3,})@", 1),
     ];
@@ -100,8 +116,9 @@ static SHAPES: LazyLock<Vec<Shape>> = LazyLock::new(|| {
         .collect()
 });
 
-static PLACEHOLDER: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\$\$(?:[A-Z0-9_]+_)?[0-9A-F]{12}\$\$").expect("valid placeholder pattern"));
+static PLACEHOLDER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\$\$(?:[A-Z0-9_]+_)?[0-9A-F]{12}\$\$").expect("valid placeholder pattern")
+});
 
 /// What one run hides. Cheap to build; holds the literal secrets found in the
 /// environment when it was made.
@@ -262,7 +279,12 @@ impl SecretFilter {
                 let user = whole.as_str().trim_start_matches("://");
                 let user = user.split(':').next().unwrap_or("");
                 let before = &value[..whole.start()];
-                let scheme = before.rsplit(|c: char| !c.is_ascii_alphanumeric() && c != '+' && c != '-' && c != '.').next().unwrap_or("");
+                let scheme = before
+                    .rsplit(|c: char| {
+                        !c.is_ascii_alphanumeric() && c != '+' && c != '-' && c != '.'
+                    })
+                    .next()
+                    .unwrap_or("");
                 if password.as_str() == user || password.as_str().eq_ignore_ascii_case(scheme) {
                     continue;
                 }
@@ -405,8 +427,12 @@ impl SecretFilter {
                 *text = hidden;
                 changed
             }
-            Value::Array(items) => items.iter_mut().fold(false, |any, v| self.hide_json(v) | any),
-            Value::Object(map) => map.values_mut().fold(false, |any, v| self.hide_json(v) | any),
+            Value::Array(items) => items
+                .iter_mut()
+                .fold(false, |any, v| self.hide_json(v) | any),
+            Value::Object(map) => map
+                .values_mut()
+                .fold(false, |any, v| self.hide_json(v) | any),
             _ => false,
         }
     }
@@ -494,7 +520,9 @@ pub(crate) fn restore_completion(completion: &mut Value) {
         return;
     };
     for choice in choices {
-        let Some(message) = choice.get_mut("message") else { continue };
+        let Some(message) = choice.get_mut("message") else {
+            continue;
+        };
         for field in ["content", "reasoning_content"] {
             if let Some(Value::String(text)) = message.get_mut(field) {
                 *text = restore(text);
@@ -544,15 +572,30 @@ mod tests {
         assert!(enabled(Some("1"), None));
         assert!(enabled(Some("TRUE"), Some(false)));
         assert!(!enabled(Some("0"), Some(true)), "=0 turns it off");
-        assert!(enabled(Some("maybe"), Some(true)), "unknown value defers to the config");
+        assert!(
+            enabled(Some("maybe"), Some(true)),
+            "unknown value defers to the config"
+        );
     }
 
     #[test]
     fn secret_names_are_matched_by_token_not_substring() {
-        for yes in ["OPENAI_API_KEY", "GITHUB_TOKEN", "DB_PASSWORD", "AWS_SECRET_ACCESS_KEY", "AUTH"] {
+        for yes in [
+            "OPENAI_API_KEY",
+            "GITHUB_TOKEN",
+            "DB_PASSWORD",
+            "AWS_SECRET_ACCESS_KEY",
+            "AUTH",
+        ] {
             assert!(is_secret_name(yes), "{yes}");
         }
-        for no in ["PATH", "GIT_AUTHOR_NAME", "KEYBOARD_LAYOUT", "SSH_AUTH_SOCK", "HOME"] {
+        for no in [
+            "PATH",
+            "GIT_AUTHOR_NAME",
+            "KEYBOARD_LAYOUT",
+            "SSH_AUTH_SOCK",
+            "HOME",
+        ] {
             assert!(!is_secret_name(no), "{no}");
         }
     }
@@ -568,7 +611,10 @@ mod tests {
         assert!(!out.contains("live-value-1234567890"), "{out}");
         assert!(out.contains("$$OPENAI_API_KEY_"), "{out}");
         assert!(out.contains("abc123"), "short values are not hidden");
-        assert!(out.contains("vim-the-editor"), "non-secret names are not hidden");
+        assert!(
+            out.contains("vim-the-editor"),
+            "non-secret names are not hidden"
+        );
     }
 
     #[test]
@@ -587,29 +633,53 @@ mod tests {
         for sample in samples {
             let out = f.hide(&format!("token is {sample} ok"));
             assert!(!out.contains(sample), "{sample} leaked: {out}");
-            assert!(out.starts_with("token is $$") && out.ends_with("$$ ok"), "{out}");
+            assert!(
+                out.starts_with("token is $$") && out.ends_with("$$ ok"),
+                "{out}"
+            );
         }
         let bearer = f.hide("Authorization: Bearer abcdefghijklmnop1234");
-        assert!(bearer.starts_with("Authorization: Bearer $$BEARER_"), "{bearer}");
+        assert!(
+            bearer.starts_with("Authorization: Bearer $$BEARER_"),
+            "{bearer}"
+        );
     }
 
     #[test]
     fn a_url_password_is_hidden_and_the_rest_of_the_url_stays() {
-        let f = filter(&[("DATABASE_URL", "postgres://app:hunter2hunter2@db.local:5432/x")]);
-        let out = f.hide("postgres://app:hunter2hunter2@db.local:5432/x and postgres://u:otherpass@h/y");
-        assert!(!out.contains("hunter2hunter2") && !out.contains("otherpass"), "{out}");
-        assert!(out.contains("postgres://app:$$") && out.contains("@db.local:5432/x"), "{out}");
+        let f = filter(&[(
+            "DATABASE_URL",
+            "postgres://app:hunter2hunter2@db.local:5432/x",
+        )]);
+        let out =
+            f.hide("postgres://app:hunter2hunter2@db.local:5432/x and postgres://u:otherpass@h/y");
+        assert!(
+            !out.contains("hunter2hunter2") && !out.contains("otherpass"),
+            "{out}"
+        );
+        assert!(
+            out.contains("postgres://app:$$") && out.contains("@db.local:5432/x"),
+            "{out}"
+        );
     }
 
     #[test]
     fn hiding_is_deterministic_idempotent_and_leaves_clean_text_alone() {
         let f = filter(&[("MY_SECRET", "s3cr3t-value-xyz")]);
         let once = f.hide("a s3cr3t-value-xyz b");
-        assert_eq!(once, f.hide("a s3cr3t-value-xyz b"), "same input, same bytes");
+        assert_eq!(
+            once,
+            f.hide("a s3cr3t-value-xyz b"),
+            "same input, same bytes"
+        );
         assert_eq!(once, f.hide(&once), "a placeholder is not rewritten");
         assert_eq!(f.hide("nothing to see"), "nothing to see");
         let other = SecretFilter::new([9; 32], &[("MY_SECRET".into(), "s3cr3t-value-xyz".into())]);
-        assert_ne!(once, other.hide("a s3cr3t-value-xyz b"), "the id depends on the key");
+        assert_ne!(
+            once,
+            other.hide("a s3cr3t-value-xyz b"),
+            "the id depends on the key"
+        );
     }
 
     #[test]
@@ -622,7 +692,10 @@ mod tests {
             "tool_calls":[{"id":"c1","type":"function","function":{"name":"bash","arguments": args}}]
         }}]});
         restore_completion(&mut completion);
-        assert_eq!(completion["choices"][0]["message"]["content"], "using p@ss\"word\\value1");
+        assert_eq!(
+            completion["choices"][0]["message"]["content"],
+            "using p@ss\"word\\value1"
+        );
         let args = completion["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"]
             .as_str()
             .unwrap();
@@ -654,10 +727,19 @@ mod tests {
         let out = f.filter_request(&request);
         let text = out["messages"].to_string();
         assert!(!text.contains("tok-1234567890abc"), "{text}");
-        assert!(text.contains("data:image/png;base64,AAAA"), "images are untouched");
+        assert!(
+            text.contains("data:image/png;base64,AAAA"),
+            "images are untouched"
+        );
         assert_eq!(out["messages"][2]["content"], Value::Null);
-        assert_eq!(out["tools"], request["tools"], "tool schemas are not part of the pass");
-        assert_eq!(request["messages"][3]["content"], "tok-1234567890abc", "the input is not mutated");
+        assert_eq!(
+            out["tools"], request["tools"],
+            "tool schemas are not part of the pass"
+        );
+        assert_eq!(
+            request["messages"][3]["content"], "tok-1234567890abc",
+            "the input is not mutated"
+        );
     }
 
     /// The cache rule: a request that extends an earlier one keeps the earlier
@@ -673,8 +755,14 @@ mod tests {
             json!({"role":"assistant","content":"ok"}),
             json!({"role":"user","content":"again ghp_abcdefghijklmnopqrstuvwxyz0123456789"}),
         ]);
-        let a = f.filter_request(&first)["messages"].as_array().unwrap().clone();
-        let b = f.filter_request(&second)["messages"].as_array().unwrap().clone();
+        let a = f.filter_request(&first)["messages"]
+            .as_array()
+            .unwrap()
+            .clone();
+        let b = f.filter_request(&second)["messages"]
+            .as_array()
+            .unwrap()
+            .clone();
         for (i, message) in a.iter().enumerate() {
             assert_eq!(
                 serde_json::to_string(message).unwrap(),
@@ -697,7 +785,11 @@ mod tests {
             let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
             assert_eq!(mode, 0o600);
         }
-        assert_eq!(first, load_key_at(Some(&path)), "the same key on the next call");
+        assert_eq!(
+            first,
+            load_key_at(Some(&path)),
+            "the same key on the next call"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -710,11 +802,18 @@ mod tests {
 
     #[test]
     fn an_env_url_password_is_hidden_once_and_restores_to_the_password() {
-        let f = filter(&[("DATABASE_URL", "postgres://app:hunter2hunter2@db.local:5432/x")]);
+        let f = filter(&[(
+            "DATABASE_URL",
+            "postgres://app:hunter2hunter2@db.local:5432/x",
+        )]);
         let text = "dsn postgres://app:hunter2hunter2@db.local:5432/x";
         let once = f.hide(text);
         assert!(!once.contains("hunter2hunter2"), "{once}");
-        assert_eq!(once.matches("$$").count(), 2, "one placeholder, not a wrapped one: {once}");
+        assert_eq!(
+            once.matches("$$").count(),
+            2,
+            "one placeholder, not a wrapped one: {once}"
+        );
         assert_eq!(once, f.hide(&once), "hiding hidden text changes nothing");
         assert_eq!(restore(&once), text);
     }
@@ -723,7 +822,10 @@ mod tests {
     fn a_password_equal_to_the_user_name_is_hidden_at_its_own_position() {
         let f = filter(&[]);
         let out = f.hide("amqp://guest:guest@host/vhost");
-        assert!(out.starts_with("amqp://guest:$$URLPASSWORD_"), "the user stays, the password goes: {out}");
+        assert!(
+            out.starts_with("amqp://guest:$$URLPASSWORD_"),
+            "the user stays, the password goes: {out}"
+        );
         assert!(out.ends_with("$$@host/vhost"), "{out}");
         assert_eq!(restore(&out), "amqp://guest:guest@host/vhost");
     }
@@ -759,7 +861,10 @@ mod tests {
             assert_eq!(f.hide(&prose), prose, "{url}: prose survives");
             let hidden = f.hide(url);
             assert!(hidden.contains("$$URLPASSWORD_"), "{hidden}");
-            assert!(!hidden.contains(&format!(":{word}@")), "{url} leaked: {hidden}");
+            assert!(
+                !hidden.contains(&format!(":{word}@")),
+                "{url} leaked: {hidden}"
+            );
             assert_eq!(restore(&hidden), url);
         }
     }
@@ -771,17 +876,23 @@ mod tests {
             "redis://default:default@cache.local:6379",
         ] {
             let f = filter(&[("DATABASE_URL", url)]);
-            let prose = "the postgres docs say default settings apply; run postgres and redis default";
+            let prose =
+                "the postgres docs say default settings apply; run postgres and redis default";
             assert_eq!(f.hide(prose), prose, "{url}: ordinary words survive");
             let hidden = f.hide(&format!("dsn {url}"));
             let password = url.split(':').nth(2).unwrap().split('@').next().unwrap();
             assert!(hidden.contains("$$URLPASSWORD_"), "{hidden}");
-            assert!(!hidden.contains(&format!(":{password}@")), "{url} leaked: {hidden}");
+            assert!(
+                !hidden.contains(&format!(":{password}@")),
+                "{url} leaked: {hidden}"
+            );
             assert_eq!(restore(&hidden), format!("dsn {url}"));
         }
         // A distinct password is still hidden where it appears alone.
         let f = filter(&[("DATABASE_URL", "postgres://app:hunter2hunter2@db/x")]);
-        assert!(!f.hide("password is hunter2hunter2").contains("hunter2hunter2"));
+        assert!(!f
+            .hide("password is hunter2hunter2")
+            .contains("hunter2hunter2"));
     }
 
     #[test]
@@ -803,18 +914,34 @@ mod tests {
                 {"role":"tool","tool_call_id":"c1","content": json!({"out": secret}).to_string()}
             ]});
             let out = f.filter_request(&request);
-            assert!(!out.to_string().contains(&json!(secret).to_string()[1..json!(secret).to_string().len() - 1]), "{secret:?} leaked: {out}");
-            let sent = out["messages"][0]["tool_calls"][0]["function"]["arguments"].as_str().unwrap();
+            assert!(
+                !out.to_string()
+                    .contains(&json!(secret).to_string()[1..json!(secret).to_string().len() - 1]),
+                "{secret:?} leaked: {out}"
+            );
+            let sent = out["messages"][0]["tool_calls"][0]["function"]["arguments"]
+                .as_str()
+                .unwrap();
             let parsed: Value = serde_json::from_str(sent).expect("still valid JSON");
-            assert!(parsed["command"].as_str().unwrap().starts_with("login $$MY_SECRET_"), "{secret:?}");
+            assert!(
+                parsed["command"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with("login $$MY_SECRET_"),
+                "{secret:?}"
+            );
             assert_eq!(parsed["n"], 1);
             let result: Value =
                 serde_json::from_str(out["messages"][1]["content"].as_str().unwrap()).unwrap();
-            assert!(result["out"].as_str().unwrap().starts_with("$$MY_SECRET_"), "{secret:?}");
+            assert!(
+                result["out"].as_str().unwrap().starts_with("$$MY_SECRET_"),
+                "{secret:?}"
+            );
             let mut completion = json!({"choices":[{"message":{"tool_calls":[
                 {"id":"c2","type":"function","function":{"name":"bash","arguments": sent}}]}}]});
             restore_completion(&mut completion);
-            let args = completion["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"]
+            let args = completion["choices"][0]["message"]["tool_calls"][0]["function"]
+                ["arguments"]
                 .as_str()
                 .unwrap();
             let restored: Value = serde_json::from_str(args).unwrap();
@@ -829,6 +956,9 @@ mod tests {
         let request = json!({"messages":[{"role":"assistant","content":null,"tool_calls":[
             {"id":"c1","type":"function","function":{"name":"bash","arguments": args}}]}]});
         let out = f.filter_request(&request);
-        assert_eq!(out["messages"][0]["tool_calls"][0]["function"]["arguments"], args);
+        assert_eq!(
+            out["messages"][0]["tool_calls"][0]["function"]["arguments"],
+            args
+        );
     }
 }

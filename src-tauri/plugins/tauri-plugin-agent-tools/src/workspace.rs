@@ -165,7 +165,11 @@ pub fn project_key(project_root: &Path) -> PathBuf {
         // A linked worktree's `.git` is `gitdir: <main>/.git/worktrees/<name>`.
         let main = std::fs::read_to_string(&dot_git).ok().and_then(|raw| {
             let gitdir = PathBuf::from(raw.trim().strip_prefix("gitdir:")?.trim());
-            let gitdir = if gitdir.is_absolute() { gitdir } else { top.join(gitdir) };
+            let gitdir = if gitdir.is_absolute() {
+                gitdir
+            } else {
+                top.join(gitdir)
+            };
             let worktrees = gitdir.parent()?;
             if worktrees.file_name()? != "worktrees" {
                 return None;
@@ -714,7 +718,8 @@ fn open_lease(path: &Path) -> Option<std::fs::File> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        open.mode(0o600).custom_flags(nix::fcntl::OFlag::O_NOFOLLOW.bits());
+        open.mode(0o600)
+            .custom_flags(nix::fcntl::OFlag::O_NOFOLLOW.bits());
     }
     open.open(path).ok()
 }
@@ -866,7 +871,8 @@ async fn create_private_dirs_owned(
             }
         }
         match tokio::fs::symlink_metadata(ancestor).await {
-            Ok(meta) if !meta.file_type().is_symlink() && meta.is_dir() && mine(ancestor, &meta) => {}
+            Ok(meta)
+                if !meta.file_type().is_symlink() && meta.is_dir() && mine(ancestor, &meta) => {}
             _ => {
                 return Err(format!(
                     "ERROR: scratch path {:?} is not a real directory",
@@ -970,9 +976,8 @@ pub async fn prepare_pkg_cache_in(
     let root = ensure_scratch_dir_path(&pkg_dir_in(project_cache)).await?;
     let cargo = ensure_scratch_dir_path(&root.join(PKG_CARGO_HOME)).await?;
     let copy = cargo.join("config.toml");
-    let refresh_error = |path: &Path, e: std::io::Error| {
-        format!("ERROR: cannot refresh {}: {e}", path.display())
-    };
+    let refresh_error =
+        |path: &Path, e: std::io::Error| format!("ERROR: cannot refresh {}: {e}", path.display());
     // Cargo reads the legacy name too, so one a sandbox planted would apply.
     // An empty one is what bubblewrap leaves as the mount point it binds the
     // config over; it is kept, since deleting a file another live sandbox
@@ -980,20 +985,34 @@ pub async fn prepare_pkg_cache_in(
     // name inside it. Empty, it holds nothing a planter could want.
     let legacy = cargo.join("config");
     let empty_file = |m: &std::fs::Metadata| m.is_file() && m.len() == 0;
-    if !tokio::fs::symlink_metadata(&legacy).await.is_ok_and(|m| empty_file(&m)) {
-        remove_read_only_file(&legacy).await.map_err(|e| refresh_error(&legacy, e))?;
+    if !tokio::fs::symlink_metadata(&legacy)
+        .await
+        .is_ok_and(|m| empty_file(&m))
+    {
+        remove_read_only_file(&legacy)
+            .await
+            .map_err(|e| refresh_error(&legacy, e))?;
     }
     let host = match host_cargo_home.and_then(host_cargo_config) {
         Some(host) => host,
         None => {
             let empty = project_cache.join(EMPTY_CARGO_CONFIG);
-            write_read_only(&[], &empty).await.map_err(|e| refresh_error(&empty, e))?;
+            write_read_only(&[], &empty)
+                .await
+                .map_err(|e| refresh_error(&empty, e))?;
             empty
         }
     };
-    let bytes = tokio::fs::read(&host).await.map_err(|e| refresh_error(&host, e))?;
-    write_read_only(&bytes, &copy).await.map_err(|e| refresh_error(&copy, e))?;
-    Ok(PkgCache { root, cargo_config: Some(CargoConfig { host, copy }) })
+    let bytes = tokio::fs::read(&host)
+        .await
+        .map_err(|e| refresh_error(&host, e))?;
+    write_read_only(&bytes, &copy)
+        .await
+        .map_err(|e| refresh_error(&copy, e))?;
+    Ok(PkgCache {
+        root,
+        cargo_config: Some(CargoConfig { host, copy }),
+    })
 }
 
 /// Remove `path` if it is there, whatever it is: the copy is read-only, and a
@@ -1021,7 +1040,8 @@ fn create_read_only_new(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        open.mode(0o600).custom_flags(nix::fcntl::OFlag::O_NOFOLLOW.bits());
+        open.mode(0o600)
+            .custom_flags(nix::fcntl::OFlag::O_NOFOLLOW.bits());
     }
     let mut file = open.open(path)?;
     file.write_all(bytes)?;
@@ -1109,7 +1129,11 @@ pub async fn sweep_stale_scratch_dirs_in(cache_root: &Path, keep: &[String]) -> 
 
 /// [`sweep_stale_scratch_dirs`] over an explicit cache root, so tests never
 /// collect another session's scratch.
-async fn sweep_scratch_in(cache_root: &Path, keep: &[String], max_age: std::time::Duration) -> usize {
+async fn sweep_scratch_in(
+    cache_root: &Path,
+    keep: &[String],
+    max_age: std::time::Duration,
+) -> usize {
     let keep: std::collections::HashSet<&str> = keep.iter().map(String::as_str).collect();
     let Ok(mut projects) = tokio::fs::read_dir(cache_root).await else {
         return 0;
@@ -1146,7 +1170,9 @@ async fn sweep_scratch_in(cache_root: &Path, keep: &[String], max_age: std::time
             }
             // Held exclusively across the age check and the delete, so a run
             // claiming this scratch meanwhile waits rather than losing it.
-            let Some(lease) = lease_path(&entry.path()) else { continue };
+            let Some(lease) = lease_path(&entry.path()) else {
+                continue;
+            };
             let Ok(lock) = try_lock_lease(&lease) else {
                 continue; // a live run, in some Jan process, holds it
             };
@@ -1207,7 +1233,12 @@ async fn sweep_legacy_scratch_in(root: &Path, max_age: std::time::Duration) -> u
 /// Delete the scratch or trash entry at `path` when it is stale, returning
 /// whether it went. A symlink named like trash is unlinked (never followed);
 /// one named like a scratch is not ours and is left alone.
-async fn remove_if_stale(path: &Path, name: &str, trash: bool, max_age: std::time::Duration) -> bool {
+async fn remove_if_stale(
+    path: &Path,
+    name: &str,
+    trash: bool,
+    max_age: std::time::Duration,
+) -> bool {
     let Ok(meta) = tokio::fs::symlink_metadata(path).await else {
         return false;
     };
@@ -1480,7 +1511,10 @@ fn copy_gate(jan_data_folder: &Path, id: &str) -> std::sync::Arc<CopyGate> {
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex, OnceLock};
     static GATES: OnceLock<Mutex<HashMap<String, Arc<CopyGate>>>> = OnceLock::new();
-    let key = threads_dir(jan_data_folder).join(id).to_string_lossy().into_owned();
+    let key = threads_dir(jan_data_folder)
+        .join(id)
+        .to_string_lossy()
+        .into_owned();
     let mut gates = GATES
         .get_or_init(|| Mutex::new(HashMap::new()))
         .lock()
@@ -1647,7 +1681,8 @@ pub async fn copy_session_workspace_to_thread(
         }
     })?;
     if result.copied {
-        gate.generation.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        gate.generation
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         *last = Some(result.clone());
     }
     if result.skipped > 0 || result.unreadable > 0 {
@@ -1682,7 +1717,12 @@ fn copy_tree_into_place(
                 source.display()
             )))
         }
-        Ok(_) => return Err(permanent(format!("{} is not a directory", source.display()))),
+        Ok(_) => {
+            return Err(permanent(format!(
+                "{} is not a directory",
+                source.display()
+            )))
+        }
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
             return Ok(WorkspaceCopy::default())
         }
@@ -1712,10 +1752,15 @@ fn copy_tree_into_place(
         Err(err) => return Err(e(err)),
     }
 
-    check_free_space(source, threads, tree_size(source), |p| fs4::available_space(p))?;
+    check_free_space(source, threads, tree_size(source), |p| {
+        fs4::available_space(p)
+    })?;
     fs::create_dir_all(threads).map_err(e)?;
     fs::create_dir(staging).map_err(e)?;
-    let mut stats = WorkspaceCopy { copied: true, ..WorkspaceCopy::default() };
+    let mut stats = WorkspaceCopy {
+        copied: true,
+        ..WorkspaceCopy::default()
+    };
     if let Err(err) = copy_dir_contents(source, staging, &mut stats) {
         let _ = fs::remove_dir_all(staging);
         return Err(err);
@@ -2223,11 +2268,23 @@ mod tests {
         }
 
         let keep = vec!["live".to_string()];
-        assert_eq!(sweep_scratch_in(&cache, &keep, SCRATCH_STALE_AFTER).await, 2);
-        assert!(!crashed.exists() && !other_crashed.exists(), "stale scratch goes");
-        assert!(live.join("spill.txt").is_file(), "a live session's scratch stays");
+        assert_eq!(
+            sweep_scratch_in(&cache, &keep, SCRATCH_STALE_AFTER).await,
+            2
+        );
+        assert!(
+            !crashed.exists() && !other_crashed.exists(),
+            "stale scratch goes"
+        );
+        assert!(
+            live.join("spill.txt").is_file(),
+            "a live session's scratch stays"
+        );
         assert!(fresh.join("spill.txt").is_file(), "a fresh scratch stays");
-        assert!(bystander.is_dir(), "swept a directory that is not a scratch");
+        assert!(
+            bystander.is_dir(),
+            "swept a directory that is not a scratch"
+        );
         let _ = std::fs::remove_dir_all(&cache);
     }
 
@@ -2251,7 +2308,11 @@ mod tests {
         std::os::unix::fs::symlink(&temp, &first).unwrap();
         let next = temp_cache_root_in(&temp);
         assert_ne!(next, first);
-        assert!(next.file_name().unwrap().to_string_lossy().starts_with(&format!("jan-{uid}-")));
+        assert!(next
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with(&format!("jan-{uid}-")));
         let _ = std::fs::remove_dir_all(&temp);
     }
 
@@ -2276,7 +2337,10 @@ mod tests {
             .flatten()
             .map(|e| e.file_name())
             .collect();
-        assert!(leftovers.is_empty(), "the lease goes with its scratch: {leftovers:?}");
+        assert!(
+            leftovers.is_empty(),
+            "the lease goes with its scratch: {leftovers:?}"
+        );
         let _ = std::fs::remove_dir_all(&cache);
     }
 
@@ -2322,7 +2386,10 @@ mod tests {
         let scratch = cache.join("p-2").join("scratch");
         std::fs::create_dir_all(&scratch).unwrap();
         std::os::unix::fs::symlink(victim.join("old"), scratch.join("linked")).unwrap();
-        assert_eq!(sweep_scratch_in(&cache, &[], std::time::Duration::ZERO).await, 0);
+        assert_eq!(
+            sweep_scratch_in(&cache, &[], std::time::Duration::ZERO).await,
+            0
+        );
         assert!(victim.join("old").is_dir());
         let _ = std::fs::remove_dir_all(&cache);
         let _ = std::fs::remove_dir_all(&victim);
@@ -2366,9 +2433,16 @@ mod tests {
             .map(|e| e.unwrap().path())
             .collect();
         assert_eq!(trashed.len(), 1, "{trashed:?}");
-        let name = trashed[0].file_name().unwrap().to_string_lossy().into_owned();
+        let name = trashed[0]
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
         assert!(name.starts_with(SCRATCH_TRASH_PREFIX), "{name}");
-        assert!(thread_segment(&name).is_err(), "trash can never pass for a session id");
+        assert!(
+            thread_segment(&name).is_err(),
+            "trash can never pass for a session id"
+        );
         assert!(trashed[0].join("cache.bin").is_file());
         // Idempotent: a scratch already gone is Ok.
         trash_dir(&scratch, "s1").await.unwrap();
@@ -2424,12 +2498,16 @@ mod tests {
             .unwrap()
             .filter(|e| {
                 let name = e.as_ref().unwrap().file_name();
-                name.to_string_lossy().starts_with(&format!("{SCRATCH_TRASH_PREFIX}ended-"))
+                name.to_string_lossy()
+                    .starts_with(&format!("{SCRATCH_TRASH_PREFIX}ended-"))
             })
             .count();
         assert_eq!(fresh, 1, "fresh trash is kept");
         assert!(live.is_dir(), "a fresh scratch is live");
-        assert!(bystander.join("keep").is_file(), "nothing outside trash is touched");
+        assert!(
+            bystander.join("keep").is_file(),
+            "nothing outside trash is touched"
+        );
         #[cfg(unix)]
         assert!(std::fs::symlink_metadata(&link).is_err());
         let _ = std::fs::remove_dir_all(&cache);
@@ -2454,7 +2532,9 @@ mod tests {
         let session = format!("sub-exit-{}", std::process::id());
         let scratch = ensure_scratch_dir(&session).await.unwrap();
         let files = seed_subagent_files(&scratch);
-        trash_scratch_dir_in(&project_cache_dir(None), &session).await.unwrap();
+        trash_scratch_dir_in(&project_cache_dir(None), &session)
+            .await
+            .unwrap();
         assert!(files.iter().all(|f| !f.exists()) && !scratch.exists());
     }
 
@@ -2501,7 +2581,10 @@ mod tests {
         ensure_scratch_dir_path(&orphan).await.unwrap();
         let files = seed_subagent_files(&orphan);
         assert_eq!(sweep_scratch_in(&cache, &[], SCRATCH_STALE_AFTER).await, 0);
-        assert!(files.iter().all(|f| f.exists()), "a fresh scratch keeps its files");
+        assert!(
+            files.iter().all(|f| f.exists()),
+            "a fresh scratch keeps its files"
+        );
         age_by(&orphan, EIGHT_DAYS);
         assert_eq!(sweep_scratch_in(&cache, &[], SCRATCH_STALE_AFTER).await, 1);
         assert!(files.iter().all(|f| !f.exists()) && !orphan.exists());
@@ -2540,7 +2623,12 @@ mod tests {
         assert!(!meta.file_type().is_symlink());
         assert!(meta.is_dir());
         let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
-        for created in [dir.as_path(), dir.parent().unwrap(), &base.join("jan/p-1"), &base.join("jan")] {
+        for created in [
+            dir.as_path(),
+            dir.parent().unwrap(),
+            &base.join("jan/p-1"),
+            &base.join("jan"),
+        ] {
             assert_eq!(mode(created), 0o700, "{created:?}");
         }
         assert_eq!(mode(&base), 0o755, "an existing parent is left alone");
@@ -2565,12 +2653,18 @@ mod tests {
         // Planted between the walk and the create: refused once created.
         let r = create_private_dirs_owned(&parent, yes, not_root).await;
         assert!(r.is_err(), "another user's root was adopted");
-        assert!(!root.join("p-1").exists(), "nothing created under a refused root");
+        assert!(
+            !root.join("p-1").exists(),
+            "nothing created under a refused root"
+        );
 
         // Planted before the walk: the existing root is refused as found.
         let r = create_private_dirs_owned(&parent, not_root, yes).await;
         assert!(r.is_err(), "an existing root of another user's was adopted");
-        assert!(!root.join("p-1").exists(), "nothing created under a refused root");
+        assert!(
+            !root.join("p-1").exists(),
+            "nothing created under a refused root"
+        );
 
         // Mine, the same tree is accepted, the root now existing included.
         let r = create_private_dirs_owned(&parent, yes, yes).await;
@@ -2620,8 +2714,14 @@ mod tests {
         let config = pkg.cargo_config.clone().expect("config offered");
         assert_eq!(config.host, host.join("config.toml"));
         assert_eq!(config.copy, cargo.join("config.toml"));
-        assert_eq!(std::fs::read_to_string(&config.copy).unwrap(), "[net]\noffline = true\n");
-        assert!(std::fs::metadata(&config.copy).unwrap().permissions().readonly());
+        assert_eq!(
+            std::fs::read_to_string(&config.copy).unwrap(),
+            "[net]\noffline = true\n"
+        );
+        assert!(std::fs::metadata(&config.copy)
+            .unwrap()
+            .permissions()
+            .readonly());
         let names: Vec<_> = std::fs::read_dir(&cargo)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
@@ -2643,7 +2743,10 @@ mod tests {
         std::fs::write(host.join("config.toml"), "[net]\noffline = false\n").unwrap();
         let again = prepare_pkg_cache_in(&project, Some(&host)).await.unwrap();
         let copy = again.cargo_config.unwrap().copy;
-        assert_eq!(std::fs::read_to_string(&copy).unwrap(), "[net]\noffline = false\n");
+        assert_eq!(
+            std::fs::read_to_string(&copy).unwrap(),
+            "[net]\noffline = false\n"
+        );
         std::fs::write(cargo.join("config"), "planted").unwrap();
         std::fs::remove_file(host.join("config.toml")).unwrap();
         for host_home in [Some(host.as_path()), None] {
@@ -2666,7 +2769,9 @@ mod tests {
         let host = base.join("host-cargo");
         std::fs::create_dir_all(&host).unwrap();
         std::fs::write(host.join("config"), "legacy").unwrap();
-        let pkg = prepare_pkg_cache_in(&base.join("p"), Some(&host)).await.unwrap();
+        let pkg = prepare_pkg_cache_in(&base.join("p"), Some(&host))
+            .await
+            .unwrap();
         let config = pkg.cargo_config.unwrap();
         assert_eq!(config.host, host.join("config"));
         assert_eq!(config.copy.file_name().unwrap(), "config.toml");
@@ -2703,8 +2808,8 @@ mod tests {
     #[test]
     fn thread_segment_rejects_traversal_and_separators() {
         for bad in [
-            "", "  ", ".", "..", "...", "../x", "a/b", "a\\b", "a b", "a;b", "a$b", "évil",
-            "v1.2", "a.", " padded", "padded ", "C:x", "a\0b",
+            "", "  ", ".", "..", "...", "../x", "a/b", "a\\b", "a b", "a;b", "a$b", "évil", "v1.2",
+            "a.", " padded", "padded ", "C:x", "a\0b",
         ] {
             assert!(
                 thread_segment(bad).is_err(),
@@ -2741,7 +2846,10 @@ mod tests {
         for bad in ["../x", "..", "a/b", "a\\b", "", "nul"] {
             assert!(ensure_scratch_dir(bad).await.is_err(), "{bad:?}");
             assert!(remove_scratch_dir(bad).await.is_err(), "{bad:?}");
-            assert!(trash_scratch_dir_in(Path::new("/c"), bad).await.is_err(), "{bad:?}");
+            assert!(
+                trash_scratch_dir_in(Path::new("/c"), bad).await.is_err(),
+                "{bad:?}"
+            );
         }
     }
 
@@ -2829,9 +2937,19 @@ mod tests {
         // `:` is refused on Windows only: elsewhere it is an ordinary character
         // that existing names may already use.
         for colon in ["C:x", "c:", "a:b", "C:x.md"] {
-            assert!(workspace_filename_on(colon, true).is_err(), "{colon:?} on Windows");
-            assert!(workspace_filename_on(colon, false).is_ok(), "{colon:?} elsewhere");
-            assert_eq!(workspace_filename(colon).is_err(), cfg!(windows), "{colon:?}");
+            assert!(
+                workspace_filename_on(colon, true).is_err(),
+                "{colon:?} on Windows"
+            );
+            assert!(
+                workspace_filename_on(colon, false).is_ok(),
+                "{colon:?} elsewhere"
+            );
+            assert_eq!(
+                workspace_filename(colon).is_err(),
+                cfg!(windows),
+                "{colon:?}"
+            );
         }
         assert_eq!(workspace_filename("console").unwrap(), "console.md");
     }
@@ -2974,7 +3092,10 @@ mod tests {
             "/System/Volumes/Data/Users/u/Library/LaunchAgents",
             "/System/Volumes/Data/srv/jan-data/threads",
         ] {
-            assert!(write_root(bad, "/Users/u").is_err(), "{bad} should be refused");
+            assert!(
+                write_root(bad, "/Users/u").is_err(),
+                "{bad} should be refused"
+            );
         }
         // And the other way round: a home spelled through the firmlink.
         assert!(write_root("/Users/u/.ssh", "/System/Volumes/Data/Users/u").is_err());
@@ -2984,9 +3105,15 @@ mod tests {
 
     #[test]
     fn data_volume_prefix_is_dropped_only_as_a_whole_component() {
-        assert_eq!(strip_data_volume_prefix("/system/volumes/data/users/u"), "/users/u");
+        assert_eq!(
+            strip_data_volume_prefix("/system/volumes/data/users/u"),
+            "/users/u"
+        );
         assert_eq!(strip_data_volume_prefix("/system/volumes/data"), "/");
-        assert_eq!(strip_data_volume_prefix("/system/volumes/datax"), "/system/volumes/datax");
+        assert_eq!(
+            strip_data_volume_prefix("/system/volumes/datax"),
+            "/system/volumes/datax"
+        );
         assert_eq!(strip_data_volume_prefix("/users/u"), "/users/u");
     }
 
@@ -3196,7 +3323,12 @@ mod tests {
             let mut entries: Vec<_> = std::fs::read_dir(dir).unwrap().flatten().collect();
             entries.sort_by_key(|e| e.file_name());
             for e in entries {
-                let rel = e.path().strip_prefix(base).unwrap().to_string_lossy().into_owned();
+                let rel = e
+                    .path()
+                    .strip_prefix(base)
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned();
                 let ft = e.file_type().unwrap();
                 if ft.is_dir() {
                     out.push(format!("{rel}/"));
@@ -3204,7 +3336,10 @@ mod tests {
                 } else if ft.is_symlink() {
                     out.push(format!("{rel}@"));
                 } else {
-                    out.push(format!("{rel}={}", std::fs::read_to_string(e.path()).unwrap()));
+                    out.push(format!(
+                        "{rel}={}",
+                        std::fs::read_to_string(e.path()).unwrap()
+                    ));
                 }
             }
         }
@@ -3229,8 +3364,18 @@ mod tests {
         let src = seed_session(&data, "cw-1");
         let before = tree(&src);
 
-        let r = copy_session_workspace_to_thread(&data, "cw-1").await.unwrap();
-        assert_eq!(r, WorkspaceCopy { copied: true, files: 2, skipped: 0, unreadable: 0 });
+        let r = copy_session_workspace_to_thread(&data, "cw-1")
+            .await
+            .unwrap();
+        assert_eq!(
+            r,
+            WorkspaceCopy {
+                copied: true,
+                files: 2,
+                skipped: 0,
+                unreadable: 0
+            }
+        );
 
         let dst = thread_workspace(&data, "cw-1").unwrap();
         assert_eq!(tree(&dst), before);
@@ -3244,7 +3389,9 @@ mod tests {
     #[tokio::test]
     async fn a_session_with_no_sandbox_copies_nothing_and_creates_nothing() {
         let data = unique_data_folder();
-        let r = copy_session_workspace_to_thread(&data, "never-ran").await.unwrap();
+        let r = copy_session_workspace_to_thread(&data, "never-ran")
+            .await
+            .unwrap();
         assert!(!r.copied);
         assert!(!thread_workspace(&data, "never-ran").unwrap().exists());
         let _ = std::fs::remove_dir_all(&data);
@@ -3254,7 +3401,10 @@ mod tests {
     async fn the_copy_refuses_ids_that_are_not_one_path_segment() {
         let data = unique_data_folder();
         for bad in ["../escape", "a/b", "..", "", "nul"] {
-            assert!(copy_session_workspace_to_thread(&data, bad).await.is_err(), "{bad:?}");
+            assert!(
+                copy_session_workspace_to_thread(&data, bad).await.is_err(),
+                "{bad:?}"
+            );
         }
         assert!(!data.exists() || std::fs::read_dir(&data).unwrap().count() == 0);
         let _ = std::fs::remove_dir_all(&data);
@@ -3267,17 +3417,25 @@ mod tests {
     async fn a_retry_replaces_its_own_earlier_copy_deterministically() {
         let data = unique_data_folder();
         let src = seed_session(&data, "cw-2");
-        copy_session_workspace_to_thread(&data, "cw-2").await.unwrap();
+        copy_session_workspace_to_thread(&data, "cw-2")
+            .await
+            .unwrap();
         let dst = thread_workspace(&data, "cw-2").unwrap();
         let first = tree(&dst);
-        copy_session_workspace_to_thread(&data, "cw-2").await.unwrap();
+        copy_session_workspace_to_thread(&data, "cw-2")
+            .await
+            .unwrap();
         assert_eq!(tree(&dst), first);
 
         std::fs::write(dst.join("partial.tmp"), b"left by a crashed run").unwrap();
         std::fs::remove_file(src.join("notes.md")).unwrap();
-        copy_session_workspace_to_thread(&data, "cw-2").await.unwrap();
+        copy_session_workspace_to_thread(&data, "cw-2")
+            .await
+            .unwrap();
         let after = tree(&dst);
-        assert!(!after.iter().any(|e| e.starts_with("partial.tmp") || e.starts_with("notes.md")));
+        assert!(!after
+            .iter()
+            .any(|e| e.starts_with("partial.tmp") || e.starts_with("notes.md")));
         assert_eq!(after, tree(&src));
         let _ = std::fs::remove_dir_all(&data);
     }
@@ -3291,7 +3449,9 @@ mod tests {
         let dst = ensure_thread_workspace(&data, "cw-3").await.unwrap();
         std::fs::write(dst.join("mine.txt"), b"not the migration's").unwrap();
 
-        let err = copy_session_workspace_to_thread(&data, "cw-3").await.unwrap_err();
+        let err = copy_session_workspace_to_thread(&data, "cw-3")
+            .await
+            .unwrap_err();
         assert!(err.contains("refusing to merge"), "{err}");
         assert_eq!(tree(&dst), vec!["mine.txt=not the migration's".to_string()]);
         assert!(!copy_staging_dir(&data, "cw-3").unwrap().exists());
@@ -3303,7 +3463,9 @@ mod tests {
         let data = unique_data_folder();
         seed_session(&data, "cw-4");
         let dst = ensure_thread_workspace(&data, "cw-4").await.unwrap();
-        copy_session_workspace_to_thread(&data, "cw-4").await.unwrap();
+        copy_session_workspace_to_thread(&data, "cw-4")
+            .await
+            .unwrap();
         assert!(dst.join("notes.md").is_file());
         let _ = std::fs::remove_dir_all(&data);
     }
@@ -3325,14 +3487,26 @@ mod tests {
         std::os::unix::fs::symlink("notes.md", src.join("inside-link")).unwrap();
         std::os::unix::fs::symlink(outside.join("missing"), src.join("dangling")).unwrap();
 
-        let r = copy_session_workspace_to_thread(&data, "cw-5").await.unwrap();
+        let r = copy_session_workspace_to_thread(&data, "cw-5")
+            .await
+            .unwrap();
         assert_eq!(r.skipped, 4);
         assert_eq!(r.files, 2);
         let dst = thread_workspace(&data, "cw-5").unwrap();
         let got = tree(&dst);
-        assert!(got.iter().all(|e| !e.contains("TOP SECRET") && !e.contains("outside file")), "{got:?}");
-        assert!(got.iter().all(|e| !e.ends_with('@')), "no link was recreated: {got:?}");
-        assert_eq!(std::fs::read(outside.join("secrets/key")).unwrap(), b"TOP SECRET");
+        assert!(
+            got.iter()
+                .all(|e| !e.contains("TOP SECRET") && !e.contains("outside file")),
+            "{got:?}"
+        );
+        assert!(
+            got.iter().all(|e| !e.ends_with('@')),
+            "no link was recreated: {got:?}"
+        );
+        assert_eq!(
+            std::fs::read(outside.join("secrets/key")).unwrap(),
+            b"TOP SECRET"
+        );
         let _ = std::fs::remove_dir_all(&data);
         let _ = std::fs::remove_dir_all(&outside);
     }
@@ -3347,7 +3521,9 @@ mod tests {
         std::fs::write(outside.join("x"), b"x").unwrap();
         std::fs::create_dir_all(sessions_dir(&data)).unwrap();
         std::os::unix::fs::symlink(&outside, session_workspace(&data, "cw-6").unwrap()).unwrap();
-        assert!(copy_session_workspace_to_thread(&data, "cw-6").await.is_err());
+        assert!(copy_session_workspace_to_thread(&data, "cw-6")
+            .await
+            .is_err());
         assert!(!thread_workspace(&data, "cw-6").unwrap().exists());
         let _ = std::fs::remove_dir_all(&data);
         let _ = std::fs::remove_dir_all(&outside);
@@ -3364,7 +3540,9 @@ mod tests {
         seed_session(&data, "cw-7");
         std::fs::create_dir_all(threads_dir(&data)).unwrap();
         std::os::unix::fs::symlink(&outside, thread_workspace(&data, "cw-7").unwrap()).unwrap();
-        assert!(copy_session_workspace_to_thread(&data, "cw-7").await.is_err());
+        assert!(copy_session_workspace_to_thread(&data, "cw-7")
+            .await
+            .is_err());
         assert_eq!(std::fs::read_dir(&outside).unwrap().count(), 0);
         let _ = std::fs::remove_dir_all(&data);
         let _ = std::fs::remove_dir_all(&outside);
@@ -3423,11 +3601,18 @@ mod tests {
             results.push(r);
         }
         assert!(results.windows(2).all(|w| w[0] == w[1]), "{results:?}");
-        assert_eq!(count_files(&thread_workspace(&data, "cw-par").unwrap()), want);
+        assert_eq!(
+            count_files(&thread_workspace(&data, "cw-par").unwrap()),
+            want
+        );
         let leftovers: Vec<_> = std::fs::read_dir(threads_dir(&data))
             .unwrap()
             .flatten()
-            .filter(|e| e.file_name().to_string_lossy().starts_with(COPY_STAGING_PREFIX))
+            .filter(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .starts_with(COPY_STAGING_PREFIX)
+            })
             .collect();
         assert!(leftovers.is_empty(), "no staging directory is left behind");
         let _ = std::fs::remove_dir_all(&data);
@@ -3447,15 +3632,22 @@ mod tests {
         for _ in 0..5 {
             let d = data.clone();
             let copy = tokio::spawn(async move {
-                copy_session_workspace_to_thread(&d, "cw-race").await.unwrap()
+                copy_session_workspace_to_thread(&d, "cw-race")
+                    .await
+                    .unwrap()
             });
             let d = data.clone();
             let sweep = tokio::spawn(async move {
-                sweep_thread_workspaces(&d, &["other".to_string()]).await.unwrap()
+                sweep_thread_workspaces(&d, &["other".to_string()])
+                    .await
+                    .unwrap()
             });
             copy.await.unwrap();
             sweep.await.unwrap();
-            assert_eq!(count_files(&thread_workspace(&data, "cw-race").unwrap()), 1500);
+            assert_eq!(
+                count_files(&thread_workspace(&data, "cw-race").unwrap()),
+                1500
+            );
         }
         let _ = std::fs::remove_dir_all(&data);
     }
@@ -3470,19 +3662,32 @@ mod tests {
             copy_staging_unique(&data, "cw-done").unwrap(),
             copy_staging_unique(&data, "cw-done").unwrap()
         );
-        copy_session_workspace_to_thread(&data, "cw-done").await.unwrap();
+        copy_session_workspace_to_thread(&data, "cw-done")
+            .await
+            .unwrap();
         let marker = copy_marker(&data, "cw-done").unwrap();
         assert!(marker.exists());
         let dir = data.join("threads/cw-done");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("thread.json"), b"{}").unwrap();
-        std::fs::write(thread_workspace(&data, "cw-done").unwrap().join("mine"), b"user work")
-            .unwrap();
+        std::fs::write(
+            thread_workspace(&data, "cw-done").unwrap().join("mine"),
+            b"user work",
+        )
+        .unwrap();
 
-        let err = copy_session_workspace_to_thread(&data, "cw-done").await.unwrap_err();
+        let err = copy_session_workspace_to_thread(&data, "cw-done")
+            .await
+            .unwrap_err();
         assert!(err.starts_with(PERMANENT_PREFIX), "{err}");
-        assert!(!marker.exists(), "the marker of a committed thread is spent");
-        assert!(thread_workspace(&data, "cw-done").unwrap().join("mine").is_file());
+        assert!(
+            !marker.exists(),
+            "the marker of a committed thread is spent"
+        );
+        assert!(thread_workspace(&data, "cw-done")
+            .unwrap()
+            .join("mine")
+            .is_file());
         let _ = std::fs::remove_dir_all(&data);
     }
 
@@ -3493,7 +3698,9 @@ mod tests {
         let data = unique_data_folder();
         seed_session(&data, "cw-spent");
         ensure_thread_workspace(&data, "other").await.unwrap();
-        copy_session_workspace_to_thread(&data, "cw-spent").await.unwrap();
+        copy_session_workspace_to_thread(&data, "cw-spent")
+            .await
+            .unwrap();
         let dir = data.join("threads/cw-spent");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("thread.json"), b"{}").unwrap();
@@ -3501,7 +3708,10 @@ mod tests {
             .await
             .unwrap();
         assert!(!copy_marker(&data, "cw-spent").unwrap().exists());
-        assert!(thread_workspace(&data, "cw-spent").unwrap().join("notes.md").is_file());
+        assert!(thread_workspace(&data, "cw-spent")
+            .unwrap()
+            .join("notes.md")
+            .is_file());
         let _ = std::fs::remove_dir_all(&data);
     }
 
@@ -3511,24 +3721,32 @@ mod tests {
     #[tokio::test]
     async fn permanent_refusals_carry_the_stable_prefix() {
         let data = unique_data_folder();
-        let err = copy_session_workspace_to_thread(&data, "../x").await.unwrap_err();
+        let err = copy_session_workspace_to_thread(&data, "../x")
+            .await
+            .unwrap_err();
         assert!(err.starts_with(PERMANENT_PREFIX), "{err}");
 
         let outside = unique_data_folder();
         std::fs::create_dir_all(&outside).unwrap();
         std::fs::create_dir_all(sessions_dir(&data)).unwrap();
         std::os::unix::fs::symlink(&outside, session_workspace(&data, "cw-l").unwrap()).unwrap();
-        let err = copy_session_workspace_to_thread(&data, "cw-l").await.unwrap_err();
+        let err = copy_session_workspace_to_thread(&data, "cw-l")
+            .await
+            .unwrap_err();
         assert!(err.starts_with(PERMANENT_PREFIX), "{err}");
 
         std::fs::write(session_workspace(&data, "cw-f").unwrap(), b"a file").unwrap();
-        let err = copy_session_workspace_to_thread(&data, "cw-f").await.unwrap_err();
+        let err = copy_session_workspace_to_thread(&data, "cw-f")
+            .await
+            .unwrap_err();
         assert!(err.starts_with(PERMANENT_PREFIX), "{err}");
 
         seed_session(&data, "cw-m");
         let dst = ensure_thread_workspace(&data, "cw-m").await.unwrap();
         std::fs::write(dst.join("mine"), b"x").unwrap();
-        let err = copy_session_workspace_to_thread(&data, "cw-m").await.unwrap_err();
+        let err = copy_session_workspace_to_thread(&data, "cw-m")
+            .await
+            .unwrap_err();
         assert!(err.starts_with(PERMANENT_PREFIX), "{err}");
         let _ = std::fs::remove_dir_all(&data);
         let _ = std::fs::remove_dir_all(&outside);
@@ -3611,7 +3829,9 @@ mod tests {
         std::fs::create_dir_all(stale.join("half")).unwrap();
         let other = copy_staging_dir(&data, "cw-8-b").unwrap();
         std::fs::create_dir_all(&other).unwrap();
-        copy_session_workspace_to_thread(&data, "cw-8").await.unwrap();
+        copy_session_workspace_to_thread(&data, "cw-8")
+            .await
+            .unwrap();
         assert!(!stale.exists());
         assert!(other.is_dir());
         let _ = std::fs::remove_dir_all(&data);
@@ -3623,7 +3843,9 @@ mod tests {
     async fn deleting_the_thread_removes_the_migrated_workspace_not_the_source() {
         let data = unique_data_folder();
         let src = seed_session(&data, "cw-9");
-        copy_session_workspace_to_thread(&data, "cw-9").await.unwrap();
+        copy_session_workspace_to_thread(&data, "cw-9")
+            .await
+            .unwrap();
         let dst = thread_workspace(&data, "cw-9").unwrap();
         assert!(dst.is_dir());
 
@@ -3646,7 +3868,10 @@ mod tests {
         std::fs::write(scratch.join("cache"), b"x").unwrap();
         copy_session_workspace_to_thread(&data, &id).await.unwrap();
         remove_thread_workspace(&data, &id).await.unwrap();
-        assert!(scratch.join("cache").is_file(), "the session's scratch survives");
+        assert!(
+            scratch.join("cache").is_file(),
+            "the session's scratch survives"
+        );
 
         // With no legacy session sandbox the scratch goes, as for any thread.
         remove_session_workspace(&data, &id).await.unwrap();
@@ -3662,7 +3887,9 @@ mod tests {
         let data = unique_data_folder();
         seed_session(&data, "cw-10");
         ensure_thread_workspace(&data, "other").await.unwrap();
-        copy_session_workspace_to_thread(&data, "cw-10").await.unwrap();
+        copy_session_workspace_to_thread(&data, "cw-10")
+            .await
+            .unwrap();
         let dst = thread_workspace(&data, "cw-10").unwrap();
         let marker = copy_marker(&data, "cw-10").unwrap();
         age_file(&marker, COPY_GRACE + std::time::Duration::from_secs(60));
@@ -3670,9 +3897,14 @@ mod tests {
         sweep_thread_workspaces(&data, &["cw-10".to_string(), "other".to_string()])
             .await
             .unwrap();
-        assert!(dst.join("notes.md").is_file(), "a live thread's workspace stays");
+        assert!(
+            dst.join("notes.md").is_file(),
+            "a live thread's workspace stays"
+        );
 
-        sweep_thread_workspaces(&data, &["other".to_string()]).await.unwrap();
+        sweep_thread_workspaces(&data, &["other".to_string()])
+            .await
+            .unwrap();
         assert!(!dst.exists());
         assert!(!marker.exists(), "the marker goes with its workspace");
         let _ = std::fs::remove_dir_all(&data);
@@ -3687,9 +3919,16 @@ mod tests {
         let data = unique_data_folder();
         seed_session(&data, "cw-11");
         ensure_thread_workspace(&data, "other").await.unwrap();
-        copy_session_workspace_to_thread(&data, "cw-11").await.unwrap();
-        sweep_thread_workspaces(&data, &["other".to_string()]).await.unwrap();
-        assert!(thread_workspace(&data, "cw-11").unwrap().join("notes.md").is_file());
+        copy_session_workspace_to_thread(&data, "cw-11")
+            .await
+            .unwrap();
+        sweep_thread_workspaces(&data, &["other".to_string()])
+            .await
+            .unwrap();
+        assert!(thread_workspace(&data, "cw-11")
+            .unwrap()
+            .join("notes.md")
+            .is_file());
         let _ = std::fs::remove_dir_all(&data);
     }
 
@@ -3707,7 +3946,9 @@ mod tests {
         std::fs::write(&old_marker, b"").unwrap();
         age_file(&old_marker, COPY_GRACE + std::time::Duration::from_secs(60));
         age_by(&old, COPY_GRACE + std::time::Duration::from_secs(60));
-        sweep_thread_workspaces(&data, &["keep-me".to_string()]).await.unwrap();
+        sweep_thread_workspaces(&data, &["keep-me".to_string()])
+            .await
+            .unwrap();
         assert!(!old.exists());
         assert!(!old_marker.exists());
         assert!(fresh.is_dir());

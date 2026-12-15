@@ -190,12 +190,14 @@ fn random_hex(bytes: usize) -> String {
 fn codex_chatgpt_account_id(token: &str) -> Result<String, String> {
     let mut segments = token.split('.');
     let _header = segments.next();
-    let payload = segments.next().ok_or_else(|| "token is not a JWT".to_string())?;
+    let payload = segments
+        .next()
+        .ok_or_else(|| "token is not a JWT".to_string())?;
     let decoded = URL_SAFE_NO_PAD
         .decode(payload)
         .map_err(|_| "token payload is not base64url".to_string())?;
-    let claims: serde_json::Value = serde_json::from_slice(&decoded)
-        .map_err(|_| "token payload is not JSON".to_string())?;
+    let claims: serde_json::Value =
+        serde_json::from_slice(&decoded).map_err(|_| "token payload is not JSON".to_string())?;
     claims
         .get("https://api.openai.com/auth")
         .and_then(|auth| auth.get("chatgpt_account_id"))
@@ -426,7 +428,6 @@ async fn bind_fresh_loopback() -> Option<CallbackListener> {
     None
 }
 
-
 fn token_request_body(
     login: &AccountLogin,
     code: &str,
@@ -493,16 +494,13 @@ async fn exchange(login: &AccountLogin, code: &str) -> Result<OAuthToken, String
         AccountProvider::Claude => request.json(&token_request_body(login, code)),
         AccountProvider::Codex => request.form(&token_request_body(login, code)),
     };
-    let response = request
-        .send()
-        .await
-        .map_err(|error| {
-            debug_log(&format!(
-                "exchange: could not reach {}: {error}",
-                login.token_endpoint
-            ));
-            "could not exchange the authorization code".to_string()
-        })?;
+    let response = request.send().await.map_err(|error| {
+        debug_log(&format!(
+            "exchange: could not reach {}: {error}",
+            login.token_endpoint
+        ));
+        "could not exchange the authorization code".to_string()
+    })?;
     if !response.status().is_success() {
         let status = response.status();
         let body = response.text().await.unwrap_or_default();
@@ -585,13 +583,12 @@ pub async fn refresh(provider: AccountProvider, token: &OAuthToken) -> Result<OA
             .json(&body),
         AccountProvider::Codex => request.form(&body),
     };
-    let response = request
-        .send()
-        .await
-        .map_err(|error| {
-            debug_log(&format!("refresh: could not reach {token_endpoint}: {error}"));
-            "could not refresh the account token".to_string()
-        })?;
+    let response = request.send().await.map_err(|error| {
+        debug_log(&format!(
+            "refresh: could not reach {token_endpoint}: {error}"
+        ));
+        "could not refresh the account token".to_string()
+    })?;
     if !response.status().is_success() {
         let status = response.status();
         let body = response.text().await.unwrap_or_default();
@@ -880,7 +877,6 @@ pub fn has_oauth_credential(provider: &str) -> bool {
     true
 }
 
-
 pub fn store(provider: AccountProvider, token: &OAuthToken) -> Result<(), String> {
     CredentialStore::store(
         provider.credential_provider(),
@@ -955,11 +951,7 @@ pub async fn claude_plan_summary(fallback: &str) -> String {
 fn is_paid_claude_tier(tier: Option<&str>) -> bool {
     matches!(
         tier,
-        Some("team")
-            | Some("pro")
-            | Some("enterprise")
-            | Some("max")
-            | Some("premium")
+        Some("team") | Some("pro") | Some("enterprise") | Some("max") | Some("premium")
     )
 }
 
@@ -978,7 +970,6 @@ fn claude_plan_message(heavy_ok: bool, tier: Option<&str>) -> String {
         "Claude account resolves to a plan without heavy-model access (likely the free personal plan): claude-sonnet-5 is rate-limited (429) while claude-haiku-4-5 works. This is a quota/entitlement boundary, not a sign-in problem, so reusing Claude Code's saved login (sign out with x on the picker) inherits whatever quota that workspace carries - heavy-model access only improves if your Claude Code workspace has a premium allowance.".to_string()
     }
 }
-
 
 pub async fn complete_callback_login_with_manual(
     listener: CallbackListener,
@@ -1016,15 +1007,11 @@ pub async fn complete_callback_login_with_manual(
     complete_code_login(login, code).await
 }
 
-async fn complete_code_login(
-    login: AccountLogin,
-    code: String,
-) -> Result<AccountProvider, String> {
+async fn complete_code_login(login: AccountLogin, code: String) -> Result<AccountProvider, String> {
     let provider = login.provider;
     let token = exchange(&login, &code).await?;
-    let definition =
-        crate::core::cli::auth::provider_by_id(provider.credential_provider())
-            .ok_or_else(|| "selected account is unavailable".to_string())?;
+    let definition = crate::core::cli::auth::provider_by_id(provider.credential_provider())
+        .ok_or_else(|| "selected account is unavailable".to_string())?;
     #[cfg(test)]
     let definition = {
         let mut definition = definition;
@@ -1078,16 +1065,19 @@ async fn complete_code_login(
             }
         }
     } else {
-        let models =
-            crate::core::cli::auth::providers::discover_models(&definition, &token.access_token, true)
-                .await
-                .map_err(|error| {
-                    debug_log(&format!(
-                        "model discovery: {} rejected the token: {error:?}",
-                        definition.id
-                    ));
-                    "could not discover account models".to_string()
-                })?;
+        let models = crate::core::cli::auth::providers::discover_models(
+            &definition,
+            &token.access_token,
+            true,
+        )
+        .await
+        .map_err(|error| {
+            debug_log(&format!(
+                "model discovery: {} rejected the token: {error:?}",
+                definition.id
+            ));
+            "could not discover account models".to_string()
+        })?;
         (
             models,
             matches!(
@@ -1276,7 +1266,6 @@ mod tests {
                 result
             })
     }
-
 
     /// A Claude-specific completion helper. Claude OAuth keeps the real
     /// `/v1/models` discovery path, so these tests exercise discovery failure
@@ -1489,13 +1478,12 @@ mod tests {
         );
         // Anthropic accepts only `state == code_verifier`, so Claude's state
         // must equal its verifier (not be an independent random value).
-        assert_eq!(login.state, login.verifier, "Claude state must equal verifier");
+        assert_eq!(
+            login.state, login.verifier,
+            "Claude state must equal verifier"
+        );
         assert!(
-            url.query_pairs()
-                .find(|(key, _)| key == "state")
-                .unwrap()
-                .1
-                == login.verifier,
+            url.query_pairs().find(|(key, _)| key == "state").unwrap().1 == login.verifier,
             "authorize URL state must be the verifier"
         );
     }
@@ -1506,10 +1494,7 @@ mod tests {
         let url = url::Url::parse(&login.authorization_url).unwrap();
 
         assert_eq!(
-            url.query_pairs()
-                .find(|(key, _)| key == "scope")
-                .unwrap()
-                .1,
+            url.query_pairs().find(|(key, _)| key == "scope").unwrap().1,
             "openid profile email offline_access"
         );
         assert_eq!(
@@ -1519,7 +1504,13 @@ mod tests {
                 .1,
             "jan"
         );
-        assert_eq!(url.query_pairs().find(|(key, _)| key == "client_id").unwrap().1, "app_EMoamEEZ73f0CkXaXp7hrann");
+        assert_eq!(
+            url.query_pairs()
+                .find(|(key, _)| key == "client_id")
+                .unwrap()
+                .1,
+            "app_EMoamEEZ73f0CkXaXp7hrann"
+        );
         assert_eq!(login.token_endpoint, "https://auth.openai.com/oauth/token");
     }
 
@@ -1679,10 +1670,7 @@ mod tests {
                     }
                 }
                 let request = String::from_utf8_lossy(&request);
-                assert!(
-                    request.starts_with("POST /token HTTP/1.1\r\n"),
-                    "{request}"
-                );
+                assert!(request.starts_with("POST /token HTTP/1.1\r\n"), "{request}");
                 let lower = request.to_ascii_lowercase();
                 assert!(
                     lower.contains(&expected.to_ascii_lowercase()),
@@ -1767,7 +1755,8 @@ mod tests {
                 "missing chatgpt-account-id in: {request}"
             );
             assert!(
-                request.to_ascii_lowercase()
+                request
+                    .to_ascii_lowercase()
                     .contains("openai-beta: responses=experimental"),
                 "missing OpenAI-Beta in: {request}"
             );
@@ -1789,7 +1778,9 @@ mod tests {
             );
 
             // Completion must persist in this fixture, not another thread's home.
-            assert!(crate::core::agent::global_config::global_config_path().unwrap().is_file());
+            assert!(crate::core::agent::global_config::global_config_path()
+                .unwrap()
+                .is_file());
             let cfg = load_global_config().unwrap().get("openai").unwrap().clone();
             assert!(cfg.api_key.is_none());
             assert!(cfg.api_keys.is_empty());
@@ -1872,7 +1863,6 @@ mod tests {
         });
     }
 
-
     #[test]
     fn account_model_discovery_unauthorized_leaves_no_account_state() {
         let _tmp = TempSecrets::new();
@@ -1882,9 +1872,11 @@ mod tests {
 
             assert!(!error.contains("exchanged-account-token"), "{error}");
             assert!(!error.contains("authorization-code"), "{error}");
-            assert!(CredentialStore::load(AccountProvider::Claude.credential_provider())
-                .unwrap()
-                .is_none());
+            assert!(
+                CredentialStore::load(AccountProvider::Claude.credential_provider())
+                    .unwrap()
+                    .is_none()
+            );
             assert!(!load_global_config().unwrap().contains_key("anthropic"));
         });
     }
@@ -1900,9 +1892,11 @@ mod tests {
             assert!(!error.contains("not-json-without-secret"), "{error}");
             assert!(!error.contains("exchanged-account-token"), "{error}");
             assert!(!error.contains("authorization-code"), "{error}");
-            assert!(CredentialStore::load(AccountProvider::Claude.credential_provider())
-                .unwrap()
-                .is_none());
+            assert!(
+                CredentialStore::load(AccountProvider::Claude.credential_provider())
+                    .unwrap()
+                    .is_none()
+            );
             assert!(!load_global_config().unwrap().contains_key("anthropic"));
         });
     }
@@ -1915,9 +1909,11 @@ mod tests {
 
             assert!(!error.contains("exchanged-account-token"), "{error}");
             assert!(!error.contains("authorization-code"), "{error}");
-            assert!(CredentialStore::load(AccountProvider::Claude.credential_provider())
-                .unwrap()
-                .is_none());
+            assert!(
+                CredentialStore::load(AccountProvider::Claude.credential_provider())
+                    .unwrap()
+                    .is_none()
+            );
             assert!(!load_global_config().unwrap().contains_key("anthropic"));
         });
     }
@@ -1974,7 +1970,6 @@ mod tests {
         assert!(!fields.contains_key("access_token"));
     }
 
-
     #[test]
     fn claude_plan_message_heavy_access_names_premium() {
         let text = claude_plan_message(true, None);
@@ -2030,7 +2025,10 @@ mod tests {
             Some("sk-ant-oat01-abc")
         );
         // A missing/empty access token must not come through as Some("").
-        assert_eq!(parse_claude_code_secret(r#"{"claudeAiOauth":{"accessToken":""}}"#), None);
+        assert_eq!(
+            parse_claude_code_secret(r#"{"claudeAiOauth":{"accessToken":""}}"#),
+            None
+        );
         assert_eq!(
             parse_claude_code_secret(r#"{"claudeAiOauth":{"refreshToken":"sk-ant-ort01-x"}}"#),
             None

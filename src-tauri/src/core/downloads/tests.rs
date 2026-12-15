@@ -416,7 +416,10 @@ fn err_chain_keeps_the_cause_err_to_string_drops() {
     // reqwest's Display is only the outer layer; the reason is two sources down.
     let io = std::io::Error::other("connection refused (os error 10061)");
     let connect = Layered("tcp connect error", Some(Box::new(io)));
-    let outer = Layered("error sending request for url (https://huggingface.co/x.gguf)", Some(Box::new(connect)));
+    let outer = Layered(
+        "error sending request for url (https://huggingface.co/x.gguf)",
+        Some(Box::new(connect)),
+    );
 
     assert_eq!(
         err_to_string(&outer),
@@ -453,7 +456,10 @@ async fn a_refused_connection_surfaces_its_cause_through_reqwest() {
 fn err_chain_does_not_repeat_a_cause_the_parent_already_prints() {
     let inner = Layered("timed out", None);
     let outer = Layered("request failed: timed out", Some(Box::new(inner)));
-    assert_eq!(err_chain_to_string(&outer), "Error: request failed: timed out");
+    assert_eq!(
+        err_chain_to_string(&outer),
+        "Error: request failed: timed out"
+    );
 }
 
 #[test]

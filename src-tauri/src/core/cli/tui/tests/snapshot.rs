@@ -29,11 +29,11 @@
 use super::*;
 use crate::core::agent::todo::TodoStatus::{Abandoned, Completed, InProgress, Pending as Open};
 use crate::core::cli::tui::motion::{with_mode, MotionMode};
+use crate::core::cli::tui::theme::{with_theme, ColorDepth, Theme};
 use crate::core::cli::tui::{
     background_rows, input_box_height, subagent_group, turn_stats_line, work_group_lines, Level,
     TRANSCRIPT_BOTTOM_PAD,
 };
-use crate::core::cli::tui::theme::{with_theme, ColorDepth, Theme};
 use ratatui::backend::TestBackend;
 use ratatui::widgets::Paragraph;
 use ratatui::Terminal;
@@ -169,7 +169,9 @@ fn assert_buffer(name: &str, buf: &Buffer) {
 // ---- Header / status badge ------------------------------------------------
 
 fn header_buffer(app: &App, theme: Theme) -> Buffer {
-    pinned(theme, || lines_buffer(vec![Line::from(header_spans(app))], 100))
+    pinned(theme, || {
+        lines_buffer(vec![Line::from(header_spans(app))], 100)
+    })
 }
 
 #[test]
@@ -238,10 +240,7 @@ fn permission_prompt_for_a_command() {
     let mut app = snapshot_app();
     start_turn(&mut app, "check the tree");
     permission(&mut app, "p1", "git status && cargo test --lib");
-    assert_buffer(
-        "permission_prompt_exec",
-        &frame(&mut app, DARK, 80, 20),
-    );
+    assert_buffer("permission_prompt_exec", &frame(&mut app, DARK, 80, 20));
 }
 
 /// An escalation shows the model's reason under the command and offers no
@@ -261,10 +260,7 @@ fn permission_prompt_to_escalate_out_of_the_sandbox() {
         offers_always: false,
         justification: Some("cargo needs to write ~/.cargo/registry to fetch crates".into()),
     });
-    assert_buffer(
-        "permission_prompt_escalate",
-        &frame(&mut app, DARK, 80, 20),
-    );
+    assert_buffer("permission_prompt_escalate", &frame(&mut app, DARK, 80, 20));
 }
 
 #[test]
@@ -375,7 +371,10 @@ fn diff_preview_plain_light() {
 fn diff_preview_truncates_long_rows_and_counts_the_rest() {
     let mut diff = String::from("@@ -1,0 +1,30 @@\n");
     for i in 0..30 {
-        let _ = writeln!(diff, "+line {i:02} of a long generated block that overflows the box");
+        let _ = writeln!(
+            diff,
+            "+line {i:02} of a long generated block that overflows the box"
+        );
     }
     assert_buffer(
         "diff_preview_truncated_narrow",
@@ -408,28 +407,23 @@ fn todo_panel_multi_phase() {
     app.todos = todos_from(vec![
         (
             "backend",
-            vec![("scaffold", Completed), ("routes", InProgress), ("auth", Open)],
+            vec![
+                ("scaffold", Completed),
+                ("routes", InProgress),
+                ("auth", Open),
+            ],
         ),
         ("frontend", vec![("ui", Open)]),
     ]);
-    assert_buffer(
-        "todo_panel_multi_phase",
-        &frame(&mut app, DARK, 100, 18),
-    );
+    assert_buffer("todo_panel_multi_phase", &frame(&mut app, DARK, 100, 18));
 }
 
 #[test]
 fn todo_panel_narrow() {
     let mut app = snapshot_app();
     start_turn(&mut app, "build it");
-    app.todos = todos_from(vec![(
-        "",
-        vec![("routes", InProgress), ("auth", Open)],
-    )]);
-    assert_buffer(
-        "todo_panel_narrow",
-        &frame(&mut app, DARK, 60, 18),
-    );
+    app.todos = todos_from(vec![("", vec![("routes", InProgress), ("auth", Open)])]);
+    assert_buffer("todo_panel_narrow", &frame(&mut app, DARK, 60, 18));
 }
 
 // ---- Subagents and /agents ------------------------------------------------
@@ -482,7 +476,11 @@ fn agents_inspector_lists_the_fan_out() {
 
 // ---- Monitors and background shells ----------------------------------------
 
-fn shell(pid: u32, command: &str, elapsed_secs: u64) -> tauri_plugin_agent_tools::tools::proc::ShellInfo {
+fn shell(
+    pid: u32,
+    command: &str,
+    elapsed_secs: u64,
+) -> tauri_plugin_agent_tools::tools::proc::ShellInfo {
     tauri_plugin_agent_tools::tools::proc::ShellInfo {
         pid,
         command: command.into(),
@@ -534,7 +532,10 @@ fn monitor_group_overflow_counts_the_rest() {
 #[test]
 fn shells_inspector_lists_the_shells() {
     let mut app = snapshot_app();
-    app.bg_shells = vec![shell(4242, "npm run dev", 65), shell(4343, "cargo build --release", 7)];
+    app.bg_shells = vec![
+        shell(4242, "npm run dev", 65),
+        shell(4343, "cargo build --release", 7),
+    ];
     open_background_shells_picker(&mut app);
     assert_buffer("shells_inspector_list", &frame(&mut app, DARK, 80, 10));
 }
@@ -546,7 +547,9 @@ fn shells_inspector_detail() {
     let mut app = snapshot_app();
     app.bg_shells = vec![shell(4242, "npm run dev", 65)];
     open_background_shells_picker(&mut app);
-    let output: String = (1..=12).map(|i| format!("[vite] hmr update /src/App.tsx ({i})\n")).collect();
+    let output: String = (1..=12)
+        .map(|i| format!("[vite] hmr update /src/App.tsx ({i})\n"))
+        .collect();
     app.shell_detail = Some(crate::core::cli::tui::ShellDetail {
         pid: 4242,
         command: "npm run dev".into(),
@@ -587,7 +590,10 @@ fn transcript_backgrounded_shell_command() {
 #[test]
 fn background_shells_over_the_input() {
     let mut app = snapshot_app();
-    app.bg_shells = vec![shell(4242, "npm run dev", 65), shell(4343, "tail -f app.log", 7)];
+    app.bg_shells = vec![
+        shell(4242, "npm run dev", 65),
+        shell(4343, "tail -f app.log", 7),
+    ];
     assert_buffer("background_shells", &frame(&mut app, DARK, 80, 13));
 }
 
@@ -614,14 +620,23 @@ fn background_rows_buffer(app: &mut App, w: u16, now: Instant) -> Buffer {
 fn subagents_running_after_the_turn() {
     let now = Instant::now();
     let mut app = idle_fan_out(now);
-    assert_buffer("subagents_idle_running", &background_rows_buffer(&mut app, 80, now));
-    assert_buffer("subagents_idle_narrow", &background_rows_buffer(&mut app, 36, now));
+    assert_buffer(
+        "subagents_idle_running",
+        &background_rows_buffer(&mut app, 80, now),
+    );
+    assert_buffer(
+        "subagents_idle_narrow",
+        &background_rows_buffer(&mut app, 36, now),
+    );
     app.apply(StreamEvent::SubagentEnd {
         run_id: "sub-kv-review-1".into(),
         name: "kv-review".into(),
         error: None,
     });
-    assert_buffer("subagents_idle_one_finished", &background_rows_buffer(&mut app, 80, now));
+    assert_buffer(
+        "subagents_idle_one_finished",
+        &background_rows_buffer(&mut app, 80, now),
+    );
 }
 
 /// A child that issues several calls in one request, as its stream delivers
@@ -662,11 +677,17 @@ fn subagent_parallel_calls_stay_visible_until_the_last_result() {
     for w in [80, 50, 36] {
         let shown = row(&mut app, w);
         assert!(shown.contains("1m 05s \u{b7} Running"), "@{w}: {shown}");
-        assert!(shown.trim_end_matches([' ', '|']).ends_with("..."), "@{w}: {shown}");
+        assert!(
+            shown.trim_end_matches([' ', '|']).ends_with("..."),
+            "@{w}: {shown}"
+        );
         assert!(!shown.contains("in flight"), "@{w}: {shown}");
     }
     assert!(row(&mut app, 120).contains(&format!("1m 05s \u{b7} Running {cmd}")));
-    assert_buffer("subagents_idle_parallel", &background_rows_buffer(&mut app, 80, now));
+    assert_buffer(
+        "subagents_idle_parallel",
+        &background_rows_buffer(&mut app, 80, now),
+    );
     let result = |id: &str| {
         child(StreamEvent::ToolResult {
             id: id.into(),
@@ -709,8 +730,16 @@ fn subagents_and_shells_over_the_idle_input() {
 fn background_work_block_idle_running_and_narrow() {
     let now = Instant::now();
     let mut app = idle_fan_out(now);
-    app.monitors = vec![monitor("mon-3", "CI done #9487", "gh pr checks 9487 --json bucket", 25)];
-    app.bg_shells = vec![shell(4242, "npm run dev", 65), shell(4343, "tail -f app.log", 7)];
+    app.monitors = vec![monitor(
+        "mon-3",
+        "CI done #9487",
+        "gh pr checks 9487 --json bucket",
+        25,
+    )];
+    app.bg_shells = vec![
+        shell(4242, "npm run dev", 65),
+        shell(4343, "tail -f app.log", 7),
+    ];
     for panel in &mut app.subagents {
         panel.started = None;
     }
@@ -724,15 +753,30 @@ fn background_work_block_idle_running_and_narrow() {
     let block = |buf: &Buffer| -> Vec<String> {
         let text = render_snapshot(buf);
         let rows: Vec<&str> = text.lines().take(20).collect();
-        let rule = rows.iter().rposition(|r| r.starts_with("|\u{2500}")).expect("rule");
-        let top = rows.iter().position(|r| r.starts_with("| 1 monitor")).expect("head");
+        let rule = rows
+            .iter()
+            .rposition(|r| r.starts_with("|\u{2500}"))
+            .expect("rule");
+        let top = rows
+            .iter()
+            .position(|r| r.starts_with("| 1 monitor"))
+            .expect("head");
         rows[top..=rule].iter().map(|r| r.to_string()).collect()
     };
-    assert_eq!(block(&idle), block(&running), "the block does not move with the turn");
+    assert_eq!(
+        block(&idle),
+        block(&running),
+        "the block does not move with the turn"
+    );
     assert_buffer("background_work_narrow", &frame(&mut app, DARK, 40, 20));
-    assert_buffer("background_work_very_narrow", &frame(&mut app, DARK, 24, 20));
+    assert_buffer(
+        "background_work_very_narrow",
+        &frame(&mut app, DARK, 24, 20),
+    );
     // Under `BACKGROUND_CHILD_MIN_NAME` columns of name: heads alone.
-    let heads = pinned(DARK, || lines_buffer(background_rows(&mut app, 12, 20, now), 12));
+    let heads = pinned(DARK, || {
+        lines_buffer(background_rows(&mut app, 12, 20, now), 12)
+    });
     assert_buffer("background_work_heads_only", &heads);
 }
 
@@ -958,10 +1002,16 @@ fn agents_inspector_detail_takes_a_message() {
     );
     child(&mut app, StreamEvent::Parked);
     open_kv_review_detail(&mut app);
-    assert_buffer("agents_inspector_detail_idle_input", &frame(&mut app, DARK, 80, 16));
+    assert_buffer(
+        "agents_inspector_detail_idle_input",
+        &frame(&mut app, DARK, 80, 16),
+    );
     app.input = "check the lock order too".into();
     app.cursor = app.input.len();
-    assert_buffer("agents_inspector_detail_draft", &frame(&mut app, DARK, 80, 16));
+    assert_buffer(
+        "agents_inspector_detail_draft",
+        &frame(&mut app, DARK, 80, 16),
+    );
 }
 
 /// A permission request from the child lands while its detail is open: it is
@@ -1022,7 +1072,10 @@ fn agents_inspector_detail_under_an_ask() {
         request,
         timeout_secs: None,
     });
-    assert_buffer("agents_inspector_detail_ask", &frame(&mut app, DARK, 80, 20));
+    assert_buffer(
+        "agents_inspector_detail_ask",
+        &frame(&mut app, DARK, 80, 20),
+    );
 }
 
 // ---- Model picker -----------------------------------------------------------
@@ -1120,9 +1173,7 @@ fn finish_turn(app: &mut App, prompt: u64, output: u64) {
         .transcript
         .rows
         .iter()
-        .rposition(|r| {
-            matches!(&r.kind, RowKind::Line(l) if line_text(l).contains("Worked for "))
-        })
+        .rposition(|r| matches!(&r.kind, RowKind::Line(l) if line_text(l).contains("Worked for ")))
         .expect("the turn left a receipt");
     let pinned = turn_stats_line(prompt, output, Duration::from_secs(2), "03:04".into());
     app.transcript.rows[receipt] = Row::line(pinned);
@@ -1171,12 +1222,39 @@ fn transcript_markdown_answer_with_receipt() {
 fn transcript_closed_tool_group() {
     let mut app = snapshot_app();
     start_turn(&mut app, "where is the parser?");
-    tool_call(&mut app, "c1", "grep", json!({ "pattern": "fn parse_command" }));
+    tool_call(
+        &mut app,
+        "c1",
+        "grep",
+        json!({ "pattern": "fn parse_command" }),
+    );
     tool_call(&mut app, "c2", "glob", json!({ "pattern": "src/**/*.rs" }));
-    tool_call(&mut app, "c3", "read", json!({ "path": "src/core/cli/tui.rs" }));
-    tool_call(&mut app, "c4", "read", json!({ "path": "src/core/cli/mod.rs" }));
-    tool_result(&mut app, "c1", "src/core/cli/tui.rs:812: fn parse_command(", false, None);
-    tool_result(&mut app, "c2", "src/main.rs\nsrc/lib.rs\nsrc/core/cli/tui.rs", false, None);
+    tool_call(
+        &mut app,
+        "c3",
+        "read",
+        json!({ "path": "src/core/cli/tui.rs" }),
+    );
+    tool_call(
+        &mut app,
+        "c4",
+        "read",
+        json!({ "path": "src/core/cli/mod.rs" }),
+    );
+    tool_result(
+        &mut app,
+        "c1",
+        "src/core/cli/tui.rs:812: fn parse_command(",
+        false,
+        None,
+    );
+    tool_result(
+        &mut app,
+        "c2",
+        "src/main.rs\nsrc/lib.rs\nsrc/core/cli/tui.rs",
+        false,
+        None,
+    );
     tool_result(&mut app, "c3", "fn main() {}", false, None);
     tool_result(&mut app, "c4", "pub mod tui;", false, None);
     app.transcript.finalize_tool_group();
@@ -1187,7 +1265,12 @@ fn transcript_closed_tool_group() {
 fn transcript_finished_shell_command() {
     let mut app = snapshot_app();
     start_turn(&mut app, "run the tests");
-    tool_call(&mut app, "b1", "bash", json!({ "command": "cargo test --lib parser" }));
+    tool_call(
+        &mut app,
+        "b1",
+        "bash",
+        json!({ "command": "cargo test --lib parser" }),
+    );
     tool_result(
         &mut app,
         "b1",
@@ -1254,10 +1337,31 @@ fn transcript_running_shell_command() {
 /// The three commands of the run the grouped fixtures share, one failing.
 fn run_three_commands(app: &mut App) {
     start_turn(app, "check and test the cli");
-    tool_call(app, "b1", "bash", json!({ "command": "cargo check --features cli" }));
-    tool_call(app, "b2", "bash", json!({ "command": "git status --short" }));
-    tool_call(app, "b3", "bash", json!({ "command": "cargo test -- cli::" }));
-    tool_result(app, "b1", "Finished dev profile in 2.1s\n[exit 0]", false, None);
+    tool_call(
+        app,
+        "b1",
+        "bash",
+        json!({ "command": "cargo check --features cli" }),
+    );
+    tool_call(
+        app,
+        "b2",
+        "bash",
+        json!({ "command": "git status --short" }),
+    );
+    tool_call(
+        app,
+        "b3",
+        "bash",
+        json!({ "command": "cargo test -- cli::" }),
+    );
+    tool_result(
+        app,
+        "b1",
+        "Finished dev profile in 2.1s\n[exit 0]",
+        false,
+        None,
+    );
     tool_result(app, "b2", " M src/foo.rs\n[exit 0]", false, None);
     let failed: String = std::iter::once("test a ... FAILED\n".to_string())
         .chain((0..40).map(|i| format!("line {i}\n")))
@@ -1285,7 +1389,12 @@ fn transcript_grouped_shell_commands() {
 fn transcript_grouped_shell_commands_running() {
     let mut app = snapshot_app();
     start_turn(&mut app, "build it");
-    tool_call(&mut app, "b1", "bash", json!({ "command": "git pull --ff-only" }));
+    tool_call(
+        &mut app,
+        "b1",
+        "bash",
+        json!({ "command": "git pull --ff-only" }),
+    );
     tool_call(&mut app, "b2", "bash", json!({ "command": "make build" }));
     tool_result(&mut app, "b1", "Already up to date.\n[exit 0]", false, None);
     for chunk in ["compiling core\n", "compiling cli\n", "linking jan"] {
@@ -1315,7 +1424,13 @@ fn grouped_shell_commands_narrow() {
         "bash",
         json!({ "command": "cd src-tauri\ncargo clippy --all-targets -- -D warnings" }),
     );
-    tool_result(&mut app, "b4", "warning: unused variable `width_of_the_row`\n[exit 0]", false, None);
+    tool_result(
+        &mut app,
+        "b4",
+        "warning: unused variable `width_of_the_row`\n[exit 0]",
+        false,
+        None,
+    );
     app.transcript.finalize_tool_group();
     let group = app.transcript.groups.last().expect("folded group");
     let lines = pinned(DARK, || group.row(super::super::GroupRow::Closed).lines(30));
@@ -1328,14 +1443,38 @@ fn grouped_shell_commands_narrow() {
 fn transcript_folded_worked_summary() {
     let mut app = snapshot_app();
     start_turn(&mut app, "why does the cli test fail?");
-    app.apply(StreamEvent::Reasoning { text: "Look at the parser first.".into() });
-    tool_call(&mut app, "r1", "read", json!({ "path": "src/core/cli/mod.rs" }));
-    tool_call(&mut app, "r2", "read", json!({ "path": "src/core/cli/tui.rs" }));
+    app.apply(StreamEvent::Reasoning {
+        text: "Look at the parser first.".into(),
+    });
+    tool_call(
+        &mut app,
+        "r1",
+        "read",
+        json!({ "path": "src/core/cli/mod.rs" }),
+    );
+    tool_call(
+        &mut app,
+        "r2",
+        "read",
+        json!({ "path": "src/core/cli/tui.rs" }),
+    );
     tool_result(&mut app, "r1", "pub mod tui;", false, None);
     tool_result(&mut app, "r2", "fn main() {}", false, None);
-    app.apply(StreamEvent::Reasoning { text: "Now run it.".into() });
-    tool_call(&mut app, "b1", "bash", json!({ "command": "cargo test -- cli::" }));
-    tool_call(&mut app, "b2", "bash", json!({ "command": "git diff --stat" }));
+    app.apply(StreamEvent::Reasoning {
+        text: "Now run it.".into(),
+    });
+    tool_call(
+        &mut app,
+        "b1",
+        "bash",
+        json!({ "command": "cargo test -- cli::" }),
+    );
+    tool_call(
+        &mut app,
+        "b2",
+        "bash",
+        json!({ "command": "git diff --stat" }),
+    );
     tool_result(&mut app, "b1", "ok\n[exit 0]", false, None);
     tool_result(&mut app, "b2", "1 file changed\n[exit 0]", false, None);
     token(&mut app, "It passes now.");
@@ -1403,7 +1542,10 @@ fn transcript_error_and_warning_notes() {
     app.note("model switched to gpt-5-mini");
     app.system(Level::Warn, "press Ctrl-C or Ctrl-D again to quit");
     start_turn(&mut app, "summarize the log");
-    app.on_error("upstream".into(), "502 Bad Gateway from the provider".into());
+    app.on_error(
+        "upstream".into(),
+        "502 Bad Gateway from the provider".into(),
+    );
     assert_buffer("transcript_error_and_warning_notes", &body(&mut app));
 }
 
@@ -1413,7 +1555,10 @@ fn transcript_user_tool_and_answer() {
     start_turn(&mut app, "what does main do?");
     tool_call(&mut app, "c1", "read", json!({ "path": "src/main.rs" }));
     tool_result(&mut app, "c1", "fn main() { app_lib::run() }", false, None);
-    token(&mut app, "It hands off to `app_lib::run`, which starts the app.");
+    token(
+        &mut app,
+        "It hands off to `app_lib::run`, which starts the app.",
+    );
     finish_turn(&mut app, 3_100, 18);
     assert_buffer("transcript_user_tool_and_answer", &body(&mut app));
 }
@@ -1478,7 +1623,10 @@ fn event_note_and_report() {
 fn event_error_and_denied_permission() {
     event_kind_snapshot("event_error_and_denied_permission", |app| {
         app.system(Level::Error, "denied: execute via 'bash' on rm -rf build");
-        app.on_error("upstream".into(), "502 Bad Gateway from the provider".into());
+        app.on_error(
+            "upstream".into(),
+            "502 Bad Gateway from the provider".into(),
+        );
     });
 }
 
@@ -1505,29 +1653,40 @@ fn event_compaction_and_retry() {
 fn event_memory_tidy() {
     event_kind_snapshot("event_memory_tidy", |app| {
         app.tidy_running = Some(super::super::TidyKind::Manual);
-        super::finish_memory_tidy(app, Ok("archived pr-1\narchived old\nmerged a into b".into()));
+        super::finish_memory_tidy(
+            app,
+            Ok("archived pr-1\narchived old\nmerged a into b".into()),
+        );
     });
 }
 
 #[test]
 fn event_child_notes() {
     event_kind_snapshot("event_child_notes", |app| {
-        general_4(app, StreamEvent::Notice {
-            text: "Upstream request failed: connection reset by the peer while reading".into(),
-        });
-        general_4(app, StreamEvent::Retry {
-            attempt: 2,
-            max_attempts: 5,
-            delay_ms: 0,
-            reason: "Upstream request failed: 502".into(),
-        });
+        general_4(
+            app,
+            StreamEvent::Notice {
+                text: "Upstream request failed: connection reset by the peer while reading".into(),
+            },
+        );
+        general_4(
+            app,
+            StreamEvent::Retry {
+                attempt: 2,
+                max_attempts: 5,
+                delay_ms: 0,
+                reason: "Upstream request failed: 502".into(),
+            },
+        );
     });
 }
 
 #[test]
 fn event_background_notices() {
     event_kind_snapshot("event_background_notices", |app| {
-        app.apply(StreamEvent::Notice { text: "Monitor mon-1: 'build' matched".into() });
+        app.apply(StreamEvent::Notice {
+            text: "Monitor mon-1: 'build' matched".into(),
+        });
         app.apply(StreamEvent::Notice {
             text: crate::core::agent::child_workspace::kept_notice(&[
                 "/tmp/wt-a on jan/agent/a (1 commit(s), 0 uncommitted file(s))".into(),
@@ -1539,16 +1698,24 @@ fn event_background_notices() {
 #[test]
 fn event_messages_between_agents() {
     event_kind_snapshot("event_messages_between_agents", |app| {
-        tool_call(app, "m1", "message_subagent", json!({
-            "name": "general-4",
-            "message": "Narrow it to the parser.\nSkip the lexer: it is covered.",
-        }));
+        tool_call(
+            app,
+            "m1",
+            "message_subagent",
+            json!({
+                "name": "general-4",
+                "message": "Narrow it to the parser.\nSkip the lexer: it is covered.",
+            }),
+        );
         tool_result(app, "m1", "Queued for subagent 'general-4'", false, None);
-        general_4(app, StreamEvent::ToolCall {
-            id: "c1".into(),
-            name: "message_main_agent".into(),
-            args: json!({ "message": "Found the bug in parse_command.\nIt drops the last token." }),
-        });
+        general_4(
+            app,
+            StreamEvent::ToolCall {
+                id: "c1".into(),
+                name: "message_main_agent".into(),
+                args: json!({ "message": "Found the bug in parse_command.\nIt drops the last token." }),
+            },
+        );
         app.apply(StreamEvent::AgentMessage {
             from: "general-4".into(),
             to: crate::core::agent::events::MAIN_AGENT.into(),
@@ -1560,10 +1727,15 @@ fn event_messages_between_agents() {
 #[test]
 fn event_subagent_dispatch_and_finish() {
     event_kind_snapshot("event_subagent_dispatch_and_finish", |app| {
-        tool_call(app, "d1", "dispatch_subagent", json!({ "subagents": [
+        tool_call(
+            app,
+            "d1",
+            "dispatch_subagent",
+            json!({ "subagents": [
             { "agent": "explore", "task": "Find the parser and report its entry point." },
             { "agent": "general", "task": "Write the docs." },
-        ] }));
+        ] }),
+        );
         tool_result(app, "d1", "dispatched", false, None);
         app.apply(StreamEvent::SubagentEnd {
             run_id: "sub-explore-1".into(),
@@ -1576,8 +1748,19 @@ fn event_subagent_dispatch_and_finish() {
 #[test]
 fn event_collected_subagent_answer() {
     event_kind_snapshot("event_collected_subagent_answer", |app| {
-        tool_call(app, "a1", "await_subagent", json!({ "run_id": "sub-explore-1" }));
-        tool_result(app, "a1", "The parser starts at parse_command.\nIt lives in tui.rs.", false, None);
+        tool_call(
+            app,
+            "a1",
+            "await_subagent",
+            json!({ "run_id": "sub-explore-1" }),
+        );
+        tool_result(
+            app,
+            "a1",
+            "The parser starts at parse_command.\nIt lives in tui.rs.",
+            false,
+            None,
+        );
     });
 }
 
@@ -1590,7 +1773,13 @@ fn event_tool_group_and_diff() {
         tool_result(app, "b1", "ok\n[exit 0]", false, None);
         app.transcript.finalize_tool_group();
         tool_call(app, "e1", "edit", json!({ "path": "src/geometry.rs" }));
-        tool_result(app, "e1", "Applied 1 edit(s)", false, Some("-    9 | fn area(w: u32) -> u32 {\n+    9 | fn area(w: u64) -> u64 {"));
+        tool_result(
+            app,
+            "e1",
+            "Applied 1 edit(s)",
+            false,
+            Some("-    9 | fn area(w: u32) -> u32 {\n+    9 | fn area(w: u64) -> u64 {"),
+        );
     });
 }
 

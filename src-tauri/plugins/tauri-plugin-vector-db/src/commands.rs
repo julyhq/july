@@ -1,7 +1,5 @@
+use crate::db::{self, AttachmentFileInfo, MemoryHit, MinimalChunkInput, SearchResult};
 use crate::{VectorDBError, VectorDBState};
-use crate::db::{
-    self, AttachmentFileInfo, MemoryHit, MinimalChunkInput, SearchResult,
-};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
@@ -31,7 +29,10 @@ pub async fn get_status(state: State<'_, VectorDBState>) -> Result<Status, Vecto
 
     let ann = db::try_load_sqlite_vec_verbose(&conn);
 
-    println!("[VectorDB] ANN status: {}", if ann { "AVAILABLE" } else { "NOT AVAILABLE" });
+    println!(
+        "[VectorDB] ANN status: {}",
+        if ann { "AVAILABLE" } else { "NOT AVAILABLE" }
+    );
     Ok(Status { ann_available: ann })
 }
 
@@ -47,9 +48,15 @@ pub async fn create_collection<R: tauri::Runtime>(
 
     let has_ann = db::create_schema(&conn, dimension)?;
     if has_ann {
-        println!("[VectorDB] ✓ Collection '{}' created with ANN support", name);
+        println!(
+            "[VectorDB] ✓ Collection '{}' created with ANN support",
+            name
+        );
     } else {
-        println!("[VectorDB] ⚠ Collection '{}' created WITHOUT ANN support (will use linear search)", name);
+        println!(
+            "[VectorDB] ⚠ Collection '{}' created WITHOUT ANN support (will use linear search)",
+            name
+        );
     }
     Ok(())
 }
@@ -113,7 +120,15 @@ pub async fn search_collection<R: tauri::Runtime>(
     let path = db::collection_path(&state.base_dir, &collection)?;
     let conn = db::open_or_init_conn(&path)?;
     let vec_loaded = db::try_load_sqlite_vec(&conn);
-    db::search_collection(&conn, &query_embedding, limit, threshold, mode, vec_loaded, file_ids)
+    db::search_collection(
+        &conn,
+        &query_embedding,
+        limit,
+        threshold,
+        mode,
+        vec_loaded,
+        file_ids,
+    )
 }
 
 #[tauri::command]

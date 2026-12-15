@@ -50,7 +50,9 @@ fn session_entries(messages: usize) -> Vec<DisplayEntry> {
             id,
             content: "edited".into(),
             is_error: false,
-            diff: Some(format!("@@ edit 1/1 @@\n-    let v = old({i});\n+    let v = new({i}, lorem);")),
+            diff: Some(format!(
+                "@@ edit 1/1 @@\n-    let v = old({i});\n+    let v = new({i}, lorem);"
+            )),
         });
         entries.push(DisplayEntry::Assistant {
             text: format!(
@@ -199,7 +201,11 @@ fn tui_perf_report() {
         "tui_perf_report ({} transcript rows)",
         app.transcript.rows.len()
     );
-    println!("  idle frame        mean {:.3} ms  p99 {:.3} ms", ms(idle_mean), ms(idle_p99));
+    println!(
+        "  idle frame        mean {:.3} ms  p99 {:.3} ms",
+        ms(idle_mean),
+        ms(idle_p99)
+    );
     println!(
         "  30KB stream       {frames} frames  total {:.1} ms  worst {:.3} ms",
         ms(stream_total),
@@ -432,7 +438,10 @@ fn the_tail_separator_check_copies_no_row() {
     take(&ROW_CLONES);
     draw_on(&mut term, &mut app);
     let streaming = take(&ROW_CLONES);
-    assert!(streaming <= idle, "streaming frame copied {streaming} rows, idle {idle}");
+    assert!(
+        streaming <= idle,
+        "streaming frame copied {streaming} rows, idle {idle}"
+    );
 }
 
 /// A search reads every row in place: no row is copied out of its cache.
@@ -535,10 +544,16 @@ fn output_frames_are_capped_and_input_is_not() {
     assert!(!gate(true, false, false, 5).due(), "output inside the cap");
     assert!(gate(true, false, false, 16).due(), "output after the cap");
     assert!(gate(true, true, false, 1).due(), "input draws at once");
-    assert!(gate(false, false, true, 50).due(), "an animation draws on its tick");
+    assert!(
+        gate(false, false, true, 50).due(),
+        "an animation draws on its tick"
+    );
     let mut ending = gate(false, false, false, 50);
     ending.animated_last = true;
-    assert!(ending.due(), "the frame after an animation stops still draws");
+    assert!(
+        ending.due(),
+        "the frame after an animation stops still draws"
+    );
 }
 
 /// The session is still only when nothing on screen moves with time; each
@@ -556,11 +571,9 @@ fn animating_lists_every_time_driven_state() {
     let mut check = |name: &str, set: &dyn Fn(&mut App), clear: &dyn Fn(&mut App)| {
         toggles(&mut app, name, set, clear)
     };
-    check(
-        "a running turn",
-        &|a| a.status = Status::Running,
-        &|a| a.status = Status::Idle,
-    );
+    check("a running turn", &|a| a.status = Status::Running, &|a| {
+        a.status = Status::Idle
+    });
     check(
         "the run clock",
         &|a| a.run_started = Some(Instant::now()),

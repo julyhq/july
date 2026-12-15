@@ -732,7 +732,10 @@ pub async fn authorize_mcp_server<R: Runtime>(
     if !oauth::is_allowed_oauth_url(&pending.authorization_url) {
         return Err(format!("'{name}' produced a sign-in URL Jan will not open"));
     }
-    if let Err(e) = app.opener().open_url(&pending.authorization_url, None::<&str>) {
+    if let Err(e) = app
+        .opener()
+        .open_url(&pending.authorization_url, None::<&str>)
+    {
         log::warn!("Could not open the browser for '{name}': {e}");
     }
 
@@ -743,10 +746,7 @@ pub async fn authorize_mcp_server<R: Runtime>(
 /// Forget one server's stored tokens. `false` when there were none, so the UI
 /// can tell "cleared" from "nothing to clear".
 #[tauri::command]
-pub async fn clear_mcp_auth<R: Runtime>(
-    app: AppHandle<R>,
-    name: String,
-) -> Result<bool, String> {
+pub async fn clear_mcp_auth<R: Runtime>(app: AppHandle<R>, name: String) -> Result<bool, String> {
     let folder = get_jan_data_folder_path(app);
     oauth::clear(&folder, &name)
 }
@@ -948,9 +948,8 @@ async fn try_browser_snapshot_tool(service: &RunningMcpService) -> Result<bool, 
         // Snapshot tool is very time-consuming
         // Extend timeout to make sure the tool call has enough time to succeed
         Duration::from_secs(20),
-        service.call_tool(
-            CallToolRequestParams::new("browser_snapshot").with_arguments(Map::new()),
-        ),
+        service
+            .call_tool(CallToolRequestParams::new("browser_snapshot").with_arguments(Map::new())),
     )
     .await;
 

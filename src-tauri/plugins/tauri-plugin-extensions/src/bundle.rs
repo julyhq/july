@@ -118,10 +118,7 @@ pub fn package_relative(raw: &[u8], is_dir: bool) -> Option<Vec<String>> {
         return is_dir.then(Vec::new);
     }
     let segments: Vec<String> = rest.split('/').map(str::to_string).collect();
-    segments
-        .iter()
-        .all(|s| safe_segment(s))
-        .then_some(segments)
+    segments.iter().all(|s| safe_segment(s)).then_some(segments)
 }
 
 fn kind_name(kind: EntryType) -> String {
@@ -164,7 +161,11 @@ fn make_dir(path: &Path) -> io::Result<()> {
 }
 
 /// Extracts the gzipped tarball `reader` into `dest`, which must not exist.
-pub fn extract<R: Read>(reader: R, dest: &Path, limits: Limits) -> Result<ExtractedPackage, BundleError> {
+pub fn extract<R: Read>(
+    reader: R,
+    dest: &Path,
+    limits: Limits,
+) -> Result<ExtractedPackage, BundleError> {
     if fs::symlink_metadata(dest).is_ok() {
         return Err(BundleError::DestinationExists(dest.to_path_buf()));
     }
@@ -260,7 +261,11 @@ fn extract_into<R: Read>(
         let lower = lower_segments.join("/");
         let mut target = dest.to_path_buf();
         let mut end = 0;
-        for (segment, lower_segment) in segments.iter().zip(&lower_segments).take(segments.len() - 1) {
+        for (segment, lower_segment) in segments
+            .iter()
+            .zip(&lower_segments)
+            .take(segments.len() - 1)
+        {
             // Offsets come from the lowercased segments: lowercasing may
             // change a character's byte length.
             end += lower_segment.len();
@@ -299,7 +304,10 @@ fn extract_into<R: Read>(
                 limit: limits.max_file_bytes,
             });
         }
-        let mut file = OpenOptions::new().write(true).create_new(true).open(&target)?;
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&target)?;
         let written = io::copy(&mut (&mut entry).take(limits.max_file_bytes + 1), &mut file)?;
         if written > limits.max_file_bytes {
             return Err(BundleError::FileTooLarge {
@@ -346,7 +354,10 @@ mod tests {
     fn accepts_plain_paths_under_package() {
         assert_eq!(rel("package/a/b.js"), Some(vec!["a".into(), "b.js".into()]));
         assert_eq!(package_relative(b"package/", true), Some(vec![]));
-        assert_eq!(package_relative(b"package/dist/", true), Some(vec!["dist".into()]));
+        assert_eq!(
+            package_relative(b"package/dist/", true),
+            Some(vec!["dist".into()])
+        );
     }
 
     #[test]

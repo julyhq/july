@@ -488,9 +488,8 @@ pub(crate) fn replace_system_prompt(messages: &mut Vec<serde_json::Value>, syste
     // Drop the previous prompt, but keep compaction summaries: they are
     // `system` messages, yet they carry condensed history that this turn must
     // not throw away.
-    messages.retain(|m| {
-        !is_system_node(m) || crate::core::agent::compaction::is_compaction_summary(m)
-    });
+    messages
+        .retain(|m| !is_system_node(m) || crate::core::agent::compaction::is_compaction_summary(m));
     messages.insert(0, system_node(system_prompt));
 }
 
@@ -551,7 +550,10 @@ fn mcp_block_text(block: &rmcp::model::ContentBlock) -> String {
             _ => "[resource omitted]".to_string(),
         },
         ContentBlock::ResourceLink(l) => {
-            format!("[resource link: {}]", with_mime(&l.uri, l.mime_type.as_ref()))
+            format!(
+                "[resource link: {}]",
+                with_mime(&l.uri, l.mime_type.as_ref())
+            )
         }
         _ => "[content omitted]".to_string(),
     }
@@ -1162,9 +1164,8 @@ pub(crate) async fn execute_mcp_tool_calls(
             continue;
         }
 
-        let tool_call = service.call_tool(
-            CallToolRequestParams::new(tool_name.clone()).with_arguments(args_map),
-        );
+        let tool_call = service
+            .call_tool(CallToolRequestParams::new(tool_name.clone()).with_arguments(args_map));
 
         let result = match tokio::time::timeout(timeout_duration, tool_call).await {
             Ok(call_result) => call_result.map_err(|e| e.to_string()),
@@ -2100,8 +2101,7 @@ mod tests {
             r#"{"instructions":"leak"}"#,
         )
         .unwrap();
-        std::os::unix::fs::symlink(data.path().join("outside"), assistants.join("linked"))
-            .unwrap();
+        std::os::unix::fs::symlink(data.path().join("outside"), assistants.join("linked")).unwrap();
         let root = data.path().to_str().unwrap();
         assert!(load_assistant_config(root, "linked").is_err());
     }
@@ -2887,7 +2887,10 @@ mod tests {
             "exactly one credential header: {request}"
         );
         assert!(request.contains("\r\nx-api-key: real-key\r\n"), "{request}");
-        assert!(request.contains("\r\nx-client-name: jan-agent\r\n"), "{request}");
+        assert!(
+            request.contains("\r\nx-client-name: jan-agent\r\n"),
+            "{request}"
+        );
         assert!(request.contains("\r\nx-session-id: s-1\r\n"), "{request}");
         assert!(!request.contains("spoofed"), "{request}");
         assert!(
@@ -3510,28 +3513,36 @@ mod tests {
     /// were accepted by the earlier code.
     #[test]
     fn arguments_must_decode_to_a_plain_object() {
-        let call_with = |args: serde_json::Value| {
-            json!({ "type": "function", "function": { "name": "edit", "arguments": args } })
-        };
+        let call_with = |args: serde_json::Value| json!({ "type": "function", "function": { "name": "edit", "arguments": args } });
         let decodes_to_object = json!("{\"path\":\"a.rs\",\"content\":\"fn main() {}\"}");
         assert!(arguments_are_executable(&call_with(decodes_to_object)));
         // A plain object in the field is off-wire but semantically valid.
-        assert!(arguments_are_executable(&call_with(json!({ "path": "a.rs" }))));
+        assert!(arguments_are_executable(&call_with(
+            json!({ "path": "a.rs" })
+        )));
         // Absent, null, and empty are the "no arguments" spelling.
         assert!(arguments_are_executable(&call_with(json!(""))));
         assert!(arguments_are_executable(&call_with(json!("   "))));
-        assert!(arguments_are_executable(&call_with(serde_json::Value::Null)));
-        assert!(arguments_are_executable(&json!({ "type": "function", "function": { "name": "now" } })));
+        assert!(arguments_are_executable(&call_with(
+            serde_json::Value::Null
+        )));
+        assert!(arguments_are_executable(
+            &json!({ "type": "function", "function": { "name": "now" } })
+        ));
 
         // The reported poison: a JSON string literal whose decoding is another
         // string. JSON.parse succeeds; typeof parsed === "string". The same
         // family covers every other scalar, arrays, and truncated JSON.
-        assert!(!arguments_are_executable(&call_with(json!("\"{\\\"path\\\":\\\"a.rs\\\"}\""))));
+        assert!(!arguments_are_executable(&call_with(json!(
+            "\"{\\\"path\\\":\\\"a.rs\\\"}\""
+        ))));
         assert!(!arguments_are_executable(&call_with(json!("[1,2,3]"))));
         assert!(!arguments_are_executable(&call_with(json!("42"))));
         assert!(!arguments_are_executable(&call_with(json!("true"))));
         assert!(!arguments_are_executable(&call_with(json!("null"))));
-        assert!(!arguments_are_executable(&call_with(json!("{\"path\":\"a.rs\",\"co"))));
+        assert!(!arguments_are_executable(&call_with(json!(
+            "{\"path\":\"a.rs\",\"co"
+        ))));
         // Off-wire non-string shapes: lists and scalars are poison.
         assert!(!arguments_are_executable(&call_with(json!(["a"]))));
         assert!(!arguments_are_executable(&call_with(json!(7))));

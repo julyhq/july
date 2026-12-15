@@ -565,9 +565,15 @@ fn host_result_parts_reach_the_model_and_details_do_not() {
         "the parts' text is the tool message: {tool_message}"
     );
     let messages = body["messages"].as_array().expect("messages");
-    let tool_at = messages.iter().position(|m| m["role"] == "tool").expect("tool");
+    let tool_at = messages
+        .iter()
+        .position(|m| m["role"] == "tool")
+        .expect("tool");
     let carried = &messages[tool_at + 1];
-    assert_eq!(carried["role"], "user", "the image follows the tool message: {body}");
+    assert_eq!(
+        carried["role"], "user",
+        "the image follows the tool message: {body}"
+    );
     assert!(
         carried["content"]
             .as_array()
@@ -577,13 +583,18 @@ fn host_result_parts_reach_the_model_and_details_do_not() {
         "the host's image reached the provider: {carried}"
     );
     assert!(
-        !requests.iter().any(|r| r.contains("DETAILS-ONLY-FOR-THE-HOST")),
+        !requests
+            .iter()
+            .any(|r| r.contains("DETAILS-ONLY-FOR-THE-HOST")),
         "details leaked into a provider request"
     );
 
     // The client sees the text summary on `tool_result`, then the details.
     let tags: Vec<&str> = records.iter().filter_map(|r| r["type"].as_str()).collect();
-    let result_at = tags.iter().position(|t| *t == "tool_result").expect("tool_result");
+    let result_at = tags
+        .iter()
+        .position(|t| *t == "tool_result")
+        .expect("tool_result");
     assert_eq!(tags[result_at + 1], "tool_details", "{tags:?}");
     assert_eq!(records[result_at]["content"], "front camera");
     assert_eq!(
@@ -625,7 +636,10 @@ fn a_dotted_host_name_round_trips_through_its_wire_name() {
         .find(|r| r["type"] == "tool_request")
         .expect("the mapped call reached the host");
     assert_eq!(request["tool_name"], "yam.move_ee_ik", "{request}");
-    assert!(request.get("run_id").is_none(), "a main-run request has no run_id");
+    assert!(
+        request.get("run_id").is_none(),
+        "a main-run request has no run_id"
+    );
     let requests = seen.lock().expect("request log");
     assert_eq!(requests.len(), 2);
     assert!(requests[1].contains("moved"), "{}", requests[1]);
@@ -639,7 +653,8 @@ fn a_refused_result_leaves_the_request_pending_for_a_retry() {
     let scratch = Scratch::new("retry");
     let (url, seen) = stub_provider(&[CAMERA_CALL, ANSWER]);
     scratch.configure(&url);
-    let decl = scratch.declare(r#"[{"name":"camera","description":"Grab a frame.","capability":"read"}]"#);
+    let decl =
+        scratch.declare(r#"[{"name":"camera","description":"Grab a frame.","capability":"read"}]"#);
     let mut child = scratch.spawn_duplex(decl.to_str().expect("utf-8 path"));
     let mut stdin = child.stdin.take().expect("piped stdin");
     let stdout = BufReader::new(child.stdout.take().expect("piped stdout"));
@@ -685,8 +700,14 @@ fn a_refused_result_leaves_the_request_pending_for_a_retry() {
         String::from_utf8_lossy(&out.stderr)
     );
     let tags: Vec<&str> = records.iter().filter_map(|r| r["type"].as_str()).collect();
-    let refused = tags.iter().position(|t| *t == "input_error").expect("the bad line was refused");
-    let settled = tags.iter().position(|t| *t == "tool_result").expect("the retry settled the call");
+    let refused = tags
+        .iter()
+        .position(|t| *t == "input_error")
+        .expect("the bad line was refused");
+    let settled = tags
+        .iter()
+        .position(|t| *t == "tool_result")
+        .expect("the retry settled the call");
     assert!(refused < settled, "{tags:?}");
     assert!(
         !tags.contains(&"tool_request_cancelled"),

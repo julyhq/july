@@ -30,7 +30,10 @@ mod tests {
 
     #[test]
     fn signature_recognizes_each_supported_format() {
-        assert_eq!(mime_from_signature(b"\x89PNG\r\n\x1a\nrest"), Some("image/png"));
+        assert_eq!(
+            mime_from_signature(b"\x89PNG\r\n\x1a\nrest"),
+            Some("image/png")
+        );
         assert_eq!(mime_from_signature(b"\xff\xd8\xffrest"), Some("image/jpeg"));
         assert_eq!(mime_from_signature(b"GIF89a rest"), Some("image/gif"));
         assert_eq!(mime_from_signature(b"GIF87a rest"), Some("image/gif"));

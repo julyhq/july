@@ -139,9 +139,8 @@ fn render_context_files(files: &[ContextFile]) -> Option<String> {
     if files.is_empty() {
         return None;
     }
-    let mut block = String::from(
-        "<project_context>\n\nProject-specific instructions and guidelines:\n\n",
-    );
+    let mut block =
+        String::from("<project_context>\n\nProject-specific instructions and guidelines:\n\n");
     for file in files {
         block.push_str(&format!(
             "<project_instructions path=\"{}\">\n{}\n</project_instructions>\n\n",
@@ -330,7 +329,8 @@ fn subagent_guide(project_root: &Path) -> String {
 /// and its caller), so this is a real requirement, not a suggestion the model
 /// can silently skip -- the imperative wording matches that guarantee. Normal
 /// turns never get it: there the model decides when a list is worth keeping.
-pub(crate) const EAGER_TODO_PROMPT_ADDENDUM: &str = "Before substantial work on this request, create a \
+pub(crate) const EAGER_TODO_PROMPT_ADDENDUM: &str =
+    "Before substantial work on this request, create a \
 phased todo. You MUST call `todo` first in this turn with a single `init` op covering \
 investigation through implementation and verification, not just the next step. Keep each task \
 to a concise, specific 5-10 word label; `init` only accepts phase names and task-label strings, \
@@ -344,7 +344,8 @@ top-level `phase`/`task` strings, which are for later ops (start/done/drop), not
 /// session would otherwise carry a list the model was never told to maintain --
 /// which is exactly how a run ends reading 0/N with every task finished but
 /// still marked pending.
-pub(crate) const TODO_UPKEEP_PROMPT_ADDENDUM: &str = "You have an active todo list. Keep it honest as you \
+pub(crate) const TODO_UPKEEP_PROMPT_ADDENDUM: &str =
+    "You have an active todo list. Keep it honest as you \
 work: the moment you finish a task call `todo` with `done` for it (or `drop` if you are skipping \
 it), before moving on to the next one. Do not leave finished work sitting as pending, and do not \
 batch the close-out to the end of the turn.";
@@ -364,11 +365,7 @@ fn display_path(path: &Path) -> String {
 fn runtime_environment_block(project_root: &Path, scratch: Option<&Path>) -> String {
     let cwd = display_path(project_root);
 
-    let os = format!(
-        "{} {}",
-        std::env::consts::OS,
-        std::env::consts::ARCH
-    );
+    let os = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);
 
     // The shell the tool actually runs, not the user's `$SHELL`/`COMSPEC`: on
     // Windows those name cmd even when the tool resolved PowerShell, and the
@@ -482,10 +479,7 @@ impl MemorySnapshot {
     }
 }
 
-fn memory_changes(
-    before: &BTreeMap<String, u64>,
-    after: &BTreeMap<String, u64>,
-) -> Option<String> {
+fn memory_changes(before: &BTreeMap<String, u64>, after: &BTreeMap<String, u64>) -> Option<String> {
     let mut changes: Vec<String> = Vec::new();
     for (name, hash) in after {
         match before.get(name) {
@@ -538,7 +532,11 @@ fn skill_guide_from(raw: &str, memory: bool) -> String {
     if memory {
         return guide.to_string();
     }
-    let skills = guide.split("\n## Memory").next().unwrap_or(guide).trim_end();
+    let skills = guide
+        .split("\n## Memory")
+        .next()
+        .unwrap_or(guide)
+        .trim_end();
     skills.replacen(
         "# Skills and Project Memory\n\nYou are running as a project agent. This project keeps two kinds of durable\nnotes that you maintain: skills (reusable procedures) and memory (durable\nfacts). Manage both with the dedicated tools below. Do NOT use `shell`, `cat`,\n`ls`, or raw file paths for skills or memory; the tools handle location and\nnaming for you.",
         "# Skills\n\nYou are running as a project agent. Use the dedicated skill tools below; do NOT use\n`shell`, `cat`, `ls`, or raw file paths for skills. Memory belongs to the agent that\ndispatched you: anything you need from earlier sessions is in your task.",
@@ -837,7 +835,11 @@ mod tests {
     #[test]
     fn memory_catalog_advertises_summary_not_full_body() {
         let root = scratch_project("memcatalog");
-        write_memory(&root, "decisions.md", "We use Yarn not npm.\nSECRET_BODY_MARKER follow-up detail.");
+        write_memory(
+            &root,
+            "decisions.md",
+            "We use Yarn not npm.\nSECRET_BODY_MARKER follow-up detail.",
+        );
         write_memory(&root, "prefs.md", "Keep it minimal.");
         write_memory(&root, "ignored.txt", "not markdown");
 
@@ -878,9 +880,17 @@ mod tests {
         write_memory(&root, "gone.md", "Deleted later.");
         let start = SessionStart::capture(Some(&root));
         let compose = || {
-            compose_system_prompt(None, &root, None, false, &PromptPolicy::default(), Some(&start), true)
-                .unwrap()
-                .prefix
+            compose_system_prompt(
+                None,
+                &root,
+                None,
+                false,
+                &PromptPolicy::default(),
+                Some(&start),
+                true,
+            )
+            .unwrap()
+            .prefix
         };
         let before = compose();
         assert!(before.contains("`gone`"), "{before}");
@@ -892,7 +902,11 @@ mod tests {
         let dir = crate::core::agent::project::store_root(&root).join("memory");
         std::fs::remove_file(dir.join("gone.md")).unwrap();
 
-        assert_eq!(compose(), before, "the prompt is the session-start snapshot");
+        assert_eq!(
+            compose(),
+            before,
+            "the prompt is the session-start snapshot"
+        );
         let changes = snapshot.changes_block(&root).expect("changes are reported");
         assert!(changes.starts_with("# Memory Changes"), "{changes}");
         assert!(
@@ -906,8 +920,7 @@ mod tests {
     #[test]
     fn the_memory_changes_block_caps_the_names_it_lists() {
         let before = BTreeMap::new();
-        let after: BTreeMap<String, u64> =
-            (0..25).map(|i| (format!("n{i:02}"), 1)).collect();
+        let after: BTreeMap<String, u64> = (0..25).map(|i| (format!("n{i:02}"), 1)).collect();
         let block = memory_changes(&before, &after).unwrap();
         assert_eq!(block.matches("+ n").count(), MAX_CHANGED_NAMES);
         assert!(block.contains(", and 5 more"), "{block}");
@@ -922,7 +935,10 @@ mod tests {
         let start = SessionStart::capture(Some(&root));
         write_memory(&root, "later.md", "Written after the start.");
         let fresh = start.with_fresh_memory(&root);
-        assert_eq!((fresh.date.as_str(), &fresh.branch), (start.date.as_str(), &start.branch));
+        assert_eq!(
+            (fresh.date.as_str(), &fresh.branch),
+            (start.date.as_str(), &start.branch)
+        );
         assert!(fresh.memory().unwrap().block().unwrap().contains("`later`"));
         assert_eq!(fresh.memory().unwrap().changes_block(&root), None);
         let _ = std::fs::remove_dir_all(&root);
@@ -982,12 +998,18 @@ mod tests {
         assert!(out.contains("web_search"));
         assert!(out.contains("web_fetch"));
         // Provider-neutral: the model must not be told to call a branded tool.
-        assert!(out.contains("exa_search"), "guide names the anti-pattern to avoid");
+        assert!(
+            out.contains("exa_search"),
+            "guide names the anti-pattern to avoid"
+        );
         // Teaches how to call the tools, not just that they exist.
         assert!(out.contains("query"), "documents the web_search query arg");
         assert!(out.contains("count"), "documents the web_search count arg");
         assert!(out.contains("url"), "documents the web_fetch url arg");
-        assert!(out.contains("Workflow"), "describes the search->fetch->cite flow");
+        assert!(
+            out.contains("Workflow"),
+            "describes the search->fetch->cite flow"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1031,7 +1053,8 @@ mod tests {
         let root = scratch_project("bgturn");
         let without_subagents = default_prompt(None, &root, None, false).expect("prompt");
         assert!(
-            without_subagents.contains("You may end your turn while background work is still running"),
+            without_subagents
+                .contains("You may end your turn while background work is still running"),
             "missing the permission: {without_subagents}"
         );
         assert!(
@@ -1054,7 +1077,10 @@ mod tests {
         let root = scratch_project("nohup");
         let out = default_prompt(None, &root, None, false).expect("prompt");
         assert!(out.contains("`nohup`"), "names nohup: {out}");
-        assert!(out.contains("smaller `timeout`"), "points at the timeout: {out}");
+        assert!(
+            out.contains("smaller `timeout`"),
+            "points at the timeout: {out}"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1216,7 +1242,10 @@ mod tests {
         .unwrap();
         let block = load_context_files(&root).expect("AGENTS.md via agent.toml");
         assert!(block.contains("AGENTS_RULES"));
-        assert!(!block.contains("README_TEXT"), "unknown names are never read");
+        assert!(
+            !block.contains("README_TEXT"),
+            "unknown names are never read"
+        );
         let _ = std::fs::remove_dir_all(&store);
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -1260,9 +1289,15 @@ mod tests {
         let root = scratch_project("subagent-handoff");
         let with = default_prompt(None, &root, None, true).expect("prompt");
         assert!(with.contains("belongs to that subagent"));
-        assert!(with.contains("agent: \"explore\""), "points cheap work at explore");
+        assert!(
+            with.contains("agent: \"explore\""),
+            "points cheap work at explore"
+        );
         // The names the `agent` enum accepts are spelled out with their purpose.
-        assert!(with.contains("Predefined agents (`agent` field):"), "{with}");
+        assert!(
+            with.contains("Predefined agents (`agent` field):"),
+            "{with}"
+        );
         assert!(with.contains("- `research` (model: smol): "), "{with}");
         assert!(with.contains("do not do the same work yourself"));
         assert!(!with.contains("keep working rather than waiting"));
@@ -1303,13 +1338,18 @@ mod tests {
         assert!(with.contains("own checkout"), "{with}");
         assert!(with.contains("is in your repository"), "{with}");
         // Off by default: a writer shares the checkout unless worktrees are on.
-        assert!(with.contains("works in your checkout, shared with you"), "{with}");
+        assert!(
+            with.contains("works in your checkout, shared with you"),
+            "{with}"
+        );
         assert!(with.contains("overwrite each other"), "{with}");
         assert!(with.contains("subagent_worktrees"), "{with}");
         assert!(with.contains("read-only"), "{with}");
         assert!(with.contains("workspace: {\"ref\""), "{with}");
         assert!(with.contains("means that sibling's checkout"), "{with}");
-        let guide = with.find("Each subagent's workspace").expect("workspace paragraph");
+        let guide = with
+            .find("Each subagent's workspace")
+            .expect("workspace paragraph");
         assert!(guide < with.find("Predefined agents").unwrap(), "{with}");
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -1337,7 +1377,11 @@ mod tests {
         let block = runtime_environment_block(&root, None);
         // Must be a handful of lines, not a wall of text.
         let lines: Vec<_> = block.lines().filter(|l| !l.is_empty()).collect();
-        assert!(lines.len() <= 15, "env block is too large: {} lines", lines.len());
+        assert!(
+            lines.len() <= 15,
+            "env block is too large: {} lines",
+            lines.len()
+        );
         // Must contain the key sections. The date and git branch are
         // deliberately NOT here: they are the separate session-start block.
         assert!(block.contains("# Runtime Environment"));
@@ -1362,7 +1406,10 @@ mod tests {
         // The block sits right after the Working Directory section.
         let work_dir_pos = out.find("# Working Directory").unwrap();
         let env_pos = out.find("# Runtime Environment").unwrap();
-        assert!(work_dir_pos < env_pos, "env block must come after working directory");
+        assert!(
+            work_dir_pos < env_pos,
+            "env block must come after working directory"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1396,13 +1443,20 @@ mod tests {
         )
         .expect("default policy");
         let block = "# Session Start\n\nSession start date: 2026-09-30\nStarting branch: `feat/x`";
-        let at = composed.prefix.find(block).unwrap_or_else(|| {
-            panic!("the block is in the system prompt: {}", composed.prefix)
-        });
+        let at = composed
+            .prefix
+            .find(block)
+            .unwrap_or_else(|| panic!("the block is in the system prompt: {}", composed.prefix));
         let env = composed.prefix.find("# Runtime Environment").unwrap();
         assert!(env < at, "it follows the runtime environment");
-        assert!(!composed.prefix.contains("Today's date"), "no live-date wording");
-        assert!(composed.tail.is_empty(), "nothing of it is left for the tail");
+        assert!(
+            !composed.prefix.contains("Today's date"),
+            "no live-date wording"
+        );
+        assert!(
+            composed.tail.is_empty(),
+            "nothing of it is left for the tail"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1443,7 +1497,18 @@ mod tests {
                 .unwrap()
         };
         git(&["init", "-q", "-b", "first"]);
-        git(&["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "--no-gpg-sign", "-m", "i"]);
+        git(&[
+            "-c",
+            "user.email=t@t",
+            "-c",
+            "user.name=t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "--no-gpg-sign",
+            "-m",
+            "i",
+        ]);
         let start = SessionStart::capture(Some(&root));
         git(&["checkout", "-q", "-b", "second"]);
         let compose = || {
@@ -1481,7 +1546,8 @@ mod tests {
                 "guidelines".to_string(),
             ]),
         );
-        let composed = compose_system_prompt(None, &root, None, false, &policy, None, true).expect("policy");
+        let composed =
+            compose_system_prompt(None, &root, None, false, &policy, None, true).expect("policy");
 
         assert!(composed.prefix.contains("# Guidelines"));
         assert!(
@@ -1541,8 +1607,16 @@ mod tests {
         let root = scratch_project("order");
         write_skill(&root, "s.md", "Do the thing.");
         std::fs::write(root.join("JAN.md"), "PROJECT_RULES").unwrap();
-        let composed = compose_system_prompt(None, &root, None, false, &PromptPolicy::default(), None, true)
-            .expect("default policy");
+        let composed = compose_system_prompt(
+            None,
+            &root,
+            None,
+            false,
+            &PromptPolicy::default(),
+            None,
+            true,
+        )
+        .expect("default policy");
 
         // Every block the registry declares for the prefix is present, in the
         // order it declares them.
@@ -1647,7 +1721,10 @@ mod tests {
             .lines()
             .find(|l| l.starts_with("Work directory:"))
             .expect("work directory line");
-        assert!(!line.contains('\\'), "path should be slash-normalised: {line}");
+        assert!(
+            !line.contains('\\'),
+            "path should be slash-normalised: {line}"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 }

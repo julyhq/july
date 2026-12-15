@@ -46,7 +46,9 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
         ])
         .setup(|app, _api| {
             app.manage(Arc::new(state::LlamacppState::new()));
-            app.manage(Arc::new(engine::diagnose_commands::DiagnosticsState::default()));
+            app.manage(Arc::new(
+                engine::diagnose_commands::DiagnosticsState::default(),
+            ));
             Ok(())
         })
         .build()
@@ -74,17 +76,10 @@ mod permission_tests {
 
     #[test]
     fn every_registered_command_has_a_permission() {
-        let handlers = names_between(
-            include_str!("lib.rs"),
-            "tauri::generate_handler![",
-            "])",
-        );
+        let handlers = names_between(include_str!("lib.rs"), "tauri::generate_handler![", "])");
         let declared = names_between(include_str!("../build.rs"), "COMMANDS: &[&str] = &[", "];");
 
-        let missing: Vec<_> = handlers
-            .iter()
-            .filter(|c| !declared.contains(c))
-            .collect();
+        let missing: Vec<_> = handlers.iter().filter(|c| !declared.contains(c)).collect();
         assert!(
             missing.is_empty(),
             "commands registered but absent from build.rs COMMANDS (they will \
@@ -117,17 +112,10 @@ mod permission_tests {
     /// be invoked.
     #[test]
     fn every_declared_command_is_registered() {
-        let handlers = names_between(
-            include_str!("lib.rs"),
-            "tauri::generate_handler![",
-            "])",
-        );
+        let handlers = names_between(include_str!("lib.rs"), "tauri::generate_handler![", "])");
         let declared = names_between(include_str!("../build.rs"), "COMMANDS: &[&str] = &[", "];");
 
-        let orphaned: Vec<_> = declared
-            .iter()
-            .filter(|c| !handlers.contains(c))
-            .collect();
+        let orphaned: Vec<_> = declared.iter().filter(|c| !handlers.contains(c)).collect();
         assert!(
             orphaned.is_empty(),
             "commands in build.rs COMMANDS with no entry in generate_handler!: {orphaned:?}"
@@ -139,11 +127,7 @@ mod permission_tests {
     /// `invoke('plugin:llamacpp|...')` at the call site.
     #[test]
     fn every_command_has_a_guest_js_wrapper() {
-        let handlers = names_between(
-            include_str!("lib.rs"),
-            "tauri::generate_handler![",
-            "])",
-        );
+        let handlers = names_between(include_str!("lib.rs"), "tauri::generate_handler![", "])");
         let guest_js = include_str!("../guest-js/index.ts");
 
         let unwrapped: Vec<_> = handlers

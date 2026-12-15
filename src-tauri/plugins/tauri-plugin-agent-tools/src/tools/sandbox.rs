@@ -78,7 +78,10 @@ pub fn escapes_roots_metered(
     // a symlink the shell planted in the scratch (or a root) cannot lead back
     // out. A scratch or root that cannot be canonicalized grants nothing: the
     // path stays an escape.
-    let within = |dir: &Path| dir.canonicalize().is_ok_and(|dir| resolved.starts_with(dir));
+    let within = |dir: &Path| {
+        dir.canonicalize()
+            .is_ok_and(|dir| resolved.starts_with(dir))
+    };
     Ok(!resolved.starts_with(&root)
         && !scratch.is_some_and(within)
         && !roots.iter().any(|r| within(r)))
@@ -126,8 +129,11 @@ pub fn windows_name_problem(name: &str) -> Option<&'static str> {
             (Some('1'..='9' | '\u{b9}' | '\u{b2}' | '\u{b3}'), None)
         )
     });
-    let reserved =
-        numbered || matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$");
+    let reserved = numbered
+        || matches!(
+            upper.as_str(),
+            "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+        );
     reserved.then_some("is a reserved Windows device name")
 }
 
@@ -236,14 +242,22 @@ impl HiddenRoot {
             .flatten()
             .filter(|root| *root != hidden && root.starts_with(&hidden));
         let base = Base::new(project_root, base, meter);
-        Some(Self { hidden, worktree, base, carve: Carve::default() })
+        Some(Self {
+            hidden,
+            worktree,
+            base,
+            carve: Carve::default(),
+        })
     }
 
     /// This root with what [`shell_reads_attached_from`] lets through carved
     /// out of it: paths in `read_roots` and in none of `write_roots`. A tool
     /// that only reads passes no write roots.
     pub fn carving(self, read_roots: &[PathBuf], write_roots: &[PathBuf], meter: &Meter) -> Self {
-        Self { carve: Carve::new(read_roots, write_roots, meter), ..self }
+        Self {
+            carve: Carve::new(read_roots, write_roots, meter),
+            ..self
+        }
     }
 
     /// The resolved hidden root.
@@ -258,7 +272,10 @@ impl HiddenRoot {
             return false;
         };
         resolved.starts_with(&self.hidden)
-            && !self.worktree.as_ref().is_some_and(|w| resolved.starts_with(w))
+            && !self
+                .worktree
+                .as_ref()
+                .is_some_and(|w| resolved.starts_with(w))
             && !self.carve.covers(&self.base, raw, &resolved)
     }
 }
@@ -283,7 +300,10 @@ impl Base {
             Ok(Some(dir)) => Ok(dir),
             _ => Err(base.to_path_buf()),
         };
-        Self { dir, is_project: base == project_root }
+        Self {
+            dir,
+            is_project: base == project_root,
+        }
     }
 
     /// `raw` resolved against this base, every link followed.
@@ -309,9 +329,15 @@ impl Carve {
         // Charged on every decision that carves: two attached roots ~1900
         // deep would spend the budget alone, accepted as the user attaches them.
         let real = |roots: &[PathBuf]| -> Vec<PathBuf> {
-            roots.iter().filter_map(|r| meter.canonicalize(r).ok().flatten()).collect()
+            roots
+                .iter()
+                .filter_map(|r| meter.canonicalize(r).ok().flatten())
+                .collect()
         };
-        Self { read: real(read_roots), write: real(write_roots) }
+        Self {
+            read: real(read_roots),
+            write: real(write_roots),
+        }
     }
 
     /// True iff `raw`, which resolved to `resolved` from `base`, is in a read
@@ -426,7 +452,11 @@ pub const MAX_RESOLVE_COST: usize = 2048 * 2048;
 /// walks, with what they really do.
 pub fn resolve_cost(base_depth: usize, raw: &str) -> usize {
     let own = raw.bytes().filter(|b| *b == b'/' || *b == b'\\').count() + 1;
-    let depth = if Path::new(raw).is_absolute() { own } else { own + base_depth };
+    let depth = if Path::new(raw).is_absolute() {
+        own
+    } else {
+        own + base_depth
+    };
     own.saturating_mul(depth)
 }
 
@@ -454,8 +484,16 @@ const MAX_LINKED: usize = 16;
 /// command put there) also spell a directory the gate cannot know and are
 /// not: the same gap as any other `$VAR` the gate cannot evaluate, which the
 /// OS sandbox masking the home covers for a confined run.
-const START_DIR_WORDS: [&str; 8] =
-    ["$PWD", "${PWD}", "~+", "~-", "~+0", "~-0", "$OLDPWD", "${OLDPWD}"];
+const START_DIR_WORDS: [&str; 8] = [
+    "$PWD",
+    "${PWD}",
+    "~+",
+    "~-",
+    "~+0",
+    "~-0",
+    "$OLDPWD",
+    "${OLDPWD}",
+];
 
 /// Where a token's leading components put it, as far as
 /// [`start_dir_relative`] cares.
@@ -483,7 +521,11 @@ fn spot(parts: &[String]) -> Spot {
     let is = |i: usize, literal: &str| parts.get(i).is_some_and(|p| may_be(p, literal));
     let proc = is(0, "proc");
     // `/proc/<pid>` or `/proc/<pid>/task/<tid>`: what follows is the same.
-    let base = if proc && parts.len() >= 5 && is(2, "task") { 4 } else { 2 };
+    let base = if proc && parts.len() >= 5 && is(2, "task") {
+        4
+    } else {
+        2
+    };
     match parts.len() {
         2 if is(0, "dev") && ["stdin", "stdout", "stderr"].iter().any(|s| is(1, s)) => Spot::Start,
         3 if is(0, "dev") && is(1, "fd") => Spot::Start,
@@ -641,7 +683,8 @@ pub fn shell_reads_attached_from(
     let meter = Meter::unlimited();
     let carve = Carve::new(read_roots, write_roots, &meter);
     let base = Base::new(project_root, base, &meter);
-    base.resolve(raw, &meter).is_ok_and(|resolved| carve.covers(&base, raw, &resolved))
+    base.resolve(raw, &meter)
+        .is_ok_and(|resolved| carve.covers(&base, raw, &resolved))
 }
 
 fn expand_home(token: &str, home: &str) -> String {
@@ -700,7 +743,10 @@ pub fn symlink_escapes_any_root(
     read_roots: &[PathBuf],
     target: &Path,
 ) -> bool {
-    matches!(landing(project_root, scratch, read_roots, target), Landing::Escapes)
+    matches!(
+        landing(project_root, scratch, read_roots, target),
+        Landing::Escapes
+    )
 }
 
 /// Where a handler's target really lands, see [`landing`].
@@ -841,11 +887,17 @@ pub struct Meter {
 impl Meter {
     /// A meter that refuses past `budget` components walked.
     pub fn new(budget: usize) -> Self {
-        Self { used: std::cell::Cell::new(0), budget: Some(budget) }
+        Self {
+            used: std::cell::Cell::new(0),
+            budget: Some(budget),
+        }
     }
 
     fn unlimited() -> Self {
-        Self { used: std::cell::Cell::new(0), budget: None }
+        Self {
+            used: std::cell::Cell::new(0),
+            budget: None,
+        }
     }
 
     /// True when walks charged to this meter make every lookup themselves
@@ -905,8 +957,11 @@ fn walk(
     // Linux's MAXSYMLINKS: the most hops `open` itself would follow.
     const MAX_HOPS: usize = 40;
     // Components still to resolve, next one last so a link splices onto the end.
-    let mut pending: Vec<std::ffi::OsString> =
-        parts.iter().rev().map(|c| c.as_os_str().to_owned()).collect();
+    let mut pending: Vec<std::ffi::OsString> = parts
+        .iter()
+        .rev()
+        .map(|c| c.as_os_str().to_owned())
+        .collect();
     let mut hops = 0;
     // How many trailing components of `resolved` are not on disk; 0 while
     // all of it exists (and is canonical).
@@ -1034,7 +1089,10 @@ fn existing_prefix(
     meter: &Meter,
 ) -> Result<(usize, PathBuf), String> {
     use std::path::Component;
-    let mut lead = parts.iter().take_while(|c| **c != Component::ParentDir).count();
+    let mut lead = parts
+        .iter()
+        .take_while(|c| **c != Component::ParentDir)
+        .count();
     // The caller already tried the whole path.
     if lead == parts.len() {
         lead -= 1;
@@ -1073,8 +1131,24 @@ mod windows_name_tests {
     #[test]
     fn reserved_device_names_are_refused_with_or_without_an_extension() {
         for n in [
-            "con", "CON", "Prn", "aux", "NUL", "con.txt", "aux.tar.gz", "nul.", "CONIN$", "CONOUT$",
-            "com1", "COM9", "lpt1", "LPT9", "com1.log", "com\u{b9}", "lpt\u{b2}.txt", "aux .txt",
+            "con",
+            "CON",
+            "Prn",
+            "aux",
+            "NUL",
+            "con.txt",
+            "aux.tar.gz",
+            "nul.",
+            "CONIN$",
+            "CONOUT$",
+            "com1",
+            "COM9",
+            "lpt1",
+            "LPT9",
+            "com1.log",
+            "com\u{b9}",
+            "lpt\u{b2}.txt",
+            "aux .txt",
         ] {
             assert!(problem(n).is_some(), "{n:?} should be refused");
         }
@@ -1083,8 +1157,23 @@ mod windows_name_tests {
     #[test]
     fn names_that_only_resemble_reserved_ones_are_fine() {
         for n in [
-            "auxiliary", "console.log", "com0", "com10", "lpt0", "com", "lpt", "conf", "nulls.txt",
-            "a.con", "my.aux", ".aux", "x.nul.y", "readme.md", ".gitignore", "a.b.c", "x y.txt",
+            "auxiliary",
+            "console.log",
+            "com0",
+            "com10",
+            "lpt0",
+            "com",
+            "lpt",
+            "conf",
+            "nulls.txt",
+            "a.con",
+            "my.aux",
+            ".aux",
+            "x.nul.y",
+            "readme.md",
+            ".gitignore",
+            "a.b.c",
+            "x y.txt",
         ] {
             assert_eq!(problem(n), None, "{n:?} should be accepted");
         }
@@ -1092,7 +1181,14 @@ mod windows_name_tests {
 
     #[test]
     fn trailing_dot_or_space_and_colon_are_refused() {
-        for n in ["name.", "name ", "name.txt.", "a.txt:stream", "a.txt::$DATA", "C:x"] {
+        for n in [
+            "name.",
+            "name ",
+            "name.txt.",
+            "a.txt:stream",
+            "a.txt::$DATA",
+            "C:x",
+        ] {
             assert!(problem(n).is_some(), "{n:?} should be refused");
         }
     }
@@ -1271,7 +1367,10 @@ mod tests {
         let file = scratch.join("out.txt");
         assert!(in_scratch(Some(&scratch), &file));
         assert!(in_scratch(Some(&scratch), &scratch));
-        assert!(!in_scratch(Some(&scratch), &scratch.with_file_name("s10").join("x")));
+        assert!(!in_scratch(
+            Some(&scratch),
+            &scratch.with_file_name("s10").join("x")
+        ));
         assert!(!in_scratch(Some(&scratch), Path::new("/elsewhere/out.txt")));
         assert!(!in_scratch(None, &file));
     }
@@ -1298,19 +1397,23 @@ mod tests {
     fn dangling_symlink_out_of_the_project_escapes() {
         let root = unique_root();
         let outside = unique_root();
-        std::os::unix::fs::symlink(outside.join("authorized_keys"), root.join("notes.md"))
-            .unwrap();
+        std::os::unix::fs::symlink(outside.join("authorized_keys"), root.join("notes.md")).unwrap();
         // A dangling directory link: the tail hangs off a link that resolves nowhere.
         std::os::unix::fs::symlink(outside.join("no-such-dir"), root.join("d")).unwrap();
         // Relative targets resolve against the link's own directory.
         std::fs::create_dir_all(root.join("sub")).unwrap();
-        let rel = Path::new("../..").join(outside.file_name().unwrap()).join("rel.txt");
+        let rel = Path::new("../..")
+            .join(outside.file_name().unwrap())
+            .join("rel.txt");
         std::os::unix::fs::symlink(&rel, root.join("sub/rel.md")).unwrap();
 
         assert_eq!(escapes_project(&root, None, "notes.md"), Ok(true));
         assert_eq!(escapes_project(&root, None, "d/x.txt"), Ok(true));
         assert_eq!(escapes_project(&root, None, "sub/rel.md"), Ok(true));
-        assert_eq!(escapes_project(&root, None, "missing/../notes.md"), Ok(true));
+        assert_eq!(
+            escapes_project(&root, None, "missing/../notes.md"),
+            Ok(true)
+        );
         assert_eq!(escapes_write_roots(&root, None, &[], "notes.md"), Ok(true));
         assert!(symlink_escapes_root(&root, None, &root.join("notes.md")));
         assert!(symlink_escapes_root(&root, None, &root.join("d/x.txt")));
@@ -1516,7 +1619,11 @@ mod tests {
         std::fs::write(jan.join("config.toml"), b"k").unwrap();
         assert!(in_hidden_root(&home, &jan, ".jan/config.toml"));
         assert!(in_hidden_root(&home, &jan, "./.jan/../.jan/config.toml"));
-        assert!(in_hidden_root(&home, &jan, jan.join("config.toml").to_str().unwrap()));
+        assert!(in_hidden_root(
+            &home,
+            &jan,
+            jan.join("config.toml").to_str().unwrap()
+        ));
         assert!(in_hidden_root(&home, &jan, ".jan"));
         assert!(in_hidden_root(&home, &jan, ".jan/projects/p-1/agent.toml"));
         // Not yet existing files are hidden too, so a write cannot create one.
@@ -1538,7 +1645,11 @@ mod tests {
         assert!(!in_hidden_root(&wt, &jan, "src/main.rs"));
         assert!(!in_hidden_root(&wt, &jan, wt.to_str().unwrap()));
         assert!(in_hidden_root(&wt, &jan, "../../../config.toml"));
-        assert!(in_hidden_root(&wt, &jan, jan.join("config.toml").to_str().unwrap()));
+        assert!(in_hidden_root(
+            &wt,
+            &jan,
+            jan.join("config.toml").to_str().unwrap()
+        ));
         let _ = std::fs::remove_dir_all(&home);
     }
 
@@ -1568,7 +1679,11 @@ mod tests {
         }
         let abs = format!("cat '{}'", jan.join("config.toml").display());
         assert!(command_touches_hidden_root(&project, &jan, &abs));
-        assert!(!command_touches_hidden_root(&project, &jan, "cat ~/.bashrc"));
+        assert!(!command_touches_hidden_root(
+            &project,
+            &jan,
+            "cat ~/.bashrc"
+        ));
         assert!(!command_touches_hidden_root(&project, &jan, "ls -la src"));
         let _ = std::fs::remove_dir_all(&home);
     }
@@ -1621,7 +1736,9 @@ mod tests {
         ] {
             let tokens = hidden_tokens(&jan, command).unwrap();
             assert!(
-                tokens.iter().any(|t| in_hidden_root_from(&project, &home, &jan, t)),
+                tokens
+                    .iter()
+                    .any(|t| in_hidden_root_from(&project, &home, &jan, t)),
                 "{command:?}: {tokens:?}"
             );
         }
@@ -1629,7 +1746,10 @@ mod tests {
         // there, which is how it resolves into the home on Windows.
         for (command, token) in [
             ("Get-Content .jan\\config.toml", ".jan\\config.toml"),
-            ("type C:\\Users\\me\\.jan\\config.toml", "C:\\Users\\me\\.jan\\config.toml"),
+            (
+                "type C:\\Users\\me\\.jan\\config.toml",
+                "C:\\Users\\me\\.jan\\config.toml",
+            ),
         ] {
             let tokens = hidden_tokens(&jan, command).unwrap();
             assert!(tokens.iter().any(|t| t == token), "{command:?}: {tokens:?}");
@@ -1642,9 +1762,22 @@ mod tests {
         // Command names are tokens too: from a cwd in the home they resolve
         // there, and only the gate's carve-out lets them through.
         assert_eq!(
-            hidden_tokens(Path::new("/h/.jan"), "cd /p && ls src | git diff; F=~/.jan/c cat")
-                .unwrap(),
-            ["cd", "/p", "ls", "src", "git", "diff", "F", "/h/.jan/c", "cat"]
+            hidden_tokens(
+                Path::new("/h/.jan"),
+                "cd /p && ls src | git diff; F=~/.jan/c cat"
+            )
+            .unwrap(),
+            [
+                "cd",
+                "/p",
+                "ls",
+                "src",
+                "git",
+                "diff",
+                "F",
+                "/h/.jan/c",
+                "cat"
+            ]
         );
         let _ = std::fs::remove_dir_all(&home);
     }
@@ -1687,7 +1820,13 @@ mod tests {
         let resolved = canonicalize_lenient(&deep).unwrap();
         let took = start.elapsed();
         assert!(took < std::time::Duration::from_secs(5), "{took:?}");
-        assert_eq!(resolved, root.canonicalize().unwrap().join("missing").join(comp.repeat(DEEP)));
+        assert_eq!(
+            resolved,
+            root.canonicalize()
+                .unwrap()
+                .join("missing")
+                .join(comp.repeat(DEEP))
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1732,14 +1871,33 @@ mod tests {
         symlink("../nowhere/x", root.join("a/dangling")).unwrap();
         symlink("loop", root.join("loop")).unwrap();
         let raws = [
-            "", "a", "a/b", "a/f", "a/f/x", "a/f/../b", "abs", "abs/new", "abs/..",
-            "rel/../f", "rel/../../a", "a/dangling", "a/dangling/y", "loop", "missing/x/..",
-            "missing/../rel/z", "./a//b/./", "../",
+            "",
+            "a",
+            "a/b",
+            "a/f",
+            "a/f/x",
+            "a/f/../b",
+            "abs",
+            "abs/new",
+            "abs/..",
+            "rel/../f",
+            "rel/../../a",
+            "a/dangling",
+            "a/dangling/y",
+            "loop",
+            "missing/x/..",
+            "missing/../rel/z",
+            "./a//b/./",
+            "../",
         ];
         for raw in raws {
             let path = root.join(raw);
             let meter = Meter::new(MAX_RESOLVE_COST);
-            assert_eq!(canonicalize_metered(&path, &meter), canonicalize_lenient(&path), "{raw}");
+            assert_eq!(
+                canonicalize_metered(&path, &meter),
+                canonicalize_lenient(&path),
+                "{raw}"
+            );
             assert!(!meter.spent(), "{raw}");
         }
         // A spent meter refuses rather than answering.

@@ -188,10 +188,7 @@ mod engine {
         for host in ["Hostarm64", "Hostx64"] {
             let cl = root.join("bin").join(host).join("arm64").join("cl.exe");
             if cl.is_file() {
-                cmd.arg(format!(
-                    "-DCMAKE_CUDA_HOST_COMPILER={}",
-                    cmake_path(&cl)
-                ));
+                cmd.arg(format!("-DCMAKE_CUDA_HOST_COMPILER={}", cmake_path(&cl)));
                 return;
             }
         }
@@ -487,10 +484,7 @@ mod engine {
         let mut cfg = Command::new("cmake");
         windows_generator(&mut cfg, src);
         cfg.arg("-S").arg(&wrapper).arg("-B").arg(&build);
-        cfg.arg(format!(
-            "-DJAN_GGML_SRC={}",
-            src.join("ggml").display()
-        ));
+        cfg.arg(format!("-DJAN_GGML_SRC={}", src.join("ggml").display()));
         cfg.arg(format!("-DCMAKE_INSTALL_PREFIX={}", prefix.display()));
         // Ensure libraries are installed in lib, not in platform specific dirs (e.g. lib64 on Fedora/RHEL).
         cfg.arg("-DCMAKE_INSTALL_LIBDIR=lib");
@@ -611,7 +605,11 @@ mod engine {
                         format!(
                             "CUDACXX='{cxx}', which CMake will compile with, so nothing \
                              else is tried; existing files it resolved to: {}",
-                            if probed.is_empty() { "none".to_string() } else { probed.join(", ") }
+                            if probed.is_empty() {
+                                "none".to_string()
+                            } else {
+                                probed.join(", ")
+                            }
                         )
                     }
                     _ => "nvcc on PATH, then $CUDA_PATH, $CUDA_HOME, \
@@ -688,10 +686,7 @@ mod engine {
         let mut cfg = Command::new("cmake");
         windows_generator(&mut cfg, src);
         cfg.arg("-S").arg(src).arg("-B").arg(&out);
-        cfg.arg(format!(
-            "-DCMAKE_PREFIX_PATH={}",
-            ggml_prefix.display()
-        ));
+        cfg.arg(format!("-DCMAKE_PREFIX_PATH={}", ggml_prefix.display()));
         cfg.args([
             "-DCMAKE_BUILD_TYPE=Release",
             "-DCMAKE_POSITION_INDEPENDENT_CODE=ON",
@@ -778,7 +773,11 @@ mod engine {
         else {
             return;
         };
-        let want = if on_path("ninja") { WINDOWS_GENERATOR } else { return };
+        let want = if on_path("ninja") {
+            WINDOWS_GENERATOR
+        } else {
+            return;
+        };
         if cached != want {
             println!(
                 "cargo:warning=cmake generator changed ({cached} -> {want}); discarding the cache"
@@ -826,7 +825,10 @@ mod engine {
         };
         let cached = text
             .lines()
-            .find_map(|l| l.split_once("JAN_GGML_SRC:").and_then(|(_, r)| r.split_once('=')))
+            .find_map(|l| {
+                l.split_once("JAN_GGML_SRC:")
+                    .and_then(|(_, r)| r.split_once('='))
+            })
             .map(|(_, v)| v.trim().to_string());
         let Some(cached) = cached else { return };
 
@@ -872,14 +874,17 @@ mod engine {
                 candidates.push(PathBuf::from("/usr/local/cuda/bin/nvcc"));
             }
         }
-        candidates.into_iter().filter(|c| c.is_file()).find_map(|nvcc| {
-            let out = Command::new(&nvcc).arg("--version").output().ok()?;
-            let text = String::from_utf8_lossy(&out.stdout);
-            let rest = text.split("release ").nth(1)?;
-            let (major, rest) = rest.split_once('.')?;
-            let minor: String = rest.chars().take_while(char::is_ascii_digit).collect();
-            Some((nvcc, (major.trim().parse().ok()?, minor.parse().ok()?)))
-        })
+        candidates
+            .into_iter()
+            .filter(|c| c.is_file())
+            .find_map(|nvcc| {
+                let out = Command::new(&nvcc).arg("--version").output().ok()?;
+                let text = String::from_utf8_lossy(&out.stdout);
+                let rest = text.split("release ").nth(1)?;
+                let (major, rest) = rest.split_once('.')?;
+                let minor: String = rest.chars().take_while(char::is_ascii_digit).collect();
+                Some((nvcc, (major.trim().parse().ok()?, minor.parse().ok()?)))
+            })
     }
 
     /// The nvcc paths a set CUDACXX can mean, in CMake's order: the whole
@@ -895,7 +900,8 @@ mod engine {
             let p = Path::new(w.as_str());
             !w.starts_with('-')
                 && p.file_stem().and_then(|s| s.to_str()) == Some("nvcc")
-                && p.extension().map_or(true, |e| e.eq_ignore_ascii_case("exe"))
+                && p.extension()
+                    .map_or(true, |e| e.eq_ignore_ascii_case("exe"))
         };
         let word = words.iter().find(is_nvcc).or_else(|| words.first());
         let mut names: Vec<String> = vec![whole.to_string()];
@@ -990,8 +996,8 @@ mod engine {
     /// instead of silently shipping the old list.
     fn check_upstream_cuda_archs(src: &Path) {
         let cml = src.join("ggml/src/ggml-cuda/CMakeLists.txt");
-        let text = fs::read_to_string(&cml)
-            .unwrap_or_else(|e| panic!("reading {}: {e}", cml.display()));
+        let text =
+            fs::read_to_string(&cml).unwrap_or_else(|e| panic!("reading {}: {e}", cml.display()));
         let start = text
             .find("if (NOT DEFINED CMAKE_CUDA_ARCHITECTURES)")
             .unwrap_or_else(|| panic!("{}: default arch block not found", cml.display()));

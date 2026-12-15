@@ -1,23 +1,27 @@
 use crate::{RagError, MAX_PARSE_FILE_SIZE, MAX_ZIP_ENTRY_SIZE, MAX_ZIP_TOTAL_SIZE};
-use std::borrow::Cow;
-use std::fs;
-use std::io::{Cursor, Read};
-use std::panic::{catch_unwind, AssertUnwindSafe};
 use calamine::{open_workbook_auto, Data, Reader as _, Sheets};
 use chardetng::EncodingDetector;
 use csv as csv_crate;
 use quick_xml::events::Event;
 use quick_xml::Reader;
+use std::borrow::Cow;
+use std::fs;
+use std::io::{Cursor, Read};
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use zip::read::ZipArchive;
 
 pub fn parse_pdf(file_path: &str) -> Result<String, RagError> {
     let metadata = fs::metadata(file_path)?;
     if metadata.len() > MAX_PARSE_FILE_SIZE {
-        return Err(RagError::ParseError("File too large (max 200MB)".to_string()));
+        return Err(RagError::ParseError(
+            "File too large (max 200MB)".to_string(),
+        ));
     }
     let bytes = fs::read(file_path)?;
     // pdf-extract can panic on some malformed PDFs; guard to avoid crashing the app
-    let text = match catch_unwind(AssertUnwindSafe(|| pdf_extract::extract_text_from_mem(&bytes))) {
+    let text = match catch_unwind(AssertUnwindSafe(|| {
+        pdf_extract::extract_text_from_mem(&bytes)
+    })) {
         Ok(Ok(t)) => t,
         Ok(Err(e)) => return Err(RagError::ParseError(format!("PDF parse error: {}", e))),
         Err(payload) => {
@@ -37,9 +41,7 @@ pub fn parse_pdf(file_path: &str) -> Result<String, RagError> {
 
     // Validate that the PDF has extractable text (not image-based/scanned)
     // Count meaningful characters (excluding whitespace)
-    let meaningful_chars = text.chars()
-        .filter(|c| !c.is_whitespace())
-        .count();
+    let meaningful_chars = text.chars().filter(|c| !c.is_whitespace()).count();
 
     // Require at least 50 non-whitespace characters to consider it a text PDF
     // This threshold filters out PDFs that are purely images or scanned documents
@@ -186,7 +188,9 @@ fn check_zip_declared_sizes(file_path: &str) -> Result<(), RagError> {
 fn parse_docx(file_path: &str) -> Result<String, RagError> {
     let metadata = std::fs::metadata(file_path)?;
     if metadata.len() > MAX_PARSE_FILE_SIZE {
-        return Err(RagError::ParseError("File too large (max 200MB)".to_string()));
+        return Err(RagError::ParseError(
+            "File too large (max 200MB)".to_string(),
+        ));
     }
     let file = std::fs::File::open(file_path)?;
     let mut zip = ZipArchive::new(file).map_err(|e| RagError::ParseError(e.to_string()))?;
@@ -257,7 +261,9 @@ fn parse_docx(file_path: &str) -> Result<String, RagError> {
 fn parse_csv(file_path: &str) -> Result<String, RagError> {
     let metadata = fs::metadata(file_path)?;
     if metadata.len() > MAX_PARSE_FILE_SIZE {
-        return Err(RagError::ParseError("File too large (max 200MB)".to_string()));
+        return Err(RagError::ParseError(
+            "File too large (max 200MB)".to_string(),
+        ));
     }
     let mut rdr = csv_crate::ReaderBuilder::new()
         .has_headers(false)
@@ -352,7 +358,11 @@ fn excel_serial_to_iso(serial: f64) -> String {
 fn excel_days_to_iso(serial_days: i64) -> String {
     // Excel counts a 1900-02-29 that never existed (serial 60), so serials
     // before it are one day behind the 1899-12-30 epoch used for later ones.
-    let days_since_epoch = if serial_days < 60 { serial_days + 1 } else { serial_days };
+    let days_since_epoch = if serial_days < 60 {
+        serial_days + 1
+    } else {
+        serial_days
+    };
     // 1899-12-30 is 25569 days before 1970-01-01.
     let (y, m, d) = civil_from_days(days_since_epoch - 25_569);
     format!("{:04}-{:02}-{:02}", y, m, d)
@@ -366,7 +376,13 @@ fn excel_duration(days: f64) -> String {
     let total_secs = (days * SECS_PER_DAY as f64).round() as i64;
     let sign = if total_secs < 0 { "-" } else { "" };
     let secs = total_secs.abs();
-    format!("{}{}:{:02}:{:02}", sign, secs / 3600, secs % 3600 / 60, secs % 60)
+    format!(
+        "{}{}:{:02}:{:02}",
+        sign,
+        secs / 3600,
+        secs % 3600 / 60,
+        secs % 60
+    )
 }
 
 /// Proleptic Gregorian date for a day count relative to 1970-01-01
@@ -387,11 +403,13 @@ fn civil_from_days(z: i64) -> (i64, i64, i64) {
 fn parse_spreadsheet(file_path: &str) -> Result<String, RagError> {
     let metadata = fs::metadata(file_path)?;
     if metadata.len() > MAX_PARSE_FILE_SIZE {
-        return Err(RagError::ParseError("File too large (max 200MB)".to_string()));
+        return Err(RagError::ParseError(
+            "File too large (max 200MB)".to_string(),
+        ));
     }
     check_zip_declared_sizes(file_path)?;
-    let mut workbook = open_workbook_auto(file_path)
-        .map_err(|e| RagError::ParseError(e.to_string()))?;
+    let mut workbook =
+        open_workbook_auto(file_path).map_err(|e| RagError::ParseError(e.to_string()))?;
     let is_1904 = uses_1904_epoch(&workbook);
     let mut out = String::new();
     for sheet_name in workbook.sheet_names().to_owned() {
@@ -415,7 +433,9 @@ fn parse_spreadsheet(file_path: &str) -> Result<String, RagError> {
 fn parse_pptx(file_path: &str) -> Result<String, RagError> {
     let metadata = std::fs::metadata(file_path)?;
     if metadata.len() > MAX_PARSE_FILE_SIZE {
-        return Err(RagError::ParseError("File too large (max 200MB)".to_string()));
+        return Err(RagError::ParseError(
+            "File too large (max 200MB)".to_string(),
+        ));
     }
     let file = std::fs::File::open(file_path)?;
     let mut zip = ZipArchive::new(file).map_err(|e| RagError::ParseError(e.to_string()))?;
@@ -437,7 +457,9 @@ fn parse_pptx(file_path: &str) -> Result<String, RagError> {
     let mut output = String::new();
     let mut budget = MAX_ZIP_TOTAL_SIZE;
     for slide_name in slides {
-        let file = zip.by_name(&slide_name).map_err(|e| RagError::ParseError(e.to_string()))?;
+        let file = zip
+            .by_name(&slide_name)
+            .map_err(|e| RagError::ParseError(e.to_string()))?;
         // Once less than a whole entry's worth is left, it is the total
         // that a further slide would overrun, so that is the limit to report.
         let (limit, reported) = if budget < MAX_ZIP_ENTRY_SIZE {
@@ -505,7 +527,9 @@ fn parse_html(file_path: &str) -> Result<String, RagError> {
 fn read_text_auto(file_path: &str) -> Result<String, RagError> {
     let metadata = fs::metadata(file_path)?;
     if metadata.len() > MAX_PARSE_FILE_SIZE {
-        return Err(RagError::ParseError("File too large (max 200MB)".to_string()));
+        return Err(RagError::ParseError(
+            "File too large (max 200MB)".to_string(),
+        ));
     }
     let bytes = fs::read(file_path)?;
     // Detect encoding
@@ -594,13 +618,20 @@ mod tests {
             format_cell(&Data::DateTimeIso("2024-02-29T08:15:00".into()), false),
             "2024-02-29T08:15:00"
         );
-        assert_eq!(format_cell(&Data::DurationIso("PT1H".into()), false), "PT1H");
+        assert_eq!(
+            format_cell(&Data::DurationIso("PT1H".into()), false),
+            "PT1H"
+        );
     }
 
     #[test]
     fn serial_in_a_1904_workbook_is_the_same_calendar_date() {
         // 2023-07-16 is 45123 in the 1900 system and 43661 in the 1904 one.
-        let d = Data::DateTime(ExcelDateTime::new(43661.0, ExcelDateTimeType::DateTime, true));
+        let d = Data::DateTime(ExcelDateTime::new(
+            43661.0,
+            ExcelDateTimeType::DateTime,
+            true,
+        ));
         assert_eq!(format_cell(&d, true), "2023-07-16");
     }
 
@@ -616,7 +647,9 @@ mod tests {
                 ),
                 (
                     "_rels/.rels",
-                    &format!(r#"{REL}<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#),
+                    &format!(
+                        r#"{REL}<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#
+                    ),
                 ),
                 (
                     "xl/workbook.xml",
@@ -624,7 +657,9 @@ mod tests {
                 ),
                 (
                     "xl/_rels/workbook.xml.rels",
-                    &format!(r#"{REL}<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>"#),
+                    &format!(
+                        r#"{REL}<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>"#
+                    ),
                 ),
                 (
                     "xl/styles.xml",
@@ -666,7 +701,9 @@ mod tests {
     #[test]
     fn pptx_slides_are_read_in_name_order_and_other_entries_ignored() {
         let slide = |t: &str| {
-            format!(r#"<p:sld xmlns:p="p" xmlns:a="a"><a:p><a:r><a:t>{t}</a:t></a:r></a:p></p:sld>"#)
+            format!(
+                r#"<p:sld xmlns:p="p" xmlns:a="a"><a:p><a:r><a:t>{t}</a:t></a:r></a:p></p:sld>"#
+            )
         };
         let s2 = slide("Two");
         let s1 = slide("One");
@@ -863,12 +900,13 @@ mod tests {
 
     #[test]
     fn csv_cells_with_delimiters_quotes_or_newlines_are_quoted() {
-        let path = std::env::temp_dir().join(format!(
-            "jan-rag-parse-csv-{}.csv",
-            std::process::id()
-        ));
-        fs::write(&path, "name,note\n\"Doe, Jane\",\"say \"\"hi\"\"\nthere\"\nplain,x\n")
-            .unwrap();
+        let path =
+            std::env::temp_dir().join(format!("jan-rag-parse-csv-{}.csv", std::process::id()));
+        fs::write(
+            &path,
+            "name,note\n\"Doe, Jane\",\"say \"\"hi\"\"\nthere\"\nplain,x\n",
+        )
+        .unwrap();
         let out = parse_csv(path.to_str().unwrap());
         let _ = fs::remove_file(&path);
         assert_eq!(

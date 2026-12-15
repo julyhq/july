@@ -60,21 +60,31 @@ pub(crate) fn wire_name(name: &str, max_len: usize, prefix: &str) -> Result<Stri
         return Err("host tool name must not be empty".to_string());
     }
     if name.chars().any(char::is_control) {
-        return Err(format!("host tool name {name:?} contains a control character"));
+        return Err(format!(
+            "host tool name {name:?} contains a control character"
+        ));
     }
     let safe = !name.contains("__")
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
     if safe && prefix.len() + name.len() <= max_len {
         return Ok(format!("{prefix}{name}"));
     }
     let budget = max_len
         .checked_sub(prefix.len() + 1 + HASH_LEN)
         .filter(|b| *b > 0)
-        .ok_or_else(|| format!("host tool name {name:?} cannot be mapped into {max_len} characters"))?;
+        .ok_or_else(|| {
+            format!("host tool name {name:?} cannot be mapped into {max_len} characters")
+        })?;
 
     let mut stem = String::with_capacity(name.len());
     for c in name.chars() {
-        let c = if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' };
+        let c = if c.is_ascii_alphanumeric() || c == '-' {
+            c
+        } else {
+            '_'
+        };
         if !(c == '_' && stem.ends_with('_')) {
             stem.push(c);
         }
@@ -89,7 +99,11 @@ pub(crate) fn wire_name(name: &str, max_len: usize, prefix: &str) -> Result<Stri
     let stem = stem.trim_end_matches('_');
 
     let digest = Sha256::digest(name.as_bytes());
-    let hash: String = digest.iter().take(HASH_LEN / 2).map(|b| format!("{b:02x}")).collect();
+    let hash: String = digest
+        .iter()
+        .take(HASH_LEN / 2)
+        .map(|b| format!("{b:02x}"))
+        .collect();
     Ok(format!("{prefix}{stem}_{hash}"))
 }
 
@@ -97,10 +111,17 @@ fn pointer(path: &[String]) -> String {
     if path.is_empty() {
         return "/".to_string();
     }
-    path.iter().map(|seg| format!("/{}", seg.replace('~', "~0").replace('/', "~1"))).collect()
+    path.iter()
+        .map(|seg| format!("/{}", seg.replace('~', "~0").replace('/', "~1")))
+        .collect()
 }
 
-fn check(schema: &Value, value: &Value, path: &mut Vec<String>, depth: usize) -> Result<(), String> {
+fn check(
+    schema: &Value,
+    value: &Value,
+    path: &mut Vec<String>,
+    depth: usize,
+) -> Result<(), String> {
     if depth > MAX_DEPTH {
         return Ok(());
     }
@@ -150,7 +171,10 @@ fn type_name(value: &Value) -> &'static str {
 fn is_integer(value: &Value) -> bool {
     match value {
         Value::Number(n) => {
-            n.is_i64() || n.is_u64() || n.as_f64().is_some_and(|f| f.is_finite() && f.fract() == 0.0)
+            n.is_i64()
+                || n.is_u64()
+                || n.as_f64()
+                    .is_some_and(|f| f.is_finite() && f.fract() == 0.0)
         }
         _ => false,
     }
@@ -173,7 +197,11 @@ fn check_type(schema: &Map<String, Value>, value: &Value) -> Result<(), String> 
     if names.is_empty() || names.iter().any(|n| matches_type(n, value)) {
         return Ok(());
     }
-    Err(format!("expected {}, got {}", names.join(" or "), type_name(value)))
+    Err(format!(
+        "expected {}, got {}",
+        names.join(" or "),
+        type_name(value)
+    ))
 }
 
 /// `enum`/`const` equality: numbers compare by value, so `1` equals `1.0` as
@@ -193,7 +221,9 @@ fn json_eq(a: &Value, b: &Value) -> bool {
             x.len() == y.len() && x.iter().zip(y).all(|(x, y)| json_eq(x, y))
         }
         (Value::Object(x), Value::Object(y)) => {
-            x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).is_some_and(|w| json_eq(v, w)))
+            x.len() == y.len()
+                && x.iter()
+                    .all(|(k, v)| y.get(k).is_some_and(|w| json_eq(v, w)))
         }
         _ => a == b,
     }
@@ -285,7 +315,11 @@ fn check_object(
     depth: usize,
 ) -> Result<(), String> {
     if let Some(Value::Array(required)) = schema.get("required") {
-        if let Some(missing) = required.iter().filter_map(Value::as_str).find(|k| !props.contains_key(*k)) {
+        if let Some(missing) = required
+            .iter()
+            .filter_map(Value::as_str)
+            .find(|k| !props.contains_key(*k))
+        {
             return Err(format!("missing required property '{missing}'"));
         }
     }
@@ -340,9 +374,18 @@ mod tests {
     #[test]
     fn type_string_and_mismatch() {
         ok(json!({"type": "string"}), json!("x"));
-        assert_eq!(err(json!({"type": "string"}), json!(1)), "/: expected string, got integer");
-        assert_eq!(err(json!({"type": "object"}), json!([])), "/: expected object, got array");
-        assert_eq!(err(json!({"type": "boolean"}), json!(null)), "/: expected boolean, got null");
+        assert_eq!(
+            err(json!({"type": "string"}), json!(1)),
+            "/: expected string, got integer"
+        );
+        assert_eq!(
+            err(json!({"type": "object"}), json!([])),
+            "/: expected object, got array"
+        );
+        assert_eq!(
+            err(json!({"type": "boolean"}), json!(null)),
+            "/: expected boolean, got null"
+        );
     }
 
     #[test]
@@ -353,7 +396,10 @@ mod tests {
         ok(json!({"type": "integer"}), json!(-3));
         // JSON Schema counts a number with a zero fractional part as an integer.
         ok(json!({"type": "integer"}), json!(3.0));
-        assert_eq!(err(json!({"type": "integer"}), json!(3.5)), "/: expected integer, got number");
+        assert_eq!(
+            err(json!({"type": "integer"}), json!(3.5)),
+            "/: expected integer, got number"
+        );
     }
 
     #[test]
@@ -367,34 +413,50 @@ mod tests {
     #[test]
     fn required_names_the_missing_property() {
         let s = json!({"type": "object", "required": ["target"]});
-        assert_eq!(err(s.clone(), json!({})), "/: missing required property 'target'");
+        assert_eq!(
+            err(s.clone(), json!({})),
+            "/: missing required property 'target'"
+        );
         ok(s, json!({"target": 1}));
     }
 
     #[test]
     fn properties_recurse_with_a_pointer() {
-        let s = json!({"type": "object", "properties": {"speed": {"type": "number", "maximum": 1}}});
+        let s =
+            json!({"type": "object", "properties": {"speed": {"type": "number", "maximum": 1}}});
         assert_eq!(err(s.clone(), json!({"speed": 2})), "/speed: must be <= 1");
-        assert_eq!(err(s.clone(), json!({"speed": "x"})), "/speed: expected number, got string");
+        assert_eq!(
+            err(s.clone(), json!({"speed": "x"})),
+            "/speed: expected number, got string"
+        );
         ok(s, json!({"speed": 0.5}));
     }
 
     #[test]
     fn nested_pointers_include_array_indices() {
         let s = json!({"properties": {"a": {"items": {"properties": {"b": {"type": "string"}}}}}});
-        assert_eq!(err(s, json!({"a": [{"b": "x"}, {"b": 2}]})), "/a/1/b: expected string, got integer");
+        assert_eq!(
+            err(s, json!({"a": [{"b": "x"}, {"b": 2}]})),
+            "/a/1/b: expected string, got integer"
+        );
     }
 
     #[test]
     fn pointer_segments_are_escaped() {
         let s = json!({"properties": {"a/b~c": {"type": "string"}}});
-        assert_eq!(err(s, json!({"a/b~c": 1})), "/a~1b~0c: expected string, got integer");
+        assert_eq!(
+            err(s, json!({"a/b~c": 1})),
+            "/a~1b~0c: expected string, got integer"
+        );
     }
 
     #[test]
     fn additional_properties_false_refuses_extras() {
         let s = json!({"properties": {"a": {}}, "additionalProperties": false});
-        assert_eq!(err(s.clone(), json!({"a": 1, "extra": 2})), "/extra: property is not allowed");
+        assert_eq!(
+            err(s.clone(), json!({"a": 1, "extra": 2})),
+            "/extra: property is not allowed"
+        );
         ok(s, json!({"a": 1}));
     }
 
@@ -402,13 +464,19 @@ mod tests {
     fn additional_properties_schema_applies_to_extras_only() {
         let s = json!({"properties": {"a": {"type": "string"}}, "additionalProperties": {"type": "integer"}});
         ok(s.clone(), json!({"a": "x", "b": 1}));
-        assert_eq!(err(s, json!({"a": "x", "b": "y"})), "/b: expected integer, got string");
+        assert_eq!(
+            err(s, json!({"a": "x", "b": "y"})),
+            "/b: expected integer, got string"
+        );
     }
 
     #[test]
     fn additional_properties_true_or_absent_allows_extras() {
         ok(json!({"properties": {"a": {}}}), json!({"b": 1}));
-        ok(json!({"properties": {"a": {}}, "additionalProperties": true}), json!({"b": 1}));
+        ok(
+            json!({"properties": {"a": {}}, "additionalProperties": true}),
+            json!({"b": 1}),
+        );
     }
 
     #[test]
@@ -424,7 +492,10 @@ mod tests {
     #[test]
     fn items_min_items_and_max_items() {
         let s = json!({"properties": {"joints": {"type": "array", "items": {"type": "number"}, "minItems": 6, "maxItems": 7}}});
-        assert_eq!(err(s.clone(), json!({"joints": [1, 2, 3]})), "/joints: expected at least 6 items, got 3");
+        assert_eq!(
+            err(s.clone(), json!({"joints": [1, 2, 3]})),
+            "/joints: expected at least 6 items, got 3"
+        );
         assert_eq!(
             err(s.clone(), json!({"joints": [1, 2, 3, 4, 5, 6, 7, 8]})),
             "/joints: expected at most 7 items, got 8"
@@ -456,8 +527,14 @@ mod tests {
     fn string_lengths_count_chars_not_bytes() {
         let s = json!({"minLength": 2, "maxLength": 3});
         ok(s.clone(), json!("\u{e9}\u{e9}\u{e9}"));
-        assert_eq!(err(s.clone(), json!("\u{e9}")), "/: expected at least 2 characters, got 1");
-        assert_eq!(err(s, json!("abcd")), "/: expected at most 3 characters, got 4");
+        assert_eq!(
+            err(s.clone(), json!("\u{e9}")),
+            "/: expected at least 2 characters, got 1"
+        );
+        assert_eq!(
+            err(s, json!("abcd")),
+            "/: expected at most 3 characters, got 4"
+        );
     }
 
     #[test]
@@ -465,9 +542,15 @@ mod tests {
         assert_eq!(err(json!({"minimum": 0}), json!(-1)), "/: must be >= 0");
         ok(json!({"minimum": 0}), json!(0));
         ok(json!({"maximum": 1}), json!(1));
-        assert_eq!(err(json!({"exclusiveMinimum": 0}), json!(0)), "/: must be > 0");
+        assert_eq!(
+            err(json!({"exclusiveMinimum": 0}), json!(0)),
+            "/: must be > 0"
+        );
         ok(json!({"exclusiveMinimum": 0}), json!(0.1));
-        assert_eq!(err(json!({"exclusiveMaximum": 1.5}), json!(1.5)), "/: must be < 1.5");
+        assert_eq!(
+            err(json!({"exclusiveMaximum": 1.5}), json!(1.5)),
+            "/: must be < 1.5"
+        );
         ok(json!({"exclusiveMaximum": 1.5}), json!(1));
     }
 
@@ -495,7 +578,10 @@ mod tests {
     #[test]
     fn keywords_only_apply_to_their_own_type() {
         // minLength says nothing about a number, minimum nothing about a string.
-        ok(json!({"minLength": 5, "minimum": 10, "minItems": 3, "required": ["a"]}), json!(1.0e9));
+        ok(
+            json!({"minLength": 5, "minimum": 10, "minItems": 3, "required": ["a"]}),
+            json!(1.0e9),
+        );
         ok(json!({"minimum": 10}), json!("short"));
         ok(json!({"required": ["a"]}), json!([]));
     }
@@ -521,7 +607,10 @@ mod tests {
         ok(json!(true), json!({"a": 1}));
         assert_eq!(err(json!(false), json!(1)), "/: no value is allowed here");
         let s = json!({"properties": {"x": false}});
-        assert_eq!(err(s.clone(), json!({"x": 1})), "/x: no value is allowed here");
+        assert_eq!(
+            err(s.clone(), json!({"x": 1})),
+            "/x: no value is allowed here"
+        );
         ok(s, json!({}));
     }
 
@@ -566,13 +655,19 @@ mod tests {
     const P: &str = "host__";
 
     fn is_wire_safe(s: &str) -> bool {
-        !s.is_empty() && s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        !s.is_empty()
+            && s.len() <= 64
+            && s.chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
     }
 
     #[test]
     fn a_safe_name_is_prefixed_unchanged() {
         assert_eq!(wire_name("observe", 64, P).unwrap(), "host__observe");
-        assert_eq!(wire_name("move-ee_ik2", 64, P).unwrap(), "host__move-ee_ik2");
+        assert_eq!(
+            wire_name("move-ee_ik2", 64, P).unwrap(),
+            "host__move-ee_ik2"
+        );
         let exact = "a".repeat(64 - P.len());
         assert_eq!(wire_name(&exact, 64, P).unwrap(), format!("{P}{exact}"));
     }
@@ -583,7 +678,9 @@ mod tests {
         let (stem, hash) = got.rsplit_once('_').unwrap();
         assert_eq!(stem, "host__yam_move_ee_ik");
         assert_eq!(hash.len(), 8);
-        assert!(hash.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+        assert!(hash
+            .chars()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
         assert!(is_wire_safe(&got));
     }
 
@@ -593,26 +690,44 @@ mod tests {
         use sha2::{Digest, Sha256};
         let digest = Sha256::digest("yam.move_ee_ik".as_bytes());
         let hex: String = digest[..4].iter().map(|b| format!("{b:02x}")).collect();
-        assert_eq!(wire_name("yam.move_ee_ik", 64, P).unwrap(), format!("host__yam_move_ee_ik_{hex}"));
+        assert_eq!(
+            wire_name("yam.move_ee_ik", 64, P).unwrap(),
+            format!("host__yam_move_ee_ik_{hex}")
+        );
     }
 
     #[test]
     fn unsafe_names_map_to_wire_safe_names() {
-        for name in ["has space", "unicode\u{e9}", "a__b", "__lead", "trail__", "a...b", "-dash-"] {
+        for name in [
+            "has space",
+            "unicode\u{e9}",
+            "a__b",
+            "__lead",
+            "trail__",
+            "a...b",
+            "-dash-",
+        ] {
             let got = wire_name(name, 64, P).unwrap();
             assert!(is_wire_safe(&got), "{name:?} -> {got:?}");
             assert!(got.starts_with(P), "{got}");
             assert!(!got[P.len()..].contains("__"), "{name:?} -> {got:?}");
             assert!(!got[P.len()..].starts_with('_'), "{name:?} -> {got:?}");
         }
-        assert!(wire_name("has space", 64, P).unwrap().starts_with("host__has_space_"));
-        assert!(wire_name("unicode\u{e9}", 64, P).unwrap().starts_with("host__unicode_"));
+        assert!(wire_name("has space", 64, P)
+            .unwrap()
+            .starts_with("host__has_space_"));
+        assert!(wire_name("unicode\u{e9}", 64, P)
+            .unwrap()
+            .starts_with("host__unicode_"));
         assert!(wire_name("a__b", 64, P).unwrap().starts_with("host__a_b_"));
     }
 
     #[test]
     fn mapping_is_deterministic() {
-        assert_eq!(wire_name("a.b", 64, P).unwrap(), wire_name("a.b", 64, P).unwrap());
+        assert_eq!(
+            wire_name("a.b", 64, P).unwrap(),
+            wire_name("a.b", 64, P).unwrap()
+        );
     }
 
     #[test]

@@ -170,7 +170,7 @@ impl RunReport {
             // Reasoning is display-only: it must not enter the piped/plain-text
             // report answer, which is reserved for the final completion.
             StreamEvent::Reasoning { .. } => {}
-StreamEvent::TurnUsage {
+            StreamEvent::TurnUsage {
                 usage,
                 execution_id,
             } => {
@@ -246,8 +246,7 @@ StreamEvent::TurnUsage {
                 estimated_cost_usd: self
                     .usage
                     .cost_usd(super::model_catalog::effective().get(provider, model)),
-                execution_ids: (!self.execution_ids.is_empty())
-                    .then(|| self.execution_ids.clone()),
+                execution_ids: (!self.execution_ids.is_empty()).then(|| self.execution_ids.clone()),
             },
         }
     }
@@ -489,9 +488,15 @@ mod tests {
         assert!(OutputFormat::StreamJson.shows_notices());
         assert!(!OutputFormat::Json.shows_notices());
         let mut report = RunReport::for_run(false);
-        report.observe(&StreamEvent::Notice { text: "kept".into() });
-        let result = serde_json::to_string(&report.finish(None, None, "m", 1, None)).unwrap_or_default();
-        assert!(!result.contains("kept"), "the json result shows no notice: {result}");
+        report.observe(&StreamEvent::Notice {
+            text: "kept".into(),
+        });
+        let result =
+            serde_json::to_string(&report.finish(None, None, "m", 1, None)).unwrap_or_default();
+        assert!(
+            !result.contains("kept"),
+            "the json result shows no notice: {result}"
+        );
     }
 
     /// The module's doc comment as one string. The prose is line-wrapped in the
@@ -563,7 +568,9 @@ mod tests {
                 let end = rest
                     .find(|c: char| !c.is_alphanumeric() && c != '_')
                     .unwrap_or(rest.len());
-                rest[..end].starts_with(char::is_uppercase).then_some(&rest[..end])
+                rest[..end]
+                    .starts_with(char::is_uppercase)
+                    .then_some(&rest[..end])
             })
             .collect()
     }
@@ -605,8 +612,7 @@ mod tests {
     #[test]
     fn the_documented_minted_tags_are_the_ones_the_records_serialize() {
         let doc = module_doc(include_str!("run_report.rs"));
-        let documented =
-            documented_tags_after(&doc, "the CLI rather than by the loop: ");
+        let documented = documented_tags_after(&doc, "the CLI rather than by the loop: ");
 
         let minted = [
             serde_json::to_value(Init::new(
@@ -626,7 +632,8 @@ mod tests {
             ))
             .unwrap(),
             serde_json::to_value(crate::core::cli::stream_input::InputErrorRecord::new(
-                "unknown type 'x'", "{}",
+                "unknown type 'x'",
+                "{}",
             ))
             .unwrap(),
         ];
@@ -930,7 +937,10 @@ mod tests {
             }
             value(report.finish(None, None, "m", 1, Some("done")))
         };
-        let turn = |usage| StreamEvent::TurnUsage { usage, execution_id: None };
+        let turn = |usage| StreamEvent::TurnUsage {
+            usage,
+            execution_id: None,
+        };
 
         let silent = envelope(vec![turn(usage(1_000, 10))]);
         assert!(silent["usage"]["cached_tokens"].is_null(), "{silent}");

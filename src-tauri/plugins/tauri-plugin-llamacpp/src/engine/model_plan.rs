@@ -121,9 +121,7 @@ impl ModelShape {
                 .filter_map(|id| ggml_type_name(*id))
                 .map(str::to_string)
                 .collect(),
-            incomplete_weight_types: tensor_types
-                .iter()
-                .any(|id| ggml_type_name(*id).is_none())
+            incomplete_weight_types: tensor_types.iter().any(|id| ggml_type_name(*id).is_none())
                 || is_split_model(metadata),
             head_size_k: number("attention.key_length").or(fallback),
             head_size_v: number("attention.value_length").or(fallback),

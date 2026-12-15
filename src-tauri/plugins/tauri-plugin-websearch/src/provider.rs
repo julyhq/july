@@ -1181,8 +1181,8 @@ async fn vet_direct_target(url: &reqwest::Url) -> Result<std::net::SocketAddr, S
 /// name itself, so the pin would no longer decide what is fetched, and a name
 /// that is only private inside the proxy's network would pass the vetting.
 async fn fetch_url_direct(url: &str, provider: &str) -> Result<FetchedPage, String> {
-    let mut current =
-        reqwest::Url::parse(url).map_err(|e| format!("{provider} fetch: invalid URL {url}: {e}"))?;
+    let mut current = reqwest::Url::parse(url)
+        .map_err(|e| format!("{provider} fetch: invalid URL {url}: {e}"))?;
     let mut hops = 0;
     let resp = loop {
         let addr = vet_direct_target(&current).await?;
@@ -1372,7 +1372,9 @@ mod tests {
     fn every_listed_provider_is_constructible() {
         for meta in PROVIDERS {
             let key = (!meta.keyless).then(|| "k".to_string());
-            let endpoint = meta.requires_endpoint.then(|| "https://x.example".to_string());
+            let endpoint = meta
+                .requires_endpoint
+                .then(|| "https://x.example".to_string());
             assert!(
                 create_provider(Some(meta.id), key, endpoint).is_ok(),
                 "{} must be accepted by create_provider",
@@ -1502,7 +1504,8 @@ mod tests {
     fn parse_hosted_result_text_surfaces_errors() {
         let err = "{\"error\":{\"code\":-32000,\"message\":\"boom\"}}";
         assert!(parse_hosted_result_text(err, "Exa").is_err());
-        let tool_err = "{\"result\":{\"isError\":true,\"content\":[{\"type\":\"text\",\"text\":\"bad\"}]}}";
+        let tool_err =
+            "{\"result\":{\"isError\":true,\"content\":[{\"type\":\"text\",\"text\":\"bad\"}]}}";
         assert!(parse_hosted_result_text(tool_err, "Exa")
             .unwrap_err()
             .contains("bad"));

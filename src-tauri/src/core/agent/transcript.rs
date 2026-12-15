@@ -533,7 +533,6 @@ mod tests {
         );
     }
 
-
     /// The record only ever grows: recording does not reorder or rewrite what
     /// is already there.
     #[test]
@@ -564,10 +563,7 @@ mod tests {
         };
         let before = transcript.project(&projection);
         let plan = transcript.compaction_plan(keep(4)).unwrap();
-        transcript.record_compaction(
-            state("earlier work"),
-            plan.covers,
-        );
+        transcript.record_compaction(state("earlier work"), plan.covers);
 
         let after = transcript.project(&projection);
         assert_eq!(after[0], before[0], "compaction must retain the prompt");
@@ -597,10 +593,7 @@ mod tests {
 
         for keep_recent in [8u64, 4] {
             let plan = transcript.compaction_plan(keep(keep_recent)).unwrap();
-            transcript.record_compaction(
-                state("earlier work"),
-                plan.covers,
-            );
+            transcript.record_compaction(state("earlier work"), plan.covers);
             let after = transcript.project(&projection);
             let prompts: Vec<&Value> = after
                 .iter()
@@ -632,10 +625,7 @@ mod tests {
             transcript.record_message(message);
         }
         let plan = transcript.compaction_plan(keep(4)).unwrap();
-        transcript.record_compaction(
-            state("earlier work"),
-            plan.covers,
-        );
+        transcript.record_compaction(state("earlier work"), plan.covers);
 
         let retry = transcript.project(&projection);
         assert_eq!(retry.last().unwrap()["content"], reminder::wrap(guidance));

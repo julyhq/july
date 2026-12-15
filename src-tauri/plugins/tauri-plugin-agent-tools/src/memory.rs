@@ -107,7 +107,10 @@ fn note_relpath(name: &str) -> Result<PathBuf, String> {
     // dot, so `release.v1` would land on (and overwrite) `release.md`.
     let mut path: PathBuf = parts[..parts.len() - 1].iter().collect();
     path.push(format!("{}.md", parts[parts.len() - 1]));
-    if !path.components().all(|c| matches!(c, std::path::Component::Normal(_))) {
+    if !path
+        .components()
+        .all(|c| matches!(c, std::path::Component::Normal(_)))
+    {
         return Err(invalid());
     }
     Ok(path)
@@ -164,12 +167,15 @@ impl ChangeBudget {
     }
 
     fn seen(&self) -> std::sync::MutexGuard<'_, HashMap<PathBuf, u64>> {
-        self.seen.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.seen
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Record that the run now knows `path` as `content`.
     pub(crate) fn saw(&self, path: &Path, content: &str) {
-        self.seen().insert(path.to_path_buf(), content_hash(content));
+        self.seen()
+            .insert(path.to_path_buf(), content_hash(content));
     }
 
     /// Forget `path`: it was deleted or moved away.
@@ -197,7 +203,9 @@ impl ChangeBudget {
         use std::sync::atomic::Ordering;
         let taken = self
             .used
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| (n < self.max).then_some(n + 1));
+            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| {
+                (n < self.max).then_some(n + 1)
+            });
         if taken.is_ok() {
             return Ok(());
         }
@@ -247,7 +255,10 @@ struct Note {
 
 /// Split optional front matter from a note: `(front matter lines, body)`.
 fn split_front_matter(content: &str) -> (Vec<&str>, &str) {
-    let Some(rest) = content.strip_prefix("---\n").or_else(|| content.strip_prefix("---\r\n")) else {
+    let Some(rest) = content
+        .strip_prefix("---\n")
+        .or_else(|| content.strip_prefix("---\r\n"))
+    else {
         return (Vec::new(), content);
     };
     let mut offset = 0;
@@ -265,7 +276,10 @@ fn split_front_matter(content: &str) -> (Vec<&str>, &str) {
 fn is_done(content: &str) -> bool {
     split_front_matter(content).0.iter().any(|line| {
         line.split_once(':').is_some_and(|(k, v)| {
-            k.trim() == "status" && v.trim().trim_matches(['"', '\'']).eq_ignore_ascii_case("done")
+            k.trim() == "status"
+                && v.trim()
+                    .trim_matches(['"', '\''])
+                    .eq_ignore_ascii_case("done")
         })
     })
 }
@@ -341,7 +355,11 @@ fn scan(store: &Path) -> Vec<Note> {
     for entry in rd.flatten() {
         let path = entry.path();
         if path.is_dir() {
-            let Some(folder) = path.file_name().and_then(|f| f.to_str()).map(str::to_string) else {
+            let Some(folder) = path
+                .file_name()
+                .and_then(|f| f.to_str())
+                .map(str::to_string)
+            else {
                 continue;
             };
             if folder.starts_with('.') {
@@ -399,7 +417,9 @@ type StoreLocks<L> = std::sync::OnceLock<std::sync::Mutex<HashMap<PathBuf, std::
 
 fn store_lock<L: Default>(locks: &'static StoreLocks<L>, store: &Path) -> std::sync::Arc<L> {
     let locks = locks.get_or_init(Default::default);
-    let mut locks = locks.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut locks = locks
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     locks.entry(memory_dir(store)).or_default().clone()
 }
 
@@ -437,8 +457,14 @@ pub struct ChangeGuard {
 pub async fn lock_changes(store: &Path) -> ChangeGuard {
     let held = change_lock(store).lock_owned().await;
     let path = memory_dir(store).join(CHANGE_LOCK_FILE);
-    let file = tokio::task::spawn_blocking(move || lock_file(&path)).await.ok().flatten();
-    ChangeGuard { _file: file, _held: held }
+    let file = tokio::task::spawn_blocking(move || lock_file(&path))
+        .await
+        .ok()
+        .flatten();
+    ChangeGuard {
+        _file: file,
+        _held: held,
+    }
 }
 
 /// Open (creating) a store's lock file; `None` when that fails. The store
@@ -487,7 +513,9 @@ fn change_lock(store: &Path) -> std::sync::Arc<tokio::sync::Mutex<()>> {
 /// [`update_meta_async`], which waits on the blocking pool.
 fn update_meta(store: &Path, update: impl FnOnce(&mut Meta) -> bool) {
     let lock = meta_lock(store);
-    let _held = lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _held = lock
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let _file = lock_file(&memory_dir(store).join(META_LOCK_FILE));
     let Some(mut meta) = load_meta(store) else {
         return;
@@ -500,10 +528,7 @@ fn update_meta(store: &Path, update: impl FnOnce(&mut Meta) -> bool) {
 /// [`update_meta`] off the async runtime: the lock file may be held by another
 /// process (a suspended one, or one on a slow network filesystem), and a
 /// worker parked on it would stall every task scheduled there.
-async fn update_meta_async(
-    store: &Path,
-    update: impl FnOnce(&mut Meta) -> bool + Send + 'static,
-) {
+async fn update_meta_async(store: &Path, update: impl FnOnce(&mut Meta) -> bool + Send + 'static) {
     let store = store.to_path_buf();
     let _ = tokio::task::spawn_blocking(move || update_meta(&store, update)).await;
 }
@@ -604,7 +629,10 @@ fn set_status_done(content: &str) -> String {
     let (front, body) = split_front_matter(content);
     let mut lines: Vec<String> = front
         .iter()
-        .filter(|l| l.split_once(':').map_or(true, |(k, _)| k.trim() != "status"))
+        .filter(|l| {
+            l.split_once(':')
+                .map_or(true, |(k, _)| k.trim() != "status")
+        })
         .map(|l| l.to_string())
         .collect();
     lines.push("status: done".to_string());
@@ -812,7 +840,10 @@ fn entries(store: &Path) -> Vec<Entry> {
             .map(|(name, (when, notes))| (when, Entry::Folder { name, notes })),
     );
     // Newest first; ties by name, so equal timestamps still give stable bytes.
-    ranked.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| entry_name(&a.1).cmp(entry_name(&b.1))));
+    ranked.sort_by(|a, b| {
+        b.0.cmp(&a.0)
+            .then_with(|| entry_name(&a.1).cmp(entry_name(&b.1)))
+    });
     ranked.into_iter().map(|(_, e)| e).collect()
 }
 
@@ -900,7 +931,10 @@ pub fn project_pointers(jan_home: &Path, exclude: Option<&Path>) -> Vec<ProjectP
 fn pointer_line(p: &ProjectPointer) -> String {
     let plural = if p.notes == 1 { "note" } else { "notes" };
     match &p.path {
-        Some(path) => format!("- `{PROJECT_PREFIX}{}` - {path} ({} {plural})", p.slug, p.notes),
+        Some(path) => format!(
+            "- `{PROJECT_PREFIX}{}` - {path} ({} {plural})",
+            p.slug, p.notes
+        ),
         None => format!("- `{PROJECT_PREFIX}{}` - ({} {plural})", p.slug, p.notes),
     }
 }
@@ -909,13 +943,21 @@ fn pointer_line(p: &ProjectPointer) -> String {
 /// pointer to every project with memory. Empty when there is nothing to list.
 pub fn root_index(jan_home: &Path, cross_project: bool) -> String {
     let mut sections = Vec::new();
-    let user: Vec<String> = entries(jan_home).iter().map(|e| e.line(USER_PREFIX)).collect();
+    let user: Vec<String> = entries(jan_home)
+        .iter()
+        .map(|e| e.line(USER_PREFIX))
+        .collect();
     if !user.is_empty() {
-        sections.push(format!("## User notes (all projects)\n\n{}", user.join("\n")));
+        sections.push(format!(
+            "## User notes (all projects)\n\n{}",
+            user.join("\n")
+        ));
     }
     if cross_project {
-        let projects: Vec<String> =
-            project_pointers(jan_home, None).iter().map(pointer_line).collect();
+        let projects: Vec<String> = project_pointers(jan_home, None)
+            .iter()
+            .map(pointer_line)
+            .collect();
         if !projects.is_empty() {
             sections.push(format!("## Projects\n\n{}", projects.join("\n")));
         }
@@ -976,7 +1018,11 @@ fn stamp_store(store: &Path, h: &mut impl std::hash::Hasher) {
             if let Ok(inner) = std::fs::read_dir(&path) {
                 inner.flatten().for_each(|sub| push(sub.path()));
             }
-        } else if !path.file_name().and_then(|f| f.to_str()).is_some_and(|f| f.starts_with('.')) {
+        } else if !path
+            .file_name()
+            .and_then(|f| f.to_str())
+            .is_some_and(|f| f.starts_with('.'))
+        {
             // Side files skipped: every read rewrites `.meta.json`, and
             // recency alone never moves the index over its budget.
             push(path);
@@ -1157,7 +1203,10 @@ impl<'a> Scopes<'a> {
         if let Some(home) = self.home {
             let user: Vec<String> = entries(home).iter().map(|e| e.line(USER_PREFIX)).collect();
             if !user.is_empty() {
-                sections.push(format!("## User notes (all projects)\n\n{}", user.join("\n")));
+                sections.push(format!(
+                    "## User notes (all projects)\n\n{}",
+                    user.join("\n")
+                ));
             }
             if self.cross_project {
                 let others: Vec<String> = project_pointers(home, Some(self.store))
@@ -1165,7 +1214,10 @@ impl<'a> Scopes<'a> {
                     .map(pointer_line)
                     .collect();
                 if !others.is_empty() {
-                    sections.push(format!("## Other projects (read-only)\n\n{}", others.join("\n")));
+                    sections.push(format!(
+                        "## Other projects (read-only)\n\n{}",
+                        others.join("\n")
+                    ));
                 }
             }
         }
@@ -1185,10 +1237,7 @@ impl<'a> Scopes<'a> {
     /// project's and the user's notes, archived ones included. Every word of
     /// `query` must appear in the note. Returns names and matching lines.
     pub fn search(&self, query: &str) -> Result<String, String> {
-        let words: Vec<String> = query
-            .split_whitespace()
-            .map(str::to_lowercase)
-            .collect();
+        let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
         if words.is_empty() {
             return Err("ERROR: search needs a non-empty query".to_string());
         }
@@ -1206,7 +1255,10 @@ impl<'a> Scopes<'a> {
                 }
                 notes += 1;
                 let archived = if note.done { " (archived)" } else { "" };
-                out.push(format!("`{prefix}{}`{archived} - {}", note.name, note.title));
+                out.push(format!(
+                    "`{prefix}{}`{archived} - {}",
+                    note.name, note.title
+                ));
                 for line in note.body.lines().map(str::trim) {
                     let lower = line.to_lowercase();
                     if !line.is_empty() && words.iter().any(|w| lower.contains(w.as_str())) {
@@ -1222,7 +1274,10 @@ impl<'a> Scopes<'a> {
         let total = out.len();
         out.truncate(MAX_SEARCH_HITS);
         if total > MAX_SEARCH_HITS {
-            out.push(format!("... {} more matching lines; narrow the query", total - MAX_SEARCH_HITS));
+            out.push(format!(
+                "... {} more matching lines; narrow the query",
+                total - MAX_SEARCH_HITS
+            ));
         }
         Ok(out.join("\n"))
     }
@@ -1231,7 +1286,12 @@ impl<'a> Scopes<'a> {
     /// scope, `title` as its first line. A `title` already leading `content`
     /// is not repeated. Returns the result line, with a warning when the
     /// in-prompt index is near or over its budget.
-    pub async fn write(&self, name: &str, title: Option<&str>, content: &str) -> Result<String, String> {
+    pub async fn write(
+        &self,
+        name: &str,
+        title: Option<&str>,
+        content: &str,
+    ) -> Result<String, String> {
         let (store, note, prefix) = self.writable(name)?;
         let content = with_title(title, content);
         let file = write(&store, &note, &content).await?;
@@ -1274,7 +1334,10 @@ impl<'a> Scopes<'a> {
         } else {
             ""
         };
-        Ok(format!("Edited memory/{prefix}{}{archived}", canonical(&note)))
+        Ok(format!(
+            "Edited memory/{prefix}{}{archived}",
+            canonical(&note)
+        ))
     }
 
     /// `delete`: remove a note and its index row. Deleting a missing note is
@@ -1443,7 +1506,10 @@ impl<'a> Scopes<'a> {
             sections.push(format!("## This project\n\n{}", project_lines.join("\n")));
         }
         if !user.is_empty() {
-            sections.push(format!("## User notes (all projects)\n\n{}", user.join("\n")));
+            sections.push(format!(
+                "## User notes (all projects)\n\n{}",
+                user.join("\n")
+            ));
         }
         if !others.is_empty() {
             sections.push(format!(
@@ -1508,7 +1574,8 @@ mod tests {
 
     fn unique_root() -> PathBuf {
         let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-        let root = std::env::temp_dir().join(format!("jan_memory_test_{}_{}", std::process::id(), n));
+        let root =
+            std::env::temp_dir().join(format!("jan_memory_test_{}_{}", std::process::id(), n));
         // A test that panicked skips its cleanup and the sandbox reuses pids,
         // so a later run could otherwise start on a stale store.
         let _ = std::fs::remove_dir_all(&root);
@@ -1542,7 +1609,10 @@ mod tests {
         write(&root, "b", "b").await.unwrap();
         write(&root, "a", "a").await.unwrap();
         std::fs::write(memory_dir(&root).join("notes.txt"), "ignored").unwrap();
-        assert!(memory_dir(&root).join(META_FILE).is_file(), "writes are timed");
+        assert!(
+            memory_dir(&root).join(META_FILE).is_file(),
+            "writes are timed"
+        );
 
         assert_eq!(list(&root).await, vec!["a", "b"]);
         let _ = std::fs::remove_dir_all(&root);
@@ -1551,18 +1621,34 @@ mod tests {
     #[tokio::test]
     async fn folders_hold_one_level_of_notes() {
         let root = unique_root();
-        assert_eq!(write(&root, "tui/scroll", "Scroll").await.unwrap(), "tui/scroll.md");
+        assert_eq!(
+            write(&root, "tui/scroll", "Scroll").await.unwrap(),
+            "tui/scroll.md"
+        );
         assert_eq!(read(&root, "tui/scroll").await.unwrap(), "Scroll");
         assert_eq!(list(&root).await, vec!["tui/scroll"]);
         delete(&root, "tui/scroll").await.unwrap();
-        assert!(!memory_dir(&root).join("tui").exists(), "an emptied folder goes too");
+        assert!(
+            !memory_dir(&root).join("tui").exists(),
+            "an emptied folder goes too"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
     #[tokio::test]
     async fn traversal_names_are_rejected() {
         let root = unique_root();
-        for bad in ["../escape", "a/b/c", "..", "", ".", ".hidden", "a/.x", "a\\b", "/abs"] {
+        for bad in [
+            "../escape",
+            "a/b/c",
+            "..",
+            "",
+            ".",
+            ".hidden",
+            "a/.x",
+            "a\\b",
+            "/abs",
+        ] {
             assert!(write(&root, bad, "x").await.is_err(), "write {bad:?}");
             assert!(read(&root, bad).await.is_err(), "read {bad:?}");
             assert!(delete(&root, bad).await.is_err(), "delete {bad:?}");
@@ -1576,15 +1662,24 @@ mod tests {
     async fn dotted_names_never_collide_with_their_prefix() {
         let root = unique_root();
         write(&root, "release", "Release notes").await.unwrap();
-        assert_eq!(write(&root, "release.v1", "V1").await.unwrap(), "release.v1.md");
+        assert_eq!(
+            write(&root, "release.v1", "V1").await.unwrap(),
+            "release.v1.md"
+        );
         assert_eq!(write(&root, "grp/a.b", "AB").await.unwrap(), "grp/a.b.md");
         assert_eq!(read(&root, "release").await.unwrap(), "Release notes");
         assert_eq!(read(&root, "release.v1").await.unwrap(), "V1");
         assert_eq!(read(&root, "release.v1.md").await.unwrap(), "V1");
         assert_eq!(list(&root).await, vec!["grp/a.b", "release", "release.v1"]);
-        assert_eq!(rename(&root, "release.v1", "release.v2").await.unwrap(), "release.v2.md");
+        assert_eq!(
+            rename(&root, "release.v1", "release.v2").await.unwrap(),
+            "release.v2.md"
+        );
         assert_eq!(read(&root, "release").await.unwrap(), "Release notes");
-        assert!(rename(&root, "release.v2", "release").await.is_err(), "no overwrite");
+        assert!(
+            rename(&root, "release.v2", "release").await.is_err(),
+            "no overwrite"
+        );
         delete(&root, "release.v2").await.unwrap();
         assert_eq!(read(&root, "release").await.unwrap(), "Release notes");
         assert_eq!(list(&root).await, vec!["grp/a.b", "release"]);
@@ -1594,8 +1689,13 @@ mod tests {
         put(&store, "pr.9", "DONE. PR 9 merged.");
         migrate(&store);
         let dir = memory_dir(&store);
-        assert_eq!(std::fs::read_to_string(dir.join("pr.md")).unwrap(), "Open PR.");
-        assert!(is_done(&std::fs::read_to_string(dir.join("pr.9.md")).unwrap()));
+        assert_eq!(
+            std::fs::read_to_string(dir.join("pr.md")).unwrap(),
+            "Open PR."
+        );
+        assert!(is_done(
+            &std::fs::read_to_string(dir.join("pr.9.md")).unwrap()
+        ));
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&store);
     }
@@ -1607,8 +1707,19 @@ mod tests {
     async fn names_that_could_leave_the_store_are_rejected_on_every_platform() {
         let root = unique_root();
         for bad in [
-            "C:/escape", "C:escape", "c:", "a:b", "grp/a:stream", "note:$DATA", "a\0b",
-            "nul", "CON", "com1", "grp/lpt1", "aux.v1", "//server/share",
+            "C:/escape",
+            "C:escape",
+            "c:",
+            "a:b",
+            "grp/a:stream",
+            "note:$DATA",
+            "a\0b",
+            "nul",
+            "CON",
+            "com1",
+            "grp/lpt1",
+            "aux.v1",
+            "//server/share",
         ] {
             assert!(note_relpath(bad).is_err(), "{bad:?}");
             assert!(write(&root, bad, "x").await.is_err(), "write {bad:?}");
@@ -1626,7 +1737,14 @@ mod tests {
             cross_project: true,
         };
         for bad in ["project:C:", "project:C:/x", "project:a:b/x", "user:C:/x"] {
-            assert!(scopes.view(Some(bad)).await.unwrap_err().contains("invalid"), "{bad:?}");
+            assert!(
+                scopes
+                    .view(Some(bad))
+                    .await
+                    .unwrap_err()
+                    .contains("invalid"),
+                "{bad:?}"
+            );
         }
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -1662,7 +1780,10 @@ mod tests {
             .iter()
             .map(|n| (n.name.as_str(), n.summary.as_str()))
             .collect();
-        assert_eq!(named, vec![("decisions", "Decisions"), ("prefs", "Keep it minimal.")]);
+        assert_eq!(
+            named,
+            vec![("decisions", "Decisions"), ("prefs", "Keep it minimal.")]
+        );
         assert!(notes.iter().all(|n| n.mtime_ms > 0), "{notes:?}");
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -1679,7 +1800,10 @@ mod tests {
         assert!(is_done("---\ntags: a\nstatus: \"Done\"\n---\nx"));
         assert!(!is_done("status: done\nnot front matter"));
         assert!(!is_done("---\nstatus: active\n---\nx"));
-        assert_eq!(title_of("---\nstatus: done\n---\n\n## Title here\nbody"), "Title here");
+        assert_eq!(
+            title_of("---\nstatus: done\n---\n\n## Title here\nbody"),
+            "Title here"
+        );
         assert_eq!(title_of(&"y".repeat(300)).chars().count(), MAX_TITLE_CHARS);
         assert_eq!(set_status_done("Body"), "---\nstatus: done\n---\nBody");
         assert_eq!(
@@ -1691,7 +1815,10 @@ mod tests {
     #[test]
     fn a_title_leads_the_note_once() {
         assert_eq!(with_title(Some("Build"), "Use yarn."), "Build\n\nUse yarn.");
-        assert_eq!(with_title(Some("Build"), "# Build\nUse yarn."), "# Build\nUse yarn.");
+        assert_eq!(
+            with_title(Some("Build"), "# Build\nUse yarn."),
+            "# Build\nUse yarn."
+        );
         assert_eq!(with_title(None, "Use yarn."), "Use yarn.");
         assert_eq!(
             with_title(Some("Old"), "---\nstatus: done\n---\nGone."),
@@ -1712,12 +1839,17 @@ mod tests {
     #[tokio::test]
     async fn write_generates_the_store_index_and_delete_removes_it() {
         let root = unique_root();
-        write(&root, "prefs", "# Prefs\nKeep it minimal.").await.unwrap();
+        write(&root, "prefs", "# Prefs\nKeep it minimal.")
+            .await
+            .unwrap();
         let index = std::fs::read_to_string(root.join(INDEX_FILE)).unwrap();
         assert!(index.contains("- `prefs` - Prefs"), "{index}");
 
         delete(&root, "prefs").await.unwrap();
-        assert!(!root.join(INDEX_FILE).exists(), "an empty store has no index");
+        assert!(
+            !root.join(INDEX_FILE).exists(),
+            "an empty store has no index"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1730,33 +1862,70 @@ mod tests {
             cross_project: true,
         };
 
-        let w = scopes.write("local", Some("Local fact"), "Here.").await.unwrap();
-        assert!(w.starts_with("Wrote") && w.contains("memory/local.md"), "{w}");
-        let u = scopes.write("user:prefs", Some("Prefs"), "Everywhere.").await.unwrap();
+        let w = scopes
+            .write("local", Some("Local fact"), "Here.")
+            .await
+            .unwrap();
+        assert!(
+            w.starts_with("Wrote") && w.contains("memory/local.md"),
+            "{w}"
+        );
+        let u = scopes
+            .write("user:prefs", Some("Prefs"), "Everywhere.")
+            .await
+            .unwrap();
         assert!(u.contains("memory/user:prefs.md"), "{u}");
-        assert_eq!(scopes.view(Some("local")).await.unwrap(), "Local fact\n\nHere.");
-        assert_eq!(scopes.view(Some("user:prefs")).await.unwrap(), "Prefs\n\nEverywhere.");
+        assert_eq!(
+            scopes.view(Some("local")).await.unwrap(),
+            "Local fact\n\nHere."
+        );
+        assert_eq!(
+            scopes.view(Some("user:prefs")).await.unwrap(),
+            "Prefs\n\nEverywhere."
+        );
 
         // edit: exact, unique match only.
         scopes.edit("local", "Here.", "There.").await.unwrap();
-        assert!(scopes.view(Some("local")).await.unwrap().ends_with("There."));
-        assert!(scopes.edit("local", "missing", "x").await.unwrap_err().contains("not found"));
+        assert!(scopes
+            .view(Some("local"))
+            .await
+            .unwrap()
+            .ends_with("There."));
+        assert!(scopes
+            .edit("local", "missing", "x")
+            .await
+            .unwrap_err()
+            .contains("not found"));
         scopes.write("dup", None, "a a").await.unwrap();
-        assert!(scopes.edit("dup", "a", "b").await.unwrap_err().contains("2 times"));
+        assert!(scopes
+            .edit("dup", "a", "b")
+            .await
+            .unwrap_err()
+            .contains("2 times"));
 
         // search: titles and bodies, both scopes.
         let hits = scopes.search("everywhere").unwrap();
         assert!(hits.contains("`user:prefs` - Prefs"), "{hits}");
         assert!(hits.contains("    Everywhere."), "{hits}");
-        assert!(scopes.search("nothing-like-this").unwrap().starts_with("No notes match"));
+        assert!(scopes
+            .search("nothing-like-this")
+            .unwrap()
+            .starts_with("No notes match"));
 
         // delete.
         assert!(scopes.delete("dup").await.unwrap().starts_with("Deleted"));
         assert!(scopes.delete("dup").await.unwrap().starts_with("No note"));
 
         // Another project is readable, index and note, but never writable.
-        assert!(scopes.view(Some("project:lib-2")).await.unwrap().contains("`api`"));
-        assert_eq!(scopes.view(Some("project:lib-2/api")).await.unwrap(), "Lib API is frozen.");
+        assert!(scopes
+            .view(Some("project:lib-2"))
+            .await
+            .unwrap()
+            .contains("`api`"));
+        assert_eq!(
+            scopes.view(Some("project:lib-2/api")).await.unwrap(),
+            "Lib API is frozen."
+        );
         for op in [
             scopes.write("project:lib-2/api", None, "x").await,
             scopes.edit("project:lib-2/api", "Lib", "x").await,
@@ -1770,7 +1939,10 @@ mod tests {
         // The root index lists user notes and points at projects with memory.
         let root = std::fs::read_to_string(home.join(INDEX_FILE)).unwrap();
         assert!(root.contains("- `user:prefs` - Prefs"), "{root}");
-        assert!(root.contains("- `project:lib-2` - /src/lib (1 note)"), "{root}");
+        assert!(
+            root.contains("- `project:lib-2` - /src/lib (1 note)"),
+            "{root}"
+        );
         assert!(root.contains("- `project:app-1`"), "{root}");
         let _ = std::fs::remove_dir_all(&home);
     }
@@ -1779,15 +1951,28 @@ mod tests {
     async fn archived_notes_are_readable_and_searchable_but_never_listed() {
         let root = unique_root();
         let scopes = Scopes::store_only(&root);
-        scopes.write("pr-1", Some("PR 1 merged"), "Shipped the parser.").await.unwrap();
-        let edited = scopes.edit("pr-1", "PR 1 merged", "---\nstatus: done\n---\nPR 1 merged").await.unwrap();
+        scopes
+            .write("pr-1", Some("PR 1 merged"), "Shipped the parser.")
+            .await
+            .unwrap();
+        let edited = scopes
+            .edit("pr-1", "PR 1 merged", "---\nstatus: done\n---\nPR 1 merged")
+            .await
+            .unwrap();
         assert!(edited.contains("archived"), "{edited}");
 
         assert!(scopes.prompt_block().is_none(), "nothing listed");
         assert!(catalog(&root).is_empty());
         assert!(scopes.view(None).await.unwrap().contains("1 archived"));
-        assert!(scopes.view(Some("pr-1")).await.unwrap().contains("Shipped the parser."));
-        assert!(scopes.search("parser").unwrap().contains("`pr-1` (archived)"));
+        assert!(scopes
+            .view(Some("pr-1"))
+            .await
+            .unwrap()
+            .contains("Shipped the parser."));
+        assert!(scopes
+            .search("parser")
+            .unwrap()
+            .contains("`pr-1` (archived)"));
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1795,7 +1980,10 @@ mod tests {
     async fn a_folder_views_as_its_notes_and_collapses_in_the_index() {
         let root = unique_root();
         let scopes = Scopes::store_only(&root);
-        scopes.write("tui/scroll", Some("Scroll fix"), "x").await.unwrap();
+        scopes
+            .write("tui/scroll", Some("Scroll fix"), "x")
+            .await
+            .unwrap();
         scopes.write("tui/theme", Some("Theme"), "y").await.unwrap();
         let listed = scopes.view(Some("tui/")).await.unwrap();
         assert_eq!(listed, "- `tui/scroll` - Scroll fix\n- `tui/theme` - Theme");
@@ -1814,7 +2002,11 @@ mod tests {
             home: Some(&home),
             cross_project: false,
         };
-        assert!(scopes.view(Some("project:lib-2/api")).await.unwrap_err().contains("cross-project"));
+        assert!(scopes
+            .view(Some("project:lib-2/api"))
+            .await
+            .unwrap_err()
+            .contains("cross-project"));
         // The current project stays addressable by its own slug.
         scopes.write("mine", None, "ok").await.unwrap();
         assert_eq!(scopes.view(Some("project:app-1/mine")).await.unwrap(), "ok");
@@ -1855,8 +2047,14 @@ mod tests {
         assert!(block.contains("- `build` - Use yarn."));
         assert!(block.contains("- `user:style` - Be terse."));
         assert!(block.contains("`project:lib-2` - /src/lib (1 note)"));
-        assert!(!block.contains("project:app-1"), "the current project is not a pointer");
-        assert!(!block.contains("Lib API is frozen."), "bodies stay out of the prompt");
+        assert!(
+            !block.contains("project:app-1"),
+            "the current project is not a pointer"
+        );
+        assert!(
+            !block.contains("Lib API is frozen."),
+            "bodies stay out of the prompt"
+        );
         let _ = std::fs::remove_dir_all(&home);
     }
 
@@ -1877,7 +2075,11 @@ mod tests {
             put(&current, &format!("pr/n{i}"), "A PR note.");
         }
         for i in 0..8 {
-            put(&home, &format!("pref-{i}"), "A user-wide preference that applies everywhere.");
+            put(
+                &home,
+                &format!("pref-{i}"),
+                "A user-wide preference that applies everywhere.",
+            );
         }
         // The newest note by use sorts first.
         touch_meta(&current, "note-000", |m| m.read_ms = Some(u64::MAX / 2));
@@ -1894,7 +2096,10 @@ mod tests {
         assert!(block.contains("- `user:pref-0`"), "user notes come first");
         assert!(block.contains("`project:lib-2`"), "pointers come first");
         let overflow = block.lines().last().unwrap();
-        assert!(overflow.starts_with('+') && overflow.contains("`view`"), "{overflow}");
+        assert!(
+            overflow.starts_with('+') && overflow.contains("`view`"),
+            "{overflow}"
+        );
         assert_eq!(block, scopes.prompt_block().unwrap(), "deterministic bytes");
         let _ = std::fs::remove_dir_all(&home);
     }
@@ -1906,7 +2111,11 @@ mod tests {
         let quiet = scopes.write("one", Some("One"), "x").await.unwrap();
         assert!(!quiet.contains("budget"), "{quiet}");
         for i in 0..80 {
-            put(&root, &format!("n{i}"), &"A long enough title for the index row ".repeat(2));
+            put(
+                &root,
+                &format!("n{i}"),
+                &"A long enough title for the index row ".repeat(2),
+            );
         }
         let loud = scopes.write("two", Some("Two"), "y").await.unwrap();
         assert!(loud.contains("token budget"), "{loud}");
@@ -1922,18 +2131,27 @@ mod tests {
         put(&root, "tui/x", "Folder note.");
         migrate(&root);
         assert_eq!(scan(&root).len(), 4, "no note is lost");
-        assert!(is_done(&std::fs::read_to_string(memory_dir(&root).join("merged.md")).unwrap()));
-        assert!(is_done(&std::fs::read_to_string(memory_dir(&root).join("stale.md")).unwrap()));
+        assert!(is_done(
+            &std::fs::read_to_string(memory_dir(&root).join("merged.md")).unwrap()
+        ));
+        assert!(is_done(
+            &std::fs::read_to_string(memory_dir(&root).join("stale.md")).unwrap()
+        ));
         let live = std::fs::read_to_string(memory_dir(&root).join("live.md")).unwrap();
         assert_eq!(live, "Still true.", "live notes are untouched");
         let names: Vec<String> = catalog(&root).into_iter().map(|e| e.name).collect();
         assert_eq!(names, vec!["live", "tui/x"]);
-        assert!(load_meta(&root).unwrap().notes.contains_key("tui/x"), "recency is seeded");
+        assert!(
+            load_meta(&root).unwrap().notes.contains_key("tui/x"),
+            "recency is seeded"
+        );
 
         // Once: a note marked DONE later is the agent's business, not the migration's.
         put(&root, "later", "DONE. later");
         migrate(&root);
-        assert!(!is_done(&std::fs::read_to_string(memory_dir(&root).join("later.md")).unwrap()));
+        assert!(!is_done(
+            &std::fs::read_to_string(memory_dir(&root).join("later.md")).unwrap()
+        ));
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1953,11 +2171,17 @@ mod tests {
             "DONE. PR 9 merged.\n\nFollow-up: PR 10.",
             "untouched while a change holds the lock"
         );
-        assert!(!memory_dir(&root).join(MIGRATED_FILE).exists(), "deferred, not done");
+        assert!(
+            !memory_dir(&root).join(MIGRATED_FILE).exists(),
+            "deferred, not done"
+        );
         drop(held);
         migrate(&root);
         let body = std::fs::read_to_string(&path).unwrap();
-        assert!(is_done(&body) && body.ends_with("Follow-up: PR 10."), "{body}");
+        assert!(
+            is_done(&body) && body.ends_with("Follow-up: PR 10."),
+            "{body}"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1986,7 +2210,10 @@ mod tests {
             async move { drop(lock_changes(&root).await) }
         });
         tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-        assert!(!waiting.is_finished(), "took the lock another process holds");
+        assert!(
+            !waiting.is_finished(),
+            "took the lock another process holds"
+        );
         drop(other);
         tokio::time::timeout(std::time::Duration::from_secs(10), waiting)
             .await
@@ -2002,8 +2229,14 @@ mod tests {
         let other = hold_as_another_process(&root, CHANGE_LOCK_FILE);
         migrate(&root);
         let path = memory_dir(&root).join("merged.md");
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "DONE. PR 9 merged.");
-        assert!(!memory_dir(&root).join(MIGRATED_FILE).exists(), "deferred, not done");
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "DONE. PR 9 merged."
+        );
+        assert!(
+            !memory_dir(&root).join(MIGRATED_FILE).exists(),
+            "deferred, not done"
+        );
         drop(other);
         migrate(&root);
         assert!(is_done(&std::fs::read_to_string(&path).unwrap()));
@@ -2019,7 +2252,10 @@ mod tests {
             move || touch_meta(&root, "a", |m| m.read_ms = Some(1))
         });
         std::thread::sleep(std::time::Duration::from_millis(300));
-        assert!(!memory_dir(&root).join(META_FILE).exists(), "wrote under another's lock");
+        assert!(
+            !memory_dir(&root).join(META_FILE).exists(),
+            "wrote under another's lock"
+        );
         drop(other);
         waiting.join().unwrap();
         assert_eq!(load_meta(&root).unwrap().notes["a"].read_ms, Some(1));
@@ -2037,7 +2273,10 @@ mod tests {
         let runtime = std::thread::spawn({
             let root = root.clone();
             move || {
-                let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+                let rt = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .unwrap();
                 rt.block_on(async {
                     let reading = tokio::spawn(async move { read(&root, "a").await });
                     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
@@ -2049,7 +2288,10 @@ mod tests {
         let free = tick.recv_timeout(std::time::Duration::from_secs(5)).is_ok();
         drop(other);
         assert_eq!(runtime.join().unwrap().unwrap(), "A");
-        assert!(free, "the read parked the runtime on another process's lock");
+        assert!(
+            free,
+            "the read parked the runtime on another process's lock"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2081,7 +2323,10 @@ mod tests {
             std::fs::read_to_string(&path).unwrap(),
             "DONE. PR 9 merged.\n\nFollow-up: PR 10."
         );
-        assert!(archive_if_unchanged(&path, "DONE. PR 9 merged.\n\nFollow-up: PR 10."));
+        assert!(archive_if_unchanged(
+            &path,
+            "DONE. PR 9 merged.\n\nFollow-up: PR 10."
+        ));
         assert!(is_done(&std::fs::read_to_string(&path).unwrap()));
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2128,7 +2373,10 @@ mod tests {
             "{\"notes\": {\"a\": {\"read_ms\": 5",
             "left for a human to repair, not wiped"
         );
-        assert!(scan(&root).iter().any(|n| n.name == "c"), "the ops themselves still work");
+        assert!(
+            scan(&root).iter().any(|n| n.name == "c"),
+            "the ops themselves still work"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 

@@ -2,8 +2,8 @@
 //!
 //! This module is only compiled when the `cli` feature is enabled.
 
-mod agent_status;
 pub mod acp;
+mod agent_status;
 pub mod auth;
 pub mod brand;
 pub mod browser;
@@ -20,23 +20,23 @@ pub mod model_catalog;
 mod path_refs;
 /// `jan cli agent schema`: the protocol's JSON Schema, generated from the types.
 pub mod protocol_schema;
+pub mod providers;
 /// `jan cli agent rpc`: persistent, session-scoped JSON-RPC transport.
 pub mod rpc;
 /// `jan cli agent rpc-schema`: the RPC request and event schemas.
 pub mod rpc_schema;
 pub mod run_report;
-pub mod providers;
-pub(crate) mod session_provider;
 mod secret_input;
+pub(crate) mod session_provider;
 pub mod stream_input;
 pub mod telemetry;
 pub mod terminal_setup;
 pub mod tokamak;
 mod tui;
+pub mod updater;
+pub mod usage_view;
 /// The user-message wire shape, shared by the TUI and the headless channel.
 mod user_message;
-pub mod usage_view;
-pub mod updater;
 pub mod worktree;
 
 use std::path::PathBuf;
@@ -480,7 +480,11 @@ pub fn save_session(
     let display = display.or(legacy.as_ref().map(|l| l.display.as_slice()));
     open.sync(history, display).map_err(|e| e.to_string())?;
     // The session file now holds everything the legacy files did.
-    for name in [LEGACY_MESSAGES_FILE, LEGACY_DISPLAY_FILE, LEGACY_TRANSCRIPT_FILE] {
+    for name in [
+        LEGACY_MESSAGES_FILE,
+        LEGACY_DISPLAY_FILE,
+        LEGACY_TRANSCRIPT_FILE,
+    ] {
         match std::fs::remove_file(dir.join(name)) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -928,7 +932,6 @@ use crate::core::agent::r#loop::{
     run_orchestration_steered, run_orchestration_streamed, OrchestrationArgs, PermissionRegistry,
     SteeringRequest,
 };
-use tauri_plugin_agent_tools::workspace;
 use crate::core::cli::providers::{load_provider_configs, ProviderOverrides};
 use crate::core::cli::run_report::{
     ndjson_line, Init, InputContentParts, OutputFormat, PermissionDecisionRecord, RunReport,
@@ -941,6 +944,7 @@ use crate::core::mcp::models::McpSettings;
 use std::collections::HashMap;
 use std::io::Write as _;
 use tauri_plugin_agent_tools::tools::gate::PermissionDecision;
+use tauri_plugin_agent_tools::workspace;
 use tokio::sync::{mpsc, Mutex};
 
 /// Token-spend ceiling for one agent run when neither `--max-session-tokens` nor
@@ -1126,7 +1130,10 @@ static MIGRATION_NOTICE: std::sync::Mutex<Option<String>> = std::sync::Mutex::ne
 
 /// The launch migration's one-line report, handed out once.
 pub(crate) fn take_migration_notice() -> Option<String> {
-    MIGRATION_NOTICE.lock().unwrap_or_else(|e| e.into_inner()).take()
+    MIGRATION_NOTICE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take()
 }
 
 /// What this build supports that a caller (a launcher) must be able to check
@@ -1251,11 +1258,13 @@ pub fn cli_agent_status(
     // resolves that window the way a run would.
     let status_window = cfg.agent.model.as_deref().and_then(|model| {
         let provider = crate::core::cli::providers::provider_for_model(model, &provider_configs);
-        known_window(crate::core::cli::model_capabilities::resolve_context_window(
-            model,
-            cfg.agent.context_window,
-            crate::core::cli::model_capabilities::reported_window(provider.as_deref(), model),
-        ))
+        known_window(
+            crate::core::cli::model_capabilities::resolve_context_window(
+                model,
+                cfg.agent.context_window,
+                crate::core::cli::model_capabilities::reported_window(provider.as_deref(), model),
+            ),
+        )
     });
     let session_budget = resolve_session_budget(None, cfg.budget.max_tokens, status_window);
 
@@ -1386,7 +1395,10 @@ pub fn cli_web_search_set(
 
     let meta = provider_meta(Some(provider)).ok_or_else(|| {
         let ids: Vec<&str> = PROVIDERS.iter().map(|p| p.id).collect();
-        format!("unknown web search provider '{provider}' (one of: {})", ids.join(", "))
+        format!(
+            "unknown web search provider '{provider}' (one of: {})",
+            ids.join(", ")
+        )
     })?;
     let api_key = api_key.map(|k| k.trim().to_string());
     if meta.secret_key.is_none() && api_key.as_deref().is_some_and(|k| !k.is_empty()) {
@@ -1409,7 +1421,9 @@ pub fn cli_web_search_set(
     let effective_key = match (&api_key, meta.secret_key) {
         (Some(k), _) => Some(k.clone()).filter(|k| !k.is_empty()),
         (None, Some(record)) if provider_secrets::has_stored_key(record) => {
-            provider_secrets::load_provider_keys(record).into_iter().next()
+            provider_secrets::load_provider_keys(record)
+                .into_iter()
+                .next()
         }
         (None, _) => None,
     };
@@ -1456,7 +1470,10 @@ pub fn cli_web_search_reset() -> Result<PathBuf, String> {
 pub fn cli_web_search_status() -> serde_json::Value {
     let section = crate::core::agent::global_config::web_search_setting();
     let meta = tauri_plugin_websearch::provider::provider_meta(section.provider.as_deref());
-    let chosen = section.provider.as_deref().is_some_and(|p| !p.trim().is_empty());
+    let chosen = section
+        .provider
+        .as_deref()
+        .is_some_and(|p| !p.trim().is_empty());
     let has_api_key = chosen
         && meta
             .and_then(|m| m.secret_key)
@@ -2090,7 +2107,11 @@ fn prepare_agent_session(
     let model_pinned = model_override.is_some();
     let model = model_override
         .or_else(|| cfg.agent.model.clone())
-        .or_else(|| crate::core::agent::global_config::default_model().ok().flatten())
+        .or_else(|| {
+            crate::core::agent::global_config::default_model()
+                .ok()
+                .flatten()
+        })
         .or_else(|| {
             inherit_desktop_model(
                 crate::core::cli::tokamak::auth_status().signed_in,
@@ -2166,8 +2187,7 @@ fn prepare_agent_session(
     // before the first turn (tools are collected once per run), so a race with
     // the first message can't leave the model without its MCP tools. `None` when
     // no server is active.
-    let mcp_servers: crate::core::state::SharedMcpServers =
-        Arc::new(Mutex::new(HashMap::new()));
+    let mcp_servers: crate::core::state::SharedMcpServers = Arc::new(Mutex::new(HashMap::new()));
     let mcp_settings = mcp::read_settings();
     let mcp_task = if mcp::active_count() > 0 {
         let servers = mcp_servers.clone();
@@ -2233,8 +2253,10 @@ fn prepare_agent_session(
         window_pinned: cfg.agent.context_window.is_some(),
     });
 
-    args.subagent_worktrees =
-        worktree::resolve_subagent_worktrees(flags.subagent_worktrees, cfg.agent.subagent_worktrees);
+    args.subagent_worktrees = worktree::resolve_subagent_worktrees(
+        flags.subagent_worktrees,
+        cfg.agent.subagent_worktrees,
+    );
 
     let session_budget = resolve_session_budget(
         flags.max_session_tokens,
@@ -2334,7 +2356,11 @@ fn prepare_agent_run(
             require_model: true,
             // `agent step` is a single turn by definition and outranks any
             // flag; `agent run` carries whatever `--max-turns` asked for.
-            max_turns: if single_turn { Some(1) } else { flags.max_turns },
+            max_turns: if single_turn {
+                Some(1)
+            } else {
+                flags.max_turns
+            },
             ..flags
         },
         resume.as_ref(),
@@ -2390,7 +2416,10 @@ fn prepare_agent_run(
         }
     });
 
-    let mut history = resumed.as_ref().map(|r| r.history.clone()).unwrap_or_default();
+    let mut history = resumed
+        .as_ref()
+        .map(|r| r.history.clone())
+        .unwrap_or_default();
     history.push(serde_json::json!({ "role": "user", "content": final_task }));
     // Same notice the TUI attaches to the first message after `/resume`: the
     // saved turns predate this session's start snapshot.
@@ -2438,7 +2467,9 @@ fn load_host_tools(path: &str) -> Result<crate::core::agent::host_tools::HostToo
     let raw = std::fs::read_to_string(path)
         .map_err(|e| format!("cannot read --host-tools file '{path}': {e}"))?;
     let decls: Vec<crate::core::agent::host_tools::HostToolDecl> = serde_json::from_str(&raw)
-        .map_err(|e| format!("--host-tools file '{path}' is not a list of tool declarations: {e}"))?;
+        .map_err(|e| {
+            format!("--host-tools file '{path}' is not a list of tool declarations: {e}")
+        })?;
     crate::core::agent::host_tools::HostToolSet::declare(decls)
         .map_err(|e| format!("--host-tools file '{path}': {e}"))
 }
@@ -2691,8 +2722,7 @@ async fn run_agent_loop(
                 if !duplex {
                     // The request is already on stdout, so its withdrawal is
                     // too; printed here because this task is the stream's order.
-                    if crate::core::agent::host_tools::strand(&host_tool_requests, request_id)
-                        .await
+                    if crate::core::agent::host_tools::strand(&host_tool_requests, request_id).await
                     {
                         let cancelled = request_cancelled(request_id, CANCEL_CLIENT_GONE);
                         report.observe(&cancelled);
@@ -2795,7 +2825,8 @@ async fn run_agent_loop(
     }
     // The one-shot CLI runs exactly one turn, so its session ends here: wipe
     // the persistent bash scratch this run used, in its project's cache folder.
-    if let (Some(session), Some(root)) = (args.session_id.as_deref(), args.project_root.as_deref()) {
+    if let (Some(session), Some(root)) = (args.session_id.as_deref(), args.project_root.as_deref())
+    {
         let cache = crate::core::agent::project::project_cache_dir(root);
         let _ = workspace::trash_scratch_dir_in(&cache, session).await;
     }
@@ -2844,9 +2875,7 @@ async fn init_record(
         .host_tools
         .schemas()
         .into_iter()
-        .filter(|spec| {
-            tool_name(spec).is_some_and(|name| tools.iter().any(|t| t == &name))
-        })
+        .filter(|spec| tool_name(spec).is_some_and(|name| tools.iter().any(|t| t == &name)))
         .collect();
     // The project root the run's tools are confined to, as the run itself sees
     // it. A caller that built these args without one gets `null`: any path
@@ -2993,7 +3022,8 @@ async fn apply_input_line(
             // Taking the sender is what makes a decision single-use: a second
             // reply for the same id finds nothing and is reported, rather than
             // silently overwriting an answer the run already acted on.
-            if !crate::core::agent::r#loop::settle_permission(registry, &request_id, decision).await {
+            if !crate::core::agent::r#loop::settle_permission(registry, &request_id, decision).await
+            {
                 return Err(format!("no permission request '{request_id}' is pending"));
             }
             Ok(InputFlow::Decided(request_id, decision))
@@ -3050,9 +3080,7 @@ fn stdin_lines() -> mpsc::UnboundedReceiver<ClientLine> {
 /// Cutting there can split a character, which is why the kept bytes go through
 /// `from_utf8_lossy` -- the echo is for a human, and a line that is over the cap
 /// is already being refused.
-fn read_bounded_line<R: std::io::BufRead>(
-    reader: &mut R,
-) -> std::io::Result<Option<ClientLine>> {
+fn read_bounded_line<R: std::io::BufRead>(reader: &mut R) -> std::io::Result<Option<ClientLine>> {
     let mut bytes: Vec<u8> = Vec::new();
     let mut oversized = false;
     let mut saw_any = false;
@@ -3327,8 +3355,10 @@ pub(crate) fn fold_interrupted_tools(
         .flatten()
         .filter_map(|tc| tc.get("id").and_then(|v| v.as_str()))
         .collect();
-    let calls: Vec<&(String, String, serde_json::Value)> =
-        calls.iter().filter(|(id, _, _)| !folded.contains(id.as_str())).collect();
+    let calls: Vec<&(String, String, serde_json::Value)> = calls
+        .iter()
+        .filter(|(id, _, _)| !folded.contains(id.as_str()))
+        .collect();
     if calls.is_empty() {
         return;
     }
@@ -3825,16 +3855,24 @@ mod tests {
         }
         let registry: PermissionRegistry = Arc::new(Mutex::new(HashMap::new()));
         let (answer_tx, answer) = tokio::sync::oneshot::channel();
-        registry.lock().await.insert("perm-1".to_string(), answer_tx);
+        registry
+            .lock()
+            .await
+            .insert("perm-1".to_string(), answer_tx);
 
         // A client on stdin owns the decision: nothing is answered here.
-        assert!(resolve_permission_silently(subagent_prompt(), &registry, true)
-            .await
-            .is_none());
+        assert!(
+            resolve_permission_silently(subagent_prompt(), &registry, true)
+                .await
+                .is_none()
+        );
         assert!(registry.lock().await.contains_key("perm-1"));
 
         let decided = resolve_permission_silently(subagent_prompt(), &registry, false).await;
-        assert_eq!(decided, Some(("perm-1".to_string(), PermissionDecision::Deny)));
+        assert_eq!(
+            decided,
+            Some(("perm-1".to_string(), PermissionDecision::Deny))
+        );
         assert_eq!(
             tokio::time::timeout(std::time::Duration::from_secs(10), answer)
                 .await
@@ -3853,7 +3891,10 @@ mod tests {
         }
         let registry: PermissionRegistry = Arc::new(Mutex::new(HashMap::new()));
         let (answer_tx, answer) = tokio::sync::oneshot::channel();
-        registry.lock().await.insert("perm-1".to_string(), answer_tx);
+        registry
+            .lock()
+            .await
+            .insert("perm-1".to_string(), answer_tx);
 
         // A client on stdin owns the decision: the request stays pending.
         print_event(subagent_prompt(), &registry, true).await;
@@ -3888,7 +3929,10 @@ mod tests {
         let input = Arc::new(StreamInput::default());
         let registry: PermissionRegistry = Arc::new(Mutex::new(HashMap::new()));
         let (answer_tx, answer) = tokio::sync::oneshot::channel();
-        registry.lock().await.insert("perm-1".to_string(), answer_tx);
+        registry
+            .lock()
+            .await
+            .insert("perm-1".to_string(), answer_tx);
 
         let script = [
             r#"{"type":"user","text":"also check the tests"}"#,
@@ -3994,7 +4038,10 @@ mod tests {
         let err = apply_input_line(line, &input, &targets)
             .await
             .expect_err("nothing is pending any more");
-        assert!(err.contains(&format!("no host tool request '{id}'")), "{err}");
+        assert!(
+            err.contains(&format!("no host tool request '{id}'")),
+            "{err}"
+        );
     }
 
     /// The wedge this guards: with a client on stdin the CLI answers nothing
@@ -4071,7 +4118,10 @@ mod tests {
                 "reason": "client_gone"
             })
         );
-        assert!(events.recv().await.is_none(), "one record per released request");
+        assert!(
+            events.recv().await.is_none(),
+            "one record per released request"
+        );
     }
 
     /// An `abort` stops the reader but leaves host requests to the run's abort
@@ -4114,7 +4164,10 @@ mod tests {
         let err = apply_input_line(&late, &input, &targets)
             .await
             .expect_err("nothing pending");
-        assert!(err.contains("is pending (answered, cancelled, or never issued)"), "{err}");
+        assert!(
+            err.contains("is pending (answered, cancelled, or never issued)"),
+            "{err}"
+        );
     }
 
     /// An over-cap tool result is refused as a line, and the request is still
@@ -4172,8 +4225,7 @@ mod tests {
         crate::core::agent::host_tools::strand_all(&host_tools).await;
 
         // Only now does the model call a host tool.
-        let (request_id, answer) =
-            crate::core::agent::host_tools::register(&host_tools).await;
+        let (request_id, answer) = crate::core::agent::host_tools::register(&host_tools).await;
         assert!(input.client_gone());
         crate::core::agent::host_tools::strand(&host_tools, &request_id).await;
 
@@ -4321,7 +4373,10 @@ mod tests {
     #[test]
     fn an_empty_desktop_selection_contributes_nothing() {
         assert_eq!(
-            inherit_desktop_model(true, crate::core::cli::providers::DesktopSelection::default()),
+            inherit_desktop_model(
+                true,
+                crate::core::cli::providers::DesktopSelection::default()
+            ),
             None
         );
     }
@@ -4331,7 +4386,10 @@ mod tests {
     #[test]
     fn resume_target_from_flags() {
         assert_eq!(ResumeTarget::from_flags(None, false), None);
-        assert_eq!(ResumeTarget::from_flags(None, true), Some(ResumeTarget::Latest));
+        assert_eq!(
+            ResumeTarget::from_flags(None, true),
+            Some(ResumeTarget::Latest)
+        );
         assert_eq!(
             ResumeTarget::from_flags(Some(None), false),
             Some(ResumeTarget::Latest)
@@ -4357,7 +4415,10 @@ mod tests {
         .unwrap();
         SessionWriter::open(&session_path(base, id).unwrap())
             .unwrap()
-            .sync(&[serde_json::json!({ "role": "user", "content": id })], None)
+            .sync(
+                &[serde_json::json!({ "role": "user", "content": id })],
+                None,
+            )
             .unwrap();
     }
 
@@ -4379,7 +4440,9 @@ mod tests {
         let id = cli_save_thread(base, None, "m", &history, None).unwrap();
         let listed = cli_list_messages_in(base, &id).unwrap();
         assert_eq!(listed.len(), 4, "{listed:?}");
-        assert!(listed.iter().all(|m| m["object"] == "thread.message" && m["thread_id"] == id.as_str()));
+        assert!(listed
+            .iter()
+            .all(|m| m["object"] == "thread.message" && m["thread_id"] == id.as_str()));
         let roles: Vec<&str> = listed.iter().map(|m| m["role"].as_str().unwrap()).collect();
         assert_eq!(roles, ["user", "assistant", "tool", "assistant"]);
         assert_eq!(thread_message_text(&listed[0]), "fix the bug");
@@ -4390,8 +4453,11 @@ mod tests {
         let legacy = "legacy-thread";
         let record = serde_json::json!({ "id": "x", "object": "thread.message", "role": "user" });
         std::fs::create_dir_all(get_thread_dir(base, legacy).unwrap()).unwrap();
-        write_messages_to_file(std::slice::from_ref(&record), &get_messages_path(base, legacy).unwrap())
-            .unwrap();
+        write_messages_to_file(
+            std::slice::from_ref(&record),
+            &get_messages_path(base, legacy).unwrap(),
+        )
+        .unwrap();
         assert_eq!(cli_list_messages_in(base, legacy).unwrap(), vec![record]);
     }
 
@@ -4411,7 +4477,10 @@ mod tests {
             .collect();
         files.sort();
         assert_eq!(files, [SESSION_FILE, "session.jsonl.lock", THREADS_FILE]);
-        assert_eq!(load_thread_record(base, &id).unwrap().record.messages, history);
+        assert_eq!(
+            load_thread_record(base, &id).unwrap().record.messages,
+            history
+        );
     }
 
     /// A thread another process holds open cannot be saved over: the second
@@ -4441,20 +4510,21 @@ mod tests {
             text: "one".into(),
             images: Vec::new(),
         }];
-        let save = |writer: &mut Option<SessionWriter>, id: Option<&str>, h: &[serde_json::Value]| {
-            save_session(
-                base,
-                writer,
-                SessionSave {
-                    thread_id: id,
-                    model: "m",
-                    history: h,
-                    display: Some(&display),
-                    metadata: None,
-                },
-            )
-            .unwrap()
-        };
+        let save =
+            |writer: &mut Option<SessionWriter>, id: Option<&str>, h: &[serde_json::Value]| {
+                save_session(
+                    base,
+                    writer,
+                    SessionSave {
+                        thread_id: id,
+                        model: "m",
+                        history: h,
+                        display: Some(&display),
+                        metadata: None,
+                    },
+                )
+                .unwrap()
+            };
         let id = save(&mut writer, None, &history);
         let path = session_path(base, &id).unwrap();
         let first = std::fs::read(&path).unwrap();
@@ -4488,7 +4558,11 @@ mod tests {
             serde_json::to_string(&m).unwrap() + "\n"
         };
         let messages = record("user", "do it", serde_json::json!({}))
-            + &record("assistant", "", serde_json::json!({ "tool_calls": [call("c1", "write")] }))
+            + &record(
+                "assistant",
+                "",
+                serde_json::json!({ "tool_calls": [call("c1", "write")] }),
+            )
             + &record("tool", "wrote", serde_json::json!({ "tool_call_id": "c1" }))
             + &record("assistant", "Done.", serde_json::json!({}));
         std::fs::write(dir.join(LEGACY_MESSAGES_FILE), messages).unwrap();
@@ -4552,7 +4626,10 @@ mod tests {
         assert_eq!(resumed[2]["content"], "wrote");
 
         cli_save_thread(base, Some("0ld7hread"), "m", &resumed, None).unwrap();
-        assert_eq!(listing(), [SESSION_FILE, "session.jsonl.lock", THREADS_FILE]);
+        assert_eq!(
+            listing(),
+            [SESSION_FILE, "session.jsonl.lock", THREADS_FILE]
+        );
         let migrated = load_thread_record(base, "0ld7hread").unwrap().record;
         assert_eq!(migrated.messages, resumed);
         assert_eq!(migrated.display, display, "the transcript came along");
@@ -4563,14 +4640,9 @@ mod tests {
     /// is the one way housekeeping could lose a user work in progress.
     #[test]
     fn prune_threads_never_deletes_the_thread_being_resumed() {
-        let base = std::env::temp_dir().join(format!(
-            "jan-prune-resume-{}",
-            std::process::id()
-        ));
-        let project = std::env::temp_dir().join(format!(
-            "jan-prune-resume-project-{}",
-            std::process::id()
-        ));
+        let base = std::env::temp_dir().join(format!("jan-prune-resume-{}", std::process::id()));
+        let project =
+            std::env::temp_dir().join(format!("jan-prune-resume-project-{}", std::process::id()));
         std::fs::create_dir_all(&project).unwrap();
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -4619,7 +4691,11 @@ mod tests {
         }
         prune_threads(&base, &project, None, true);
         let left = list_threads_in(&base).unwrap().len();
-        assert_eq!(left, housekeeping::MIN_KEEP + 1, "the cap of floor+1 applied");
+        assert_eq!(
+            left,
+            housekeeping::MIN_KEEP + 1,
+            "the cap of floor+1 applied"
+        );
         let _ = std::fs::remove_dir_all(&store);
         let _ = std::fs::remove_dir_all(&base);
         let _ = std::fs::remove_dir_all(&project);
@@ -4699,7 +4775,8 @@ mod tests {
         std::fs::create_dir_all(get_thread_dir(base, cw).unwrap()).unwrap();
         std::fs::write(
             get_thread_metadata_path(base, cw).unwrap(),
-            serde_json::json!({"id": cw, "updated": 900.0, "metadata": {"mode": "cowork"}}).to_string(),
+            serde_json::json!({"id": cw, "updated": 900.0, "metadata": {"mode": "cowork"}})
+                .to_string(),
         )
         .unwrap();
 
@@ -4818,8 +4895,16 @@ mod tests {
         fold_interrupted_tools(
             &mut history,
             &[
-                ("call_done".into(), "write".into(), serde_json::json!({ "path": "a" })),
-                ("call_live".into(), "bash".into(), serde_json::json!({ "command": "sleep 9" })),
+                (
+                    "call_done".into(),
+                    "write".into(),
+                    serde_json::json!({ "path": "a" }),
+                ),
+                (
+                    "call_live".into(),
+                    "bash".into(),
+                    serde_json::json!({ "command": "sleep 9" }),
+                ),
             ],
             &[("call_done".into(), "wrote 1 line".into())],
         );
@@ -4840,10 +4925,12 @@ mod tests {
     /// The request a resumed session sends, as the loop builds it.
     fn request_of(history: &[serde_json::Value]) -> String {
         use crate::core::agent::transcript::{Projection, Transcript};
-        bytes(&Transcript::from_history(history.to_vec()).project(&Projection {
-            volatile_system: None,
-            send_reasoning: true,
-        }))
+        bytes(
+            &Transcript::from_history(history.to_vec()).project(&Projection {
+                volatile_system: None,
+                send_reasoning: true,
+            }),
+        )
     }
 
     /// save -> resume -> save -> resume keeps every byte the model was sent, so
@@ -4935,7 +5022,9 @@ mod tests {
         let second =
             load_resume_history(base, &ResumeRequest::resume(ResumeTarget::Latest)).unwrap();
         assert_eq!(second.history, first.history);
-        assert!(crate::core::agent::compaction::is_compaction_summary(&second.history[1]));
+        assert!(crate::core::agent::compaction::is_compaction_summary(
+            &second.history[1]
+        ));
     }
 
     /// (h) The continuation state -- a `user` message -- survives save and
@@ -4969,8 +5058,13 @@ mod tests {
         let second =
             load_resume_history(base, &ResumeRequest::resume(ResumeTarget::Latest)).unwrap();
         assert_eq!(second.history, history);
-        assert!(crate::core::agent::compaction::is_compaction_summary(&second.history[1]));
-        assert!(!is_user_turn(&second.history[1]), "the state is not a user turn");
+        assert!(crate::core::agent::compaction::is_compaction_summary(
+            &second.history[1]
+        ));
+        assert!(
+            !is_user_turn(&second.history[1]),
+            "the state is not a user turn"
+        );
         assert_eq!(user_turn_count(&second.history), 0);
         let rebuilt = rebuild_wire_history(&[
             serde_json::json!({ "role": "user", "content": "hi" }),
@@ -4990,7 +5084,10 @@ mod tests {
         let out = rebuild_wire_history(&messages);
         assert_eq!(
             out,
-            vec![summary, serde_json::json!({ "role": "user", "content": "hi" })]
+            vec![
+                summary,
+                serde_json::json!({ "role": "user", "content": "hi" })
+            ]
         );
     }
 
@@ -5034,13 +5131,15 @@ mod tests {
             serde_json::json!({ "role": "system", "content": "ignored" }),
         ];
         let out = rebuild_wire_history(&messages);
-        assert_eq!(out, vec![serde_json::json!({ "role": "user", "content": "hi" })]);
+        assert_eq!(
+            out,
+            vec![serde_json::json!({ "role": "user", "content": "hi" })]
+        );
     }
 
     #[test]
     fn completion_text_extracts_assistant_content() {
-        let completion =
-            serde_json::json!({ "choices": [{ "message": { "content": "hello" } }] });
+        let completion = serde_json::json!({ "choices": [{ "message": { "content": "hello" } }] });
         assert_eq!(completion_text(&completion).as_deref(), Some("hello"));
         assert_eq!(completion_text(&serde_json::json!({})), None);
         assert_eq!(
@@ -5112,7 +5211,10 @@ mod tests {
             { "type": "image_url", "image_url": { "url": "data:image/png;base64,AA" } },
         ]);
         assert_eq!(openai_content_text(Some(&content)), "describe");
-        assert_eq!(openai_content_text(Some(&serde_json::json!("plain"))), "plain");
+        assert_eq!(
+            openai_content_text(Some(&serde_json::json!("plain"))),
+            "plain"
+        );
     }
 
     #[test]
@@ -5139,7 +5241,10 @@ mod tests {
         assert!(title.ends_with('…'));
 
         let no_user = serde_json::json!([{ "role": "assistant", "content": "hi" }]);
-        assert_eq!(default_thread_title(no_user.as_array().unwrap()), "Agent chat");
+        assert_eq!(
+            default_thread_title(no_user.as_array().unwrap()),
+            "Agent chat"
+        );
     }
 
     // ── cli_save_thread metadata (snapshot bookkeeping) ────────────────────
@@ -5169,14 +5274,16 @@ mod tests {
         )
         .expect("save");
 
-        let raw = std::fs::read_to_string(get_thread_metadata_path(&base, &id).unwrap()).expect("read");
+        let raw =
+            std::fs::read_to_string(get_thread_metadata_path(&base, &id).unwrap()).expect("read");
         let stored: serde_json::Value = serde_json::from_str(&raw).unwrap();
         assert_eq!(stored["metadata"]["base_snapshot"], "abc");
         assert_eq!(stored["metadata"]["checkpoints"][0]["sha"], "def");
 
         // A follow-up save with no metadata must preserve the prior snapshot block.
         cli_save_thread(&base, Some(&id), "m", history.as_array().unwrap(), None).expect("resave");
-        let raw = std::fs::read_to_string(get_thread_metadata_path(&base, &id).unwrap()).expect("read2");
+        let raw =
+            std::fs::read_to_string(get_thread_metadata_path(&base, &id).unwrap()).expect("read2");
         let stored: serde_json::Value = serde_json::from_str(&raw).unwrap();
         assert_eq!(stored["metadata"]["base_snapshot"], "abc");
 
@@ -5243,7 +5350,9 @@ mod tests {
             // Sanity: the desktop selection really is readable, so a passing
             // assertion below means the gate fired, not that the fixture is dead.
             assert_eq!(
-                crate::core::cli::providers::desktop_selection().model.as_deref(),
+                crate::core::cli::providers::desktop_selection()
+                    .model
+                    .as_deref(),
                 Some("gemma-4-E2B-it-IQ4_XS")
             );
             assert!(!crate::core::cli::tokamak::auth_status().signed_in);
@@ -5279,7 +5388,7 @@ mod tests {
                     base_url: Some(crate::core::cli::tokamak::BASE_URL.into()),
                     models: Some(vec!["tokamak-1-preview".into()]),
                     api_type: None,
-                                    ..Default::default()
+                    ..Default::default()
                 },
             )
             .unwrap();
@@ -5437,7 +5546,14 @@ mod tests {
         let forked = fork_thread(base, &source, None).unwrap();
         let thread = cli_get_thread_in(base, &forked).unwrap();
         assert_eq!(thread["metadata"][FORKED_FROM_KEY]["user_turn"], 3);
-        assert_eq!(load_thread_record(base, &forked).unwrap().record.display.len(), 12);
+        assert_eq!(
+            load_thread_record(base, &forked)
+                .unwrap()
+                .record
+                .display
+                .len(),
+            12
+        );
     }
 
     #[test]
@@ -5685,7 +5801,8 @@ mod tests {
                 .is_ok_and(|s| s.success())
         };
         std::fs::write(dir.path().join("a.txt"), "a\n").unwrap();
-        if !(git(&["init", "-q"]) && git(&["add", "a.txt"])
+        if !(git(&["init", "-q"])
+            && git(&["add", "a.txt"])
             && git(&["commit", "-q", "--no-gpg-sign", "-m", "a"]))
         {
             return;
@@ -5711,18 +5828,35 @@ mod tests {
         let _ = live.finish_session();
         let cleared = cli_worktrees_prune(&project, true, false);
 
-        assert!(listed.contains("in use by another live jan session"), "{listed}");
+        assert!(
+            listed.contains("in use by another live jan session"),
+            "{listed}"
+        );
         assert!(listed.contains("removable (no work in it)"), "{listed}");
         assert!(listed.contains("build cache  2.0 KB"), "{listed}");
         assert_eq!(json["build_cache_bytes"], 2048);
-        let states: Vec<&str> =
-            json["checkouts"].as_array().unwrap().iter().filter_map(|c| c["state"].as_str()).collect();
+        let states: Vec<&str> = json["checkouts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|c| c["state"].as_str())
+            .collect();
         assert_eq!(states.len(), 2, "{json}");
-        assert!(states.contains(&"in_use") && states.contains(&"removable"), "{json}");
+        assert!(
+            states.contains(&"in_use") && states.contains(&"removable"),
+            "{json}"
+        );
         let refused = busy_cache.unwrap_err();
-        assert!(refused.starts_with("removed 1 subagent worktree(s)"), "{refused}");
+        assert!(
+            refused.starts_with("removed 1 subagent worktree(s)"),
+            "{refused}"
+        );
         assert!(refused.contains("build cache not cleared"), "{refused}");
-        assert_eq!(after, (true, false, true), "the live one and the cache stay");
+        assert_eq!(
+            after,
+            (true, false, true),
+            "the live one and the cache stay"
+        );
         assert!(cleared.is_ok_and(|text| text.contains("freed 2.0 KB")));
         assert!(!target.exists());
     }
@@ -5884,10 +6018,22 @@ mod tests {
             (DEFAULT_MAX_SESSION_TOKENS, Default)
         );
         let w = Some(1_000_000);
-        assert_eq!(resolve_session_budget(None, Some(50_000), w), (50_000, Config));
-        assert_eq!(resolve_session_budget(Some(20_000), Some(50_000), None), (20_000, Flag));
-        assert_eq!(resolve_session_budget(Some(20_000), None, w), (20_000, Flag));
-        assert_eq!(resolve_session_budget(Some(0), Some(50_000), None), (0, Flag));
+        assert_eq!(
+            resolve_session_budget(None, Some(50_000), w),
+            (50_000, Config)
+        );
+        assert_eq!(
+            resolve_session_budget(Some(20_000), Some(50_000), None),
+            (20_000, Flag)
+        );
+        assert_eq!(
+            resolve_session_budget(Some(20_000), None, w),
+            (20_000, Flag)
+        );
+        assert_eq!(
+            resolve_session_budget(Some(0), Some(50_000), None),
+            (0, Flag)
+        );
         assert_eq!(resolve_session_budget(None, Some(0), w), (0, Config));
 
         assert_eq!(Default.as_str(), "default");
@@ -6040,7 +6186,8 @@ mod tests {
             )
             .unwrap();
             let dir = tempfile::tempdir().unwrap();
-            let status = cli_agent_status(dir.path().to_str().unwrap(), &overrides).expect("status");
+            let status =
+                cli_agent_status(dir.path().to_str().unwrap(), &overrides).expect("status");
 
             let mut expected: Vec<serde_json::Value> = [
                 "provider-overrides",
@@ -6083,7 +6230,10 @@ mod tests {
             assert_eq!(openai["models"], 1);
 
             let text = status.to_string();
-            assert!(!text.contains("tk-session") && !text.contains("\"abc\""), "no secrets or header values: {text}");
+            assert!(
+                !text.contains("tk-session") && !text.contains("\"abc\""),
+                "no secrets or header values: {text}"
+            );
         });
     }
 }

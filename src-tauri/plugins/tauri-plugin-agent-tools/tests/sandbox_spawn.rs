@@ -41,8 +41,8 @@ mod windows {
         std::fs::create_dir_all(&ws).expect("create workspace");
         let rt = tokio::runtime::Runtime::new().expect("runtime");
 
-        let system = PathBuf::from(std::env::var_os("SystemRoot").expect("SystemRoot"))
-            .join("System32");
+        let system =
+            PathBuf::from(std::env::var_os("SystemRoot").expect("SystemRoot")).join("System32");
         let shells = [
             ("resolved", proc::shell().clone()),
             (
@@ -70,7 +70,10 @@ mod windows {
         );
         for (label, shell) in &shells {
             let (ok, out) = rt.block_on(spawn(shell, &ws, "echo ok"));
-            assert!(ok, "{label}: a command must start and succeed in the sandbox: {out}");
+            assert!(
+                ok,
+                "{label}: a command must start and succeed in the sandbox: {out}"
+            );
             assert!(out.contains("ok"), "{label}: output lost: {out}");
             let (ok, out) = rt.block_on(spawn(shell, &ws, "exit 3"));
             assert!(!ok, "{label}: a failing command must report failure: {out}");
@@ -83,7 +86,10 @@ mod windows {
             &ws,
             "Get-ChildItem | Out-Null; 'x' | ConvertTo-Json; echo ok",
         ));
-        assert!(ok && out.contains("ok"), "powershell 5.1 core cmdlets: {out}");
+        assert!(
+            ok && out.contains("ok"),
+            "powershell 5.1 core cmdlets: {out}"
+        );
         // Each shell works *in* the workspace: a relative write lands there, a
         // listing reads it back, and an external program starts. PowerShell
         // otherwise begins at `C:\`, which the container cannot use, and on
@@ -104,23 +110,40 @@ mod windows {
             // The external program here is a nested cmd: `whoami >NUL` is
             // refused ("Access is denied.") in the container, which is not the
             // workspace behavior this checks.
-            ("cmd", &shells[2].1, "echo hi> rel-c.txt && type rel-c.txt && cmd /c exit 5"),
+            (
+                "cmd",
+                &shells[2].1,
+                "echo hi> rel-c.txt && type rel-c.txt && cmd /c exit 5",
+            ),
         ] {
             let (code, out) = rt.block_on(spawn_code(shell, &ws, command));
-            assert_eq!(code, Some(5), "{label}: the external program's code comes back: {out}");
+            assert_eq!(
+                code,
+                Some(5),
+                "{label}: the external program's code comes back: {out}"
+            );
             assert!(out.contains("hi"), "{label}: relative read failed: {out}");
         }
         for name in ["rel-a.txt", "rel-b.txt", "rel-c.txt"] {
-            assert!(ws.join(name).is_file(), "{name} must be written inside the workspace");
+            assert!(
+                ws.join(name).is_file(),
+                "{name} must be written inside the workspace"
+            );
         }
         // `..` is the workspace's parent, which the container cannot write:
         // the write must fail rather than land in the workspace and report
         // success.
         for (label, shell) in &shells[..2] {
-            let (code, out) =
-                rt.block_on(spawn_code(shell, &ws, "Set-Content -Path ..\\up.txt -Value x"));
+            let (code, out) = rt.block_on(spawn_code(
+                shell,
+                &ws,
+                "Set-Content -Path ..\\up.txt -Value x",
+            ));
             assert_ne!(code, Some(0), "{label}: a write to .. must fail: {out}");
-            assert!(!ws.join("up.txt").exists(), "{label}: .. resolved to the workspace: {out}");
+            assert!(
+                !ws.join("up.txt").exists(),
+                "{label}: .. resolved to the workspace: {out}"
+            );
             // The working directory is still the workspace, by its real path.
             let (_, out) = rt.block_on(spawn_code(shell, &ws, "Convert-Path ."));
             let real = proc::without_verbatim_prefix(&ws.canonicalize().unwrap());
@@ -137,7 +160,10 @@ mod windows {
         for (label, shell) in &shells[..2] {
             let (ok, out) = rt.block_on(spawn(shell, &ws, "Write-Error boom; exit 2"));
             assert!(!ok && out.contains("boom"), "{label}: {out}");
-            assert!(!out.contains("SetShouldExit"), "{label}: wrapper leaked: {out}");
+            assert!(
+                !out.contains("SetShouldExit"),
+                "{label}: wrapper leaked: {out}"
+            );
         }
         // cmd keeps a command's own quotes rather than seeing them escaped.
         let (ok, out) = rt.block_on(spawn(&shells[2].1, &ws, r#"echo "a b""#));
@@ -221,9 +247,15 @@ mod shell_tool {
         // is not the command's output: the model read it as every command
         // failing. A command's own error still comes through.
         let out = shell("echo clean", json!({}));
-        assert!(!out.contains("InitializeDefaultDrives"), "start-up noise kept: {out}");
+        assert!(
+            !out.contains("InitializeDefaultDrives"),
+            "start-up noise kept: {out}"
+        );
         let out = shell("Write-Error own-error", json!({}));
-        assert!(out.contains("own-error"), "the command's own stderr was lost: {out}");
+        assert!(
+            out.contains("own-error"),
+            "the command's own stderr was lost: {out}"
+        );
 
         // handlers::tests::bash_success_emits_exit_0_marker
         let out = shell("echo done", json!({}));
@@ -254,7 +286,10 @@ mod shell_tool {
         assert!(body.contains("done"), "unexpected: {body}");
         // The model reads this file, so it gets the result a direct call
         // would: output present, so no exit marker.
-        assert!(!body.contains("[exit"), "a clean exit carries no marker: {body}");
+        assert!(
+            !body.contains("[exit"),
+            "a clean exit carries no marker: {body}"
+        );
         let _ = std::fs::remove_file(&path);
 
         eprintln!("sandbox_spawn: shell tool ok");

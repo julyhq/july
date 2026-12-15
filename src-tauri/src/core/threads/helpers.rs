@@ -32,8 +32,10 @@ pub fn should_use_sqlite() -> bool {
 /// error.
 pub fn remove_thread_dir(data_folder: &Path, thread_id: &str) -> Result<(), String> {
     let thread_dir = get_thread_dir(data_folder, thread_id)?;
-    let aside = get_data_dir(data_folder)
-        .join(format!("{DELETING_PREFIX}{thread_id}-{}", uuid::Uuid::new_v4()));
+    let aside = get_data_dir(data_folder).join(format!(
+        "{DELETING_PREFIX}{thread_id}-{}",
+        uuid::Uuid::new_v4()
+    ));
     match fs::rename(&thread_dir, &aside) {
         Ok(()) => {}
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
@@ -132,7 +134,10 @@ fn write_atomic_with(
         Ok(()) => Ok(()),
         Err(e) if strict && !directory_sync_unsupported(&e) => Err(e.to_string()),
         Err(e) => {
-            log::debug!("directory sync after writing {} failed: {e}", path.display());
+            log::debug!(
+                "directory sync after writing {} failed: {e}",
+                path.display()
+            );
             Ok(())
         }
     }
@@ -158,7 +163,11 @@ fn is_atomic_temp_name(name: &str) -> bool {
 /// once they are older than `max_age` at `now`. The committed file it was
 /// replacing is never touched, nor is anything else in `dir`; symlinks are not
 /// followed. Returns how many were removed.
-pub fn sweep_stale_temps(dir: &Path, max_age: std::time::Duration, now: std::time::SystemTime) -> usize {
+pub fn sweep_stale_temps(
+    dir: &Path,
+    max_age: std::time::Duration,
+    now: std::time::SystemTime,
+) -> usize {
     let Ok(entries) = fs::read_dir(dir) else {
         return 0;
     };
@@ -183,7 +192,10 @@ pub fn sweep_stale_temps(dir: &Path, max_age: std::time::Duration, now: std::tim
         }
         match fs::remove_file(entry.path()) {
             Ok(()) => removed += 1,
-            Err(e) => log::debug!("could not remove stale temp {}: {e}", entry.path().display()),
+            Err(e) => log::debug!(
+                "could not remove stale temp {}: {e}",
+                entry.path().display()
+            ),
         }
     }
     removed
@@ -384,7 +396,12 @@ mod atomic_tests {
         // The orphan is an hour old, the live temp seconds old.
         let mtime = |name: &str, ago: u64| {
             let t = std::time::SystemTime::now() - std::time::Duration::from_secs(ago);
-            File::options().write(true).open(d.join(name)).unwrap().set_modified(t).unwrap();
+            File::options()
+                .write(true)
+                .open(d.join(name))
+                .unwrap()
+                .set_modified(t)
+                .unwrap();
         };
         mtime(&orphan, 3600);
         mtime(&live, 2);
@@ -397,7 +414,10 @@ mod atomic_tests {
         assert_eq!(removed, 1);
         assert!(!d.join(&orphan).exists());
         assert!(d.join(&live).exists(), "a live writer's temp must survive");
-        assert_eq!(fs::read_to_string(d.join("messages.jsonl")).unwrap(), "committed");
+        assert_eq!(
+            fs::read_to_string(d.join("messages.jsonl")).unwrap(),
+            "committed"
+        );
         for other in [".notes.tmp", ".messages.jsonl.not-a-uuid.tmp", "user.tmp"] {
             assert!(d.join(other).exists(), "{other} is not ours");
         }

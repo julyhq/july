@@ -19,4 +19,3 @@ pub(crate) fn reported_window(provider: Option<&str>, model_id: &str) -> Option<
         .and_then(|info| info.context_length)
         .filter(|tokens| *tokens > 0)
 }
-

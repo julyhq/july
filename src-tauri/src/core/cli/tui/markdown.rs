@@ -231,7 +231,11 @@ fn find_step_break(window: &[char], min_chars: usize) -> Option<usize> {
     if let Some(s) = sentence.filter(|s| *s >= min_chars) {
         return Some(s);
     }
-    if let Some(nl) = window.iter().rposition(|&c| c == '\n').filter(|nl| *nl >= min_chars) {
+    if let Some(nl) = window
+        .iter()
+        .rposition(|&c| c == '\n')
+        .filter(|nl| *nl >= min_chars)
+    {
         return Some(nl + 1);
     }
     (min_chars..window.len())
@@ -1087,8 +1091,14 @@ mod tests {
             assert!(line.width() <= 20, "row overflows: {text:?}");
         }
         let text: Vec<String> = lines.iter().map(line_text).collect();
-        assert!(text.iter().any(|t| t.starts_with("  \u{250c}")), "code box: {text:?}");
-        assert!(text.iter().any(|t| t.starts_with("  ") && t.contains('1')), "table: {text:?}");
+        assert!(
+            text.iter().any(|t| t.starts_with("  \u{250c}")),
+            "code box: {text:?}"
+        );
+        assert!(
+            text.iter().any(|t| t.starts_with("  ") && t.contains('1')),
+            "table: {text:?}"
+        );
     }
 
     /// The live tail lays the answer out exactly as the committed row does, so
@@ -1097,7 +1107,10 @@ mod tests {
     fn live_answer_matches_the_committed_layout() {
         let md = "a long enough answer to wrap at this width\n\n- item";
         for fold in [false, true] {
-            assert_eq!(live_assistant_lines(md, &[], 24, fold, true, true), answer_lines(md, 24));
+            assert_eq!(
+                live_assistant_lines(md, &[], 24, fold, true, true),
+                answer_lines(md, 24)
+            );
         }
     }
 
@@ -1141,7 +1154,9 @@ mod tests {
             "a step exceeded the budget: {steps:?}"
         );
         assert!(
-            steps.iter().all(|s| !s.starts_with(' ') && !s.ends_with(' ')),
+            steps
+                .iter()
+                .all(|s| !s.starts_with(' ') && !s.ends_with(' ')),
             "a step kept boundary whitespace: {steps:?}"
         );
     }
@@ -1152,7 +1167,11 @@ mod tests {
         // change as more text arrives, so a growing prefix keeps its steps.
         let a = segment_reasoning_steps("Done one.\n\nDone two.\n\nnow writing thi");
         let b = segment_reasoning_steps("Done one.\n\nDone two.\n\nnow writing this longer tail");
-        assert_eq!(&a[..a.len() - 1], &b[..b.len() - 1], "settled steps drifted");
+        assert_eq!(
+            &a[..a.len() - 1],
+            &b[..b.len() - 1],
+            "settled steps drifted"
+        );
         assert_eq!(a[0], "Done one.");
         assert_eq!(a[1], "Done two.");
     }

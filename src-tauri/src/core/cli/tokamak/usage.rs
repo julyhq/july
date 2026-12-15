@@ -118,8 +118,9 @@ impl Money {
         };
         let body = unquoted.strip_prefix('-').unwrap_or(unquoted);
         let plausible = !body.is_empty()
-            && body.chars().all(|c| c.is_ascii_digit() || c == '.' || c == 'e' || c == 'E'
-                || c == '+' || c == '-')
+            && body.chars().all(|c| {
+                c.is_ascii_digit() || c == '.' || c == 'e' || c == 'E' || c == '+' || c == '-'
+            })
             && body.chars().any(|c| c.is_ascii_digit());
         plausible.then(|| Self(unquoted.to_string()))
     }
@@ -417,8 +418,11 @@ pub async fn fetch(query: &Query) -> Result<Payload, UsageError> {
     }
     // Parsed once here so every later walk of the text is infallible, and so a
     // truncated body fails as a read error rather than as an empty readout.
-    serde_json::from_str::<&RawValue>(&body)
-        .map_err(|e| UsageError::Failed(format!("Tokamak returned a response we could not read: {e}")))?;
+    serde_json::from_str::<&RawValue>(&body).map_err(|e| {
+        UsageError::Failed(format!(
+            "Tokamak returned a response we could not read: {e}"
+        ))
+    })?;
     Ok(Payload(body))
 }
 
@@ -723,7 +727,10 @@ pub fn generation_lines(record: &Generation) -> Vec<String> {
         ),
     ];
 
-    let settled = record.billing_status.as_ref().is_some_and(BillingStatus::is_final);
+    let settled = record
+        .billing_status
+        .as_ref()
+        .is_some_and(BillingStatus::is_final);
     lines.push(match &record.total_cost {
         Some(cost) if settled => format!("charge:      {cost}{currency}"),
         // A figure that is not final is still worth showing -- it is the best
@@ -732,7 +739,9 @@ pub fn generation_lines(record: &Generation) -> Vec<String> {
         None => format!("charge:      {UNAVAILABLE}"),
     });
     if let Some(rated) = &record.rated_cost {
-        lines.push(format!("rated cost:  {rated}{currency} (measured usage, not the charge)"));
+        lines.push(format!(
+            "rated cost:  {rated}{currency} (measured usage, not the charge)"
+        ));
     }
     if let Some(authorized) = &record.authorized_amount {
         lines.push(format!(
@@ -835,7 +844,10 @@ mod tests {
         let lines = generation_lines(&record).join("\n");
         assert!(lines.contains("charge:      unavailable"), "{lines}");
         assert!(lines.contains("tokens in:   unavailable"), "{lines}");
-        assert!(!lines.contains(" 0"), "nothing may be defaulted to zero: {lines}");
+        assert!(
+            !lines.contains(" 0"),
+            "nothing may be defaulted to zero: {lines}"
+        );
     }
 
     /// An honest zero is a different answer from an absent one, and has to
@@ -869,7 +881,10 @@ mod tests {
         let body = r#"{"data":[{"id":"e","rated_cost":"0.30","authorized_amount":"5.00","billing_status":"pending"}]}"#;
         let mut records = parse_generations(body).expect("parses");
         let lines = generation_lines(&records.remove(0)).join("\n");
-        assert!(lines.contains("rated cost:  0.30 (measured usage, not the charge)"), "{lines}");
+        assert!(
+            lines.contains("rated cost:  0.30 (measured usage, not the charge)"),
+            "{lines}"
+        );
         assert!(
             lines.contains("authorized:  5.00 (admission ceiling, not the charge)"),
             "{lines}"
@@ -889,7 +904,9 @@ mod tests {
     /// The documented shape of a lookup that matched nothing.
     #[test]
     fn an_empty_data_array_is_no_records() {
-        assert!(parse_generations(r#"{"data":[]}"#).expect("parses").is_empty());
+        assert!(parse_generations(r#"{"data":[]}"#)
+            .expect("parses")
+            .is_empty());
         assert!(parse_generations("{}").expect("parses").is_empty());
     }
 
@@ -930,15 +947,24 @@ mod tests {
     fn payload_fields_are_sorted_so_output_is_stable() {
         let payload = Payload(r#"{"z":1,"a":2,"m":{"b":3}}"#.to_string());
         let paths: Vec<String> = payload.fields().into_iter().map(|(p, _)| p).collect();
-        assert_eq!(paths, vec!["a".to_string(), "m.b".to_string(), "z".to_string()]);
+        assert_eq!(
+            paths,
+            vec!["a".to_string(), "m.b".to_string(), "z".to_string()]
+        );
     }
 
     #[test]
     fn empty_containers_are_reported_rather_than_dropped() {
         let payload = Payload(r#"{"rows":[],"meta":{}}"#.to_string());
         let fields = payload.fields();
-        assert!(fields.iter().any(|(p, v)| p == "rows" && v == "[]"), "{fields:?}");
-        assert!(fields.iter().any(|(p, v)| p == "meta" && v == "{}"), "{fields:?}");
+        assert!(
+            fields.iter().any(|(p, v)| p == "rows" && v == "[]"),
+            "{fields:?}"
+        );
+        assert!(
+            fields.iter().any(|(p, v)| p == "meta" && v == "{}"),
+            "{fields:?}"
+        );
     }
 
     #[test]

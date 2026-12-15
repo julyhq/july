@@ -10,16 +10,16 @@ use ignore::WalkBuilder;
 use tokio::sync::oneshot;
 
 use crate::memory;
+use crate::screenshot_pages::PageScope;
 use crate::skills;
 use crate::tools::jail;
-use crate::tools::proc;
 use crate::tools::nofollow;
+use crate::tools::proc;
 use crate::tools::sandbox;
 use crate::tools::sandbox::{
     escapes_write_roots, hidden_under, in_read_only_root, in_scratch, landing, lexical_normalize,
     refuse_windows_name, resolve_path, symlink_escapes_any_root, Landing,
 };
-use crate::screenshot_pages::PageScope;
 use crate::tools::{BuiltinTool, ImageContentPart, ScreenshotBackend, ToolContext};
 
 const MAX_BYTES: usize = 64 * 1024;
@@ -221,8 +221,13 @@ async fn execute_text(
         // readable and unwritable.
         "read" => read(args, project_root, scratch, ctx.read_roots).await.0,
         "ls" => ls(args, project_root, scratch, ctx.read_roots, ctx.hidden_root).await,
-        "write" if ctx.workspace_readonly
-            && in_read_only_root(project_root, scratch, arg_str(args, "path").unwrap_or("")) =>
+        "write"
+            if ctx.workspace_readonly
+                && in_read_only_root(
+                    project_root,
+                    scratch,
+                    arg_str(args, "path").unwrap_or(""),
+                ) =>
         {
             read_only_refusal(args, scratch)
         }
@@ -236,8 +241,13 @@ async fn execute_text(
             )
             .await
         }
-        "edit" if ctx.workspace_readonly
-            && in_read_only_root(project_root, scratch, arg_str(args, "path").unwrap_or("")) =>
+        "edit"
+            if ctx.workspace_readonly
+                && in_read_only_root(
+                    project_root,
+                    scratch,
+                    arg_str(args, "path").unwrap_or(""),
+                ) =>
         {
             read_only_refusal(args, scratch)
         }
@@ -257,7 +267,13 @@ async fn execute_text(
         // Memory and skills live in the store root, not the sandbox: they must
         // outlive the conversation the filesystem tools are scoped to.
         crate::tools::MEMORY_TOOL => {
-            memory_tool(args, ctx.memory_scopes(), ctx.memory_change_budget, ctx.plan_mode).await
+            memory_tool(
+                args,
+                ctx.memory_scopes(),
+                ctx.memory_change_budget,
+                ctx.plan_mode,
+            )
+            .await
         }
         // Skills go through the skills module so the tool honors the folder form
         // (`<name>/SKILL.md`) and frontmatter, matching what the UI writes.
@@ -576,7 +592,10 @@ async fn memory_tool(
         _ => false,
     };
     if let (Some(budget), Some(name), true) = (budget, arg_str(args, "name"), complete) {
-        if let Some(Err(e)) = scopes.note_file(name).map(|path| budget.check_fresh(&path, name)) {
+        if let Some(Err(e)) = scopes
+            .note_file(name)
+            .map(|path| budget.check_fresh(&path, name))
+        {
             return e;
         }
     }
@@ -877,7 +896,9 @@ async fn write(
     let real = match write_landing(root, scratch, write_roots, &target) {
         Ok(real) => real,
         Err(()) => {
-            return format!("ERROR: refused to write through a symlink out of the workspace: {path}")
+            return format!(
+                "ERROR: refused to write through a symlink out of the workspace: {path}"
+            )
         }
     };
     let content = content.to_string();
@@ -1140,7 +1161,10 @@ async fn bash(args: &serde_json::Value, ctx: &ToolContext<'_>) -> String {
     // decided inside the sandbox, so holding a path discloses nothing the
     // sandbox would not. The host only asks, before holding it, whether it is
     // a place the shell may stand (see `unholdable_shell_cwd`).
-    let persist = ctx.shell_cwd.as_ref().filter(|_| proc::shell_cwd_supported());
+    let persist = ctx
+        .shell_cwd
+        .as_ref()
+        .filter(|_| proc::shell_cwd_supported());
     let start = persist.and_then(|cwd| cwd.lock().unwrap().clone());
     let script = match persist {
         Some(_) => posix_cwd_script(command, start.as_deref()),
@@ -1494,7 +1518,10 @@ impl CwdReport {
             let n = rest.len().min(CWD_MARKER.len());
             if rest[..n] != CWD_MARKER[..n] {
                 // A stray separator: output, like everything up to the next one.
-                let next = rest[1..].iter().position(|&b| b == CWD_MARKER[0]).map_or(rest.len(), |i| i + 1);
+                let next = rest[1..]
+                    .iter()
+                    .position(|&b| b == CWD_MARKER[0])
+                    .map_or(rest.len(), |i| i + 1);
                 out.extend(self.held.drain(..next));
                 continue;
             }
@@ -1518,7 +1545,9 @@ impl CwdReport {
             Some(raw) => String::from_utf8(raw)
                 .ok()
                 .filter(|path| path.starts_with('/') && !path.chars().any(unsafe_in_a_note))
-                .map_or(CwdLanding::Unreadable, |path| CwdLanding::At(PathBuf::from(path))),
+                .map_or(CwdLanding::Unreadable, |path| {
+                    CwdLanding::At(PathBuf::from(path))
+                }),
         };
         (rest, landed)
     }
@@ -1580,7 +1609,10 @@ fn unholdable_shell_cwd(
 /// The held path is compared lexically normalized, since it is a `pwd -P`
 /// report and bash keeps a leading `//` there (`cd //tmp`), which is no link.
 pub fn escalated_shell_cwd_refusal(ctx: &ToolContext<'_>) -> Option<String> {
-    let cwd = ctx.shell_cwd.as_ref().filter(|_| proc::shell_cwd_supported())?;
+    let cwd = ctx
+        .shell_cwd
+        .as_ref()
+        .filter(|_| proc::shell_cwd_supported())?;
     // One lock for the read and the reset, so a held directory set in between
     // is never dropped unchecked.
     let mut held = cwd.lock().unwrap();
@@ -1648,7 +1680,10 @@ fn settle_shell_cwd(
              relative paths against the project root]",
             dir.display()
         ),
-        None => format!("\n{SHELL_CWD_TAG} is back to the project root {}]", root.display()),
+        None => format!(
+            "\n{SHELL_CWD_TAG} is back to the project root {}]",
+            root.display()
+        ),
     })
 }
 
@@ -1852,9 +1887,8 @@ impl BashCapture {
         // raw bytes (front dropped from a line with no newline in the lost part)
         // or bytes (tail cap). CR-only progress redraws collapse to a single
         // line, so they read as complete rather than truncated.
-        let truncated = self.total_newlines > shown_lines
-            || front_cut
-            || capped.len() < collapsed.len();
+        let truncated =
+            self.total_newlines > shown_lines || front_cut || capped.len() < collapsed.len();
 
         let mut body = capped;
         if !body.is_empty() && !body.ends_with('\n') {
@@ -1978,9 +2012,13 @@ const SHELL_CWD_TAG: &str = "[shell cwd";
 fn is_harness_note(line: &str) -> bool {
     let escalation = ESCALATION_HINT.trim_start_matches('\n');
     line == escalation
-        || [jail::DENIAL_HINT_TAG, SHELL_CWD_TAG, crate::tools::hooks::NOTICE_TAG]
-            .iter()
-            .any(|tag| line.starts_with(tag))
+        || [
+            jail::DENIAL_HINT_TAG,
+            SHELL_CWD_TAG,
+            crate::tools::hooks::NOTICE_TAG,
+        ]
+        .iter()
+        .any(|tag| line.starts_with(tag))
 }
 
 /// A shell result as the model receives it: `[exit 0]` is left off when the
@@ -1999,11 +2037,10 @@ pub fn model_shell_result(content: &str) -> String {
     if exit_marker(lines[at]) != Some(Some(0)) {
         return content.to_string();
     }
-    let printed = lines.iter().enumerate().any(|(i, line)| {
-        i != at
-            && !line.trim().is_empty()
-            && !is_harness_note(line)
-    });
+    let printed = lines
+        .iter()
+        .enumerate()
+        .any(|(i, line)| i != at && !line.trim().is_empty() && !is_harness_note(line));
     if !printed {
         return content.to_string();
     }
@@ -2744,7 +2781,10 @@ mod tests {
         };
         let cut = find(2).await;
         assert_eq!(cut.lines().count(), 3, "{cut}");
-        assert!(cut.ends_with("[truncated: 2 path limit reached; raise limit or narrow the pattern]"), "{cut}");
+        assert!(
+            cut.ends_with("[truncated: 2 path limit reached; raise limit or narrow the pattern]"),
+            "{cut}"
+        );
         let exact = find(3).await;
         assert!(!exact.contains("[truncated"), "{exact}");
         let _ = std::fs::remove_dir_all(&root);
@@ -2768,7 +2808,10 @@ mod tests {
         };
         let cut = grep(2).await;
         assert_eq!(cut.matches("a.txt:").count(), 2, "{cut}");
-        assert!(cut.ends_with("[truncated: 2 match limit reached; raise limit or narrow the search]"), "{cut}");
+        assert!(
+            cut.ends_with("[truncated: 2 match limit reached; raise limit or narrow the search]"),
+            "{cut}"
+        );
         let exact = grep(3).await;
         assert!(!exact.contains("[truncated"), "{exact}");
         let _ = std::fs::remove_dir_all(&root);
@@ -2866,12 +2909,22 @@ mod tests {
     #[tokio::test]
     async fn read_errors_name_the_path() {
         let root = unique_root();
-        let out =
-            execute_builtin(lookup("read").unwrap(), &json!({"path": "missing.txt"}), &root).await;
-        assert!(out.starts_with("ERROR") && out.contains("missing.txt"), "got: {out}");
+        let out = execute_builtin(
+            lookup("read").unwrap(),
+            &json!({"path": "missing.txt"}),
+            &root,
+        )
+        .await;
+        assert!(
+            out.starts_with("ERROR") && out.contains("missing.txt"),
+            "got: {out}"
+        );
         std::fs::write(root.join("bin"), [0xff, 0xfe, 0x00]).unwrap();
         let out = execute_builtin(lookup("read").unwrap(), &json!({"path": "bin"}), &root).await;
-        assert!(out.starts_with("ERROR") && out.contains("bin"), "got: {out}");
+        assert!(
+            out.starts_with("ERROR") && out.contains("bin"),
+            "got: {out}"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2901,10 +2954,17 @@ mod tests {
         std::fs::write(root.join("min.js"), format!("{long}\nnext\n")).unwrap();
         let out = execute_builtin(lookup("read").unwrap(), &json!({"path": "min.js"}), &root).await;
         let (body, note) = out.rsplit_once('\n').unwrap();
-        assert!(body.len() <= MAX_BYTES && body.len() > MAX_BYTES - 4, "len {}", body.len());
+        assert!(
+            body.len() <= MAX_BYTES && body.len() > MAX_BYTES - 4,
+            "len {}",
+            body.len()
+        );
         assert!(long.starts_with(body));
         assert!(note.contains("line 1"), "{note}");
-        assert!(note.contains(&format!("{} of {} bytes", body.len(), long.len())), "{note}");
+        assert!(
+            note.contains(&format!("{} of {} bytes", body.len(), long.len())),
+            "{note}"
+        );
         assert!(note.contains("offset=2"), "{note}");
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2933,7 +2993,11 @@ mod tests {
         let over =
             execute_builtin(lookup("read").unwrap(), &json!({"path": "over.txt"}), &root).await;
         assert!(!over.contains("\n2001\n"));
-        assert!(over.ends_with("use offset=2001 to read more]"), "{}", &over[over.len() - 80..]);
+        assert!(
+            over.ends_with("use offset=2001 to read more]"),
+            "{}",
+            &over[over.len() - 80..]
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2951,7 +3015,11 @@ mod tests {
         let over =
             execute_builtin(lookup("read").unwrap(), &json!({"path": "over.txt"}), &root).await;
         assert!(over.starts_with(&full));
-        assert!(over.ends_with("use offset=65 to read more]"), "{}", &over[over.len() - 80..]);
+        assert!(
+            over.ends_with("use offset=65 to read more]"),
+            "{}",
+            &over[over.len() - 80..]
+        );
         // The note's line number is relative to the file, not to the slice.
         std::fs::write(root.join("later.txt"), format!("first\n{full}b")).unwrap();
         let sliced = execute_builtin(
@@ -2961,7 +3029,11 @@ mod tests {
         )
         .await;
         assert!(sliced.starts_with(&full));
-        assert!(sliced.ends_with("use offset=66 to read more]"), "{}", &sliced[sliced.len() - 80..]);
+        assert!(
+            sliced.ends_with("use offset=66 to read more]"),
+            "{}",
+            &sliced[sliced.len() - 80..]
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -3020,14 +3092,23 @@ mod tests {
             ("write", json!({"path": "a.txt", "content": "two"})),
             ("write", json!({"path": "new/b.txt", "content": "x"})),
             ("write", json!({"path": ".git/HEAD", "content": "x"})),
-            ("edit", json!({"path": "a.txt", "edits": [{"old_string": "one", "new_string": "two"}]})),
+            (
+                "edit",
+                json!({"path": "a.txt", "edits": [{"old_string": "one", "new_string": "two"}]}),
+            ),
         ] {
             let (out, _) = super::execute_builtin(lookup(tool).unwrap(), &args, &ctx).await;
-            assert!(out.starts_with("ERROR") && out.contains("read-only"), "{tool}: {out}");
+            assert!(
+                out.starts_with("ERROR") && out.contains("read-only"),
+                "{tool}: {out}"
+            );
             // The host checkout path is not the model's business.
             assert!(!out.contains(&*root.to_string_lossy()), "{tool}: {out}");
             let shown = scratch.display();
-            assert!(out.ends_with(&format!("Write temporary files under {shown} instead.")), "{out}");
+            assert!(
+                out.ends_with(&format!("Write temporary files under {shown} instead.")),
+                "{out}"
+            );
         }
         // No scratch, no pointer at one.
         let bare = ToolContext::new(&root, &store, &[]).with_workspace_readonly(true);
@@ -3037,7 +3118,10 @@ mod tests {
             &bare,
         )
         .await;
-        assert_eq!(out, "ERROR: a.txt is in a read-only checkout; this run cannot change it.");
+        assert_eq!(
+            out,
+            "ERROR: a.txt is in a read-only checkout; this run cannot change it."
+        );
         assert_eq!(std::fs::read_to_string(root.join("a.txt")).unwrap(), "one");
         assert!(!root.join("new").exists());
         let (read, _) =
@@ -3163,7 +3247,10 @@ mod tests {
         std::fs::write(root.join("a.txt"), b"one\r\ntwo\r\nthree\r\n").unwrap();
         let out = edit_file(&root, "a.txt", "one\r\ntwo", "X").await;
         assert_eq!(out, "Applied 1 edit(s) to a.txt");
-        assert_eq!(std::fs::read(root.join("a.txt")).unwrap(), b"X\r\nthree\r\n");
+        assert_eq!(
+            std::fs::read(root.join("a.txt")).unwrap(),
+            b"X\r\nthree\r\n"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -3186,7 +3273,10 @@ mod tests {
         std::fs::write(root.join("l.txt"), b"one\ntwo\nthree\n").unwrap();
         let out = edit_file(&root, "l.txt", "one\ntwo", "ONE\nTWO").await;
         assert_eq!(out, "Applied 1 edit(s) to l.txt");
-        assert_eq!(std::fs::read(root.join("l.txt")).unwrap(), b"ONE\nTWO\nthree\n");
+        assert_eq!(
+            std::fs::read(root.join("l.txt")).unwrap(),
+            b"ONE\nTWO\nthree\n"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -3199,7 +3289,10 @@ mod tests {
         let miss = edit_file(&root, "d.txt", "x\nz", "q").await;
         assert_eq!(miss, "ERROR: d.txt: edit 1: old_string not found");
         let dup = edit_file(&root, "d.txt", "x\ny", "q").await;
-        assert!(dup.contains("old_string not unique (2 matches)"), "got: {dup}");
+        assert!(
+            dup.contains("old_string not unique (2 matches)"),
+            "got: {dup}"
+        );
         assert_eq!(
             std::fs::read(root.join("d.txt")).unwrap(),
             b"x\r\ny\r\nx\r\ny\r\n"
@@ -3219,7 +3312,10 @@ mod tests {
             .expect("a diff");
         assert!(diff.contains("ONE") && diff.contains("TWO"), "got: {diff}");
         // A miss is numbered from line 1; a located edit is numbered where it is.
-        assert!(diff.contains("-    2 | one"), "numbered against the real file: {diff}");
+        assert!(
+            diff.contains("-    2 | one"),
+            "numbered against the real file: {diff}"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -3228,7 +3324,16 @@ mod tests {
     #[cfg(windows)]
     async fn write_and_edit_refuse_names_windows_cannot_address() {
         let root = unique_root();
-        for name in ["aux", "con.txt", "NUL", "com1.log", "name.", "name ", "a.txt:stream", "sub/prn.c"] {
+        for name in [
+            "aux",
+            "con.txt",
+            "NUL",
+            "com1.log",
+            "name.",
+            "name ",
+            "a.txt:stream",
+            "sub/prn.c",
+        ] {
             let w = execute_builtin(
                 lookup("write").unwrap(),
                 &json!({"path": name, "content": "x"}),
@@ -3247,7 +3352,15 @@ mod tests {
     #[tokio::test]
     async fn write_still_accepts_ordinary_names_that_resemble_reserved_ones() {
         let root = unique_root();
-        for name in ["auxiliary.txt", "console.log", "com10.txt", "lpt.txt", "a.b.c", ".gitignore", "x y.txt"] {
+        for name in [
+            "auxiliary.txt",
+            "console.log",
+            "com10.txt",
+            "lpt.txt",
+            "a.b.c",
+            ".gitignore",
+            "x y.txt",
+        ] {
             let w = execute_builtin(
                 lookup("write").unwrap(),
                 &json!({"path": name, "content": "x"}),
@@ -3379,10 +3492,7 @@ mod tests {
             ],
             "a\nb\nc",
         );
-        assert_eq!(
-            d,
-            "     1 | a\n     2 | b\n+    3 | GAMMA\n     4 | c"
-        );
+        assert_eq!(d, "     1 | a\n     2 | b\n+    3 | GAMMA\n     4 | c");
     }
 
     /// The context around a change comes from the file, not just from whatever
@@ -3658,7 +3768,10 @@ mod tests {
             )
             .await
             .0;
-            assert!(out.starts_with("ERROR: refused to write"), "confine={confine}: {out}");
+            assert!(
+                out.starts_with("ERROR: refused to write"),
+                "confine={confine}: {out}"
+            );
             assert!(!target.exists(), "confine={confine}: target was created");
         }
         let _ = std::fs::remove_dir_all(&root);
@@ -3687,7 +3800,10 @@ mod tests {
         )
         .await;
         assert_eq!(e, "Applied 1 edit(s) to linked/new/a.txt");
-        assert_eq!(std::fs::read_to_string(root.join("pkg/new/a.txt")).unwrap(), "two");
+        assert_eq!(
+            std::fs::read_to_string(root.join("pkg/new/a.txt")).unwrap(),
+            "two"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -4023,8 +4139,9 @@ mod tests {
         assert!(out.starts_with(&format!("Created {shown}")), "got: {out}");
         assert!(file.exists(), "wrote into scratch");
 
-        let out =
-            super::execute_builtin(lookup("read").unwrap(), &json!({"path": shown}), &ctx).await.0;
+        let out = super::execute_builtin(lookup("read").unwrap(), &json!({"path": shown}), &ctx)
+            .await
+            .0;
         assert_eq!(out, "persist");
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&scratch);
@@ -4052,7 +4169,10 @@ mod tests {
         )
         .await;
         let named = scratch.join("out.txt");
-        assert!(out.contains(&*named.to_string_lossy()), "TMPDIR is the real path: {out}");
+        assert!(
+            out.contains(&*named.to_string_lossy()),
+            "TMPDIR is the real path: {out}"
+        );
         let (read, _) = super::execute_builtin(
             lookup("read").unwrap(),
             &json!({"path": named.to_string_lossy()}),
@@ -4093,7 +4213,10 @@ mod tests {
             "in-scratch write is an in-project write, not an escape"
         );
         assert_eq!(
-            gate(format!("/tmp/jan-not-the-scratch-{}.txt", std::process::id())),
+            gate(format!(
+                "/tmp/jan-not-the-scratch-{}.txt",
+                std::process::id()
+            )),
             crate::tools::gate::Decision::Prompt(crate::tools::gate::PromptKind::WriteEscape)
         );
         let _ = std::fs::remove_dir_all(&root);
@@ -4171,7 +4294,11 @@ mod tests {
         let ctx = ToolContext::new(&home, &store, &[]).with_hidden_root(Some(&jan));
         let run = |tool: &'static str, args: serde_json::Value| {
             let ctx = ctx.clone();
-            async move { super::execute_builtin(lookup(tool).unwrap(), &args, &ctx).await.0 }
+            async move {
+                super::execute_builtin(lookup(tool).unwrap(), &args, &ctx)
+                    .await
+                    .0
+            }
         };
         for path in [".", "./"] {
             let ls = run("ls", json!({"path": path})).await;
@@ -4179,10 +4306,19 @@ mod tests {
             assert!(!ls.lines().any(|l| l == ".jan/"), "{ls}");
             let find = run("find", json!({"pattern": "**/*", "path": path})).await;
             assert!(find.contains("notes.txt"), "{find}");
-            assert!(!find.contains("config.toml") && !find.contains("agent.toml"), "{find}");
+            assert!(
+                !find.contains("config.toml") && !find.contains("agent.toml"),
+                "{find}"
+            );
             let grep = run("grep", json!({"pattern": "SECRET_MARKER", "path": path})).await;
-            assert!(grep.contains("notes.txt") && grep.contains(".janitor"), "{grep}");
-            assert!(!grep.contains("config.toml") && !grep.contains("agent.toml"), "{grep}");
+            assert!(
+                grep.contains("notes.txt") && grep.contains(".janitor"),
+                "{grep}"
+            );
+            assert!(
+                !grep.contains("config.toml") && !grep.contains("agent.toml"),
+                "{grep}"
+            );
         }
         // Unset (sandbox off), the home is walked like any other directory.
         let open = ToolContext::new(&home, &store, &[]);
@@ -4367,7 +4503,9 @@ mod tests {
     #[cfg(unix)]
     async fn run_in(ctx: &ToolContext<'_>, command: &str) -> String {
         let args = json!({ "command": command });
-        super::execute_builtin(lookup("shell").unwrap(), &args, ctx).await.0
+        super::execute_builtin(lookup("shell").unwrap(), &args, ctx)
+            .await
+            .0
     }
 
     /// A `cd` holds for the next call, the result says so each time the
@@ -4389,19 +4527,33 @@ mod tests {
             assert_eq!(out, "hi\n[exit 0]", "nothing moved, nothing added");
 
             let out = run_in(&ctx, "cd sub").await;
-            assert!(out.contains(&format!("shell cwd is now {}", sub.display())), "{out}");
-            assert!(out.ends_with("[exit 0]"), "the note sits above the marker: {out}");
+            assert!(
+                out.contains(&format!("shell cwd is now {}", sub.display())),
+                "{out}"
+            );
+            assert!(
+                out.ends_with("[exit 0]"),
+                "the note sits above the marker: {out}"
+            );
             assert!(!out.contains("JAN_CWD"), "{out}");
 
             let out = run_in(&ctx, "pwd -P").await;
-            assert_eq!(out, format!("{}\n[exit 0]", sub.display()), "unchanged, so silent");
+            assert_eq!(
+                out,
+                format!("{}\n[exit 0]", sub.display()),
+                "unchanged, so silent"
+            );
 
             // A failing command still reports where it ended.
             let out = run_in(&ctx, "cd deep && false").await;
             assert!(out.contains("shell cwd is now"), "{out}");
             assert!(out.ends_with("[exit 1]"), "{out}");
 
-            let out = run_in(&ctx, &format!("cd {}", shell_quote(&root.to_string_lossy()))).await;
+            let out = run_in(
+                &ctx,
+                &format!("cd {}", shell_quote(&root.to_string_lossy())),
+            )
+            .await;
             assert!(out.contains("back to the project root"), "{out}");
             assert_eq!(*cwd.lock().unwrap(), None);
             let _ = std::fs::remove_dir_all(&root);
@@ -4421,13 +4573,18 @@ mod tests {
         let cwd = crate::tools::ShellCwd::default();
         let ctx = cwd_ctx(&root, &store, &scratch, &cwd, false);
         assert!(run_in(&ctx, "exit 3").await.ends_with("[exit 3]"));
-        assert!(run_in(&ctx, "set -e; false; echo no").await.ends_with("[exit 1]"));
+        assert!(run_in(&ctx, "set -e; false; echo no")
+            .await
+            .ends_with("[exit 1]"));
         let out = run_in(&ctx, "cd sub; exec >/dev/null; echo hidden").await;
         assert!(out.contains("shell cwd is now"), "{out}");
         assert!(!out.contains("hidden"), "{out}");
         let out = run_in(&ctx, "set -x; cd ..").await;
         assert!(out.contains("back to the project root"), "{out}");
-        assert!(!out.contains("__jan_rc"), "the trap does not trace itself: {out}");
+        assert!(
+            !out.contains("__jan_rc"),
+            "the trap does not trace itself: {out}"
+        );
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&scratch);
     }
@@ -4448,11 +4605,17 @@ mod tests {
         #[cfg(not(target_os = "macos"))]
         {
             let out = run_in(&ctx, "echo a \\").await;
-            assert_eq!(out, "a \\\n[exit 0]", "a trailing backslash prints as it does unwrapped");
+            assert_eq!(
+                out, "a \\\n[exit 0]",
+                "a trailing backslash prints as it does unwrapped"
+            );
         }
         let out = run_in(&ctx, "cat <<EOF\nbody").await;
         // bash warns about it, as it does unwrapped, then runs it.
-        assert!(out.ends_with("body\n[exit 0]"), "an unterminated heredoc still runs: {out}");
+        assert!(
+            out.ends_with("body\n[exit 0]"),
+            "an unterminated heredoc still runs: {out}"
+        );
         let out = run_in(&ctx, "set -eu; cd sub; echo $JAN_UNSET_VAR").await;
         assert!(out.contains("shell cwd is now"), "{out}");
         assert!(!out.contains("Bad file descriptor"), "{out}");
@@ -4460,9 +4623,20 @@ mod tests {
         #[cfg(not(target_os = "macos"))]
         assert!(!out.ends_with("[exit 0]"), "{out}");
         let lock = scratch.join("lock");
-        let out = run_in(&ctx, &format!("cd ..; exec 9>{}; set -e; false", shell_quote(&lock.to_string_lossy()))).await;
+        let out = run_in(
+            &ctx,
+            &format!(
+                "cd ..; exec 9>{}; set -e; false",
+                shell_quote(&lock.to_string_lossy())
+            ),
+        )
+        .await;
         assert!(out.contains("back to the project root"), "{out}");
-        assert_eq!(std::fs::read_to_string(&lock).unwrap(), "", "nothing written into the command's fd 9");
+        assert_eq!(
+            std::fs::read_to_string(&lock).unwrap(),
+            "",
+            "nothing written into the command's fd 9"
+        );
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&scratch);
     }
@@ -4482,7 +4656,11 @@ mod tests {
         let ctx = cwd_ctx(&root, &store, &scratch, &cwd, false);
         let out = run_in(&ctx, "shopt -s extglob\nls -d !(a)").await;
         assert_eq!(out, "b\n[exit 0]", "extglob across lines");
-        let out = run_in(&ctx, "shopt -s expand_aliases\nalias hi='echo alias-ok'\nhi").await;
+        let out = run_in(
+            &ctx,
+            "shopt -s expand_aliases\nalias hi='echo alias-ok'\nhi",
+        )
+        .await;
         assert_eq!(out, "alias-ok\n[exit 0]", "alias across lines");
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&scratch);
@@ -4502,7 +4680,9 @@ mod tests {
         run_in(&ctx, "cd sub").await;
         let command = format!("sleep 30; echo listed-{}", std::process::id());
         let args = json!({ "command": command, "timeout": 0 });
-        let out = super::execute_builtin(lookup("shell").unwrap(), &args, &ctx).await.0;
+        let out = super::execute_builtin(lookup("shell").unwrap(), &args, &ctx)
+            .await
+            .0;
         assert!(out.contains("still running in the background"), "{out}");
         let listed = proc::snapshot().into_iter().find(|s| s.command == command);
         if let Some(shell) = &listed {
@@ -4545,7 +4725,10 @@ mod tests {
         assert!(out.contains("NOT run"), "{out}");
         assert!(out.contains("back to the project root"), "{out}");
         assert!(out.ends_with("[exit 1]"), "{out}");
-        assert!(!root.join("ran-here").exists(), "the command must not run in the root");
+        assert!(
+            !root.join("ran-here").exists(),
+            "the command must not run in the root"
+        );
         assert_eq!(*cwd.lock().unwrap(), None);
         assert!(run_in(&ctx, "touch ran-here").await.ends_with("[exit 0]"));
         assert!(root.join("ran-here").exists());
@@ -4569,7 +4752,11 @@ mod tests {
         let ctx = cwd_ctx(&root, &store, &scratch, &cwd, false);
         run_in(&ctx, "cd sub").await;
         assert!(cwd.lock().unwrap().is_some());
-        assert_eq!(escalated_shell_cwd_refusal(&ctx), None, "nothing swapped yet");
+        assert_eq!(
+            escalated_shell_cwd_refusal(&ctx),
+            None,
+            "nothing swapped yet"
+        );
         std::fs::remove_dir(root.join("sub")).unwrap();
         std::os::unix::fs::symlink("elsewhere", root.join("sub")).unwrap();
         let out = run_in(&ctx, "touch marker").await;
@@ -4600,11 +4787,19 @@ mod tests {
         let ctx = cwd_ctx(&root, &store, &scratch, &cwd, false).with_env_set(&set);
         let canon = std::fs::canonicalize(&root).unwrap();
         let out = run_in(&ctx, "echo ~- $OLDPWD ~+0 ~-0").await;
-        assert_eq!(out, format!("{0} {0} {0} {0}\n[exit 0]", canon.display()), "no held dir");
+        assert_eq!(
+            out,
+            format!("{0} {0} {0} {0}\n[exit 0]", canon.display()),
+            "no held dir"
+        );
         run_in(&ctx, "cd sub").await;
         let sub = canon.join("sub");
         let out = run_in(&ctx, "echo ~- $OLDPWD ~+0 ~-0").await;
-        assert_eq!(out, format!("{0} {0} {0} {0}\n[exit 0]", sub.display()), "held dir");
+        assert_eq!(
+            out,
+            format!("{0} {0} {0} {0}\n[exit 0]", sub.display()),
+            "held dir"
+        );
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&scratch);
     }
@@ -4677,7 +4872,10 @@ mod tests {
         assert!(out.contains("could not be read back"), "{out}");
         assert!(out.contains("back in the project root"), "{out}");
         assert_eq!(*cwd.lock().unwrap(), None);
-        assert!(run_in(&ctx, "true").await.ends_with("[exit 0]"), "runs from the root");
+        assert!(
+            run_in(&ctx, "true").await.ends_with("[exit 0]"),
+            "runs from the root"
+        );
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&scratch);
     }
@@ -4696,14 +4894,25 @@ mod tests {
         let cwd = crate::tools::ShellCwd::default();
         let ctx = cwd_ctx(&root, &store, &scratch, &cwd, false);
         for forged in ["relative/path", "/a\\tb"] {
-            let out = run_in(&ctx, &format!("printf '\\036JAN_CWD {forged}\\n'; trap - EXIT")).await;
+            let out = run_in(
+                &ctx,
+                &format!("printf '\\036JAN_CWD {forged}\\n'; trap - EXIT"),
+            )
+            .await;
             assert!(!out.contains("shell cwd"), "{forged}: {out}");
             assert_eq!(*cwd.lock().unwrap(), None, "{forged}");
         }
         // A file path is held as a path, never read: the next call fails to
         // enter it inside the shell, and its contents appear nowhere.
         let target = secret.to_string_lossy().into_owned();
-        let out = run_in(&ctx, &format!("printf '\\036JAN_CWD %s\\n' {}; trap - EXIT", shell_quote(&target))).await;
+        let out = run_in(
+            &ctx,
+            &format!(
+                "printf '\\036JAN_CWD %s\\n' {}; trap - EXIT",
+                shell_quote(&target)
+            ),
+        )
+        .await;
         assert!(!out.contains("TOP-SECRET"), "{out}");
         let out = run_in(&ctx, "true").await;
         assert!(out.contains("NOT run"), "{out}");
@@ -4743,13 +4952,20 @@ mod tests {
         std::fs::create_dir_all(&host_twin).unwrap();
         let cwd = crate::tools::ShellCwd::default();
         let ctx = cwd_ctx(&root, &store, &scratch, &cwd, true);
-        let make = format!("mkdir -p {0} && cd {0}", shell_quote(&host_twin.to_string_lossy()));
+        let make = format!(
+            "mkdir -p {0} && cd {0}",
+            shell_quote(&host_twin.to_string_lossy())
+        );
         let out = run_in(&ctx, &make).await;
         assert!(out.contains("exists only inside the sandbox"), "{out}");
         assert!(out.contains("back in the project root"), "{out}");
         assert_eq!(*cwd.lock().unwrap(), None);
         // The scratch is bound at its real path, so it is held.
-        let out = run_in(&ctx, &format!("cd {}", shell_quote(&scratch.to_string_lossy()))).await;
+        let out = run_in(
+            &ctx,
+            &format!("cd {}", shell_quote(&scratch.to_string_lossy())),
+        )
+        .await;
         assert!(out.contains("shell cwd is now"), "{out}");
         let _ = std::fs::remove_dir_all(&host_twin);
         let _ = std::fs::remove_dir_all(&root);
@@ -4816,7 +5032,11 @@ mod tests {
             let (rest, landed) = report.finish();
             shown.extend(rest);
             assert_eq!(shown, b"one\ntwo\x1e\n", "cut at {cut}");
-            assert_eq!(landed, CwdLanding::At(PathBuf::from("/tmp/x")), "cut at {cut}");
+            assert_eq!(
+                landed,
+                CwdLanding::At(PathBuf::from("/tmp/x")),
+                "cut at {cut}"
+            );
         }
     }
 
@@ -4832,18 +5052,28 @@ mod tests {
         let cwd = crate::tools::ShellCwd::default();
         let ctx = cwd_ctx(&root, &store, &scratch, &cwd, false);
         let args = json!({ "command": "cd sub; sleep 0.3", "timeout": 0 });
-        let out = super::execute_builtin(lookup("shell").unwrap(), &args, &ctx).await.0;
+        let out = super::execute_builtin(lookup("shell").unwrap(), &args, &ctx)
+            .await
+            .0;
         assert!(out.contains("still running in the background"), "{out}");
         let stays = format!("the shell stays in {}", root.display());
-        assert!(out.contains(&stays), "the hand-off says the cd is dropped: {out}");
+        assert!(
+            out.contains(&stays),
+            "the hand-off says the cd is dropped: {out}"
+        );
         tokio::time::sleep(std::time::Duration::from_millis(800)).await;
         assert_eq!(*cwd.lock().unwrap(), None);
         // A held directory is the one named, not the root.
         run_in(&ctx, "cd sub").await;
         let sub = std::fs::canonicalize(root.join("sub")).unwrap();
         let args = json!({ "command": "cd ..; sleep 0.3", "timeout": 0 });
-        let out = super::execute_builtin(lookup("shell").unwrap(), &args, &ctx).await.0;
-        assert!(out.contains(&format!("the shell stays in {}", sub.display())), "{out}");
+        let out = super::execute_builtin(lookup("shell").unwrap(), &args, &ctx)
+            .await
+            .0;
+        assert!(
+            out.contains(&format!("the shell stays in {}", sub.display())),
+            "{out}"
+        );
         tokio::time::sleep(std::time::Duration::from_millis(800)).await;
         assert_eq!(*cwd.lock().unwrap(), Some(sub));
         let _ = std::fs::remove_dir_all(&root);
@@ -4857,11 +5087,24 @@ mod tests {
     async fn shell_cwd_is_not_carried_without_a_holder() {
         let root = unique_root();
         std::fs::create_dir_all(root.join("sub")).unwrap();
-        let out = execute_builtin(lookup("shell").unwrap(), &json!({"command": "cd sub"}), &root).await;
+        let out = execute_builtin(
+            lookup("shell").unwrap(),
+            &json!({"command": "cd sub"}),
+            &root,
+        )
+        .await;
         assert_eq!(out, "[exit 0]");
-        let out = execute_builtin(lookup("shell").unwrap(), &json!({"command": "pwd -P"}), &root).await;
+        let out = execute_builtin(
+            lookup("shell").unwrap(),
+            &json!({"command": "pwd -P"}),
+            &root,
+        )
+        .await;
         let canonical_root = std::fs::canonicalize(&root).unwrap();
-        assert!(out.starts_with(&canonical_root.display().to_string()), "{out}");
+        assert!(
+            out.starts_with(&canonical_root.display().to_string()),
+            "{out}"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -4953,7 +5196,10 @@ mod tests {
         )
         .await
         .0;
-        assert!(quick.contains("quick") && quick.contains("[exit 0]"), "{quick}");
+        assert!(
+            quick.contains("quick") && quick.contains("[exit 0]"),
+            "{quick}"
+        );
         let command = format!("sleep 30; echo detach-{}", std::process::id());
         let started = std::time::Instant::now();
         let out = super::execute_builtin(
@@ -5028,7 +5274,10 @@ mod tests {
         while proc::output_handle(pid).is_some() && std::time::Instant::now() < deadline {
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
         }
-        assert!(proc::output_handle(pid).is_none(), "the registry let go when it ended");
+        assert!(
+            proc::output_handle(pid).is_none(),
+            "the registry let go when it ended"
+        );
         let (all, bytes) = tail.read();
         assert!(all.ends_with("late\n") && all.contains("early"), "{all:?}");
         assert_eq!(bytes, all.len() as u64);
@@ -5045,7 +5294,9 @@ mod tests {
         assert!(bash_result_backgrounded(&format!(
             "{DETACHED_PREFIX}after 5s because the user sent a message, and is still running."
         )));
-        assert!(!bash_result_backgrounded("Command exceeded quota\n[exit 1]"));
+        assert!(!bash_result_backgrounded(
+            "Command exceeded quota\n[exit 1]"
+        ));
         assert!(!bash_result_backgrounded("ok\n[exit 0]"));
     }
 
@@ -5139,13 +5390,25 @@ mod tests {
             .with_workspace_readonly(true);
         let denied = "touch: cannot touch '/w/x': Read-only file system\n[exit 1]";
         let note = sandbox_denial_note(denied, &policy, true);
-        assert!(note.contains("the workspace (/w) is read-only"), "got: {note}");
-        assert!(note.contains("writes are limited to the scratch dir"), "got: {note}");
-        assert!(!note.contains("writes are limited to the workspace"), "got: {note}");
+        assert!(
+            note.contains("the workspace (/w) is read-only"),
+            "got: {note}"
+        );
+        assert!(
+            note.contains("writes are limited to the scratch dir"),
+            "got: {note}"
+        );
+        assert!(
+            !note.contains("writes are limited to the workspace"),
+            "got: {note}"
+        );
         assert!(!note.contains("escalate"), "got: {note}");
         let bare = jail::Policy::new(Path::new("/w"), true).with_workspace_readonly(true);
         let note = sandbox_denial_note(denied, &bare, false);
-        assert!(note.contains("is read-only and nothing here is writable"), "got: {note}");
+        assert!(
+            note.contains("is read-only and nothing here is writable"),
+            "got: {note}"
+        );
     }
 
     #[test]
@@ -5311,9 +5574,21 @@ mod tests {
             &root,
         )
         .await;
-        assert!(!out.contains("START"), "front was not dropped: {}", &out[..80]);
-        assert!(out.contains("output truncated at"), "silent truncation: end of {}", &out[out.len() - 200..]);
-        assert!(out.ends_with("[exit 0]"), "exit marker not last: {}", &out[out.len() - 300..]);
+        assert!(
+            !out.contains("START"),
+            "front was not dropped: {}",
+            &out[..80]
+        );
+        assert!(
+            out.contains("output truncated at"),
+            "silent truncation: end of {}",
+            &out[out.len() - 200..]
+        );
+        assert!(
+            out.ends_with("[exit 0]"),
+            "exit marker not last: {}",
+            &out[out.len() - 300..]
+        );
         if let Some(spill) = out
             .rsplit("full output written to ")
             .next()
@@ -5336,7 +5611,13 @@ mod tests {
         let out = cap.finish(Some(2));
         let (head, last) = out.rsplit_once('\n').unwrap();
         assert_eq!(last, "[exit 2]");
-        assert!(head.rsplit_once('\n').unwrap().1.starts_with("[output truncated at"), "{head}");
+        assert!(
+            head.rsplit_once('\n')
+                .unwrap()
+                .1
+                .starts_with("[output truncated at"),
+            "{head}"
+        );
         assert!(bash_result_failed(&out));
         let _ = std::fs::remove_dir_all(&scratch);
     }
@@ -5351,13 +5632,20 @@ mod tests {
         assert_eq!(model_shell_result("[exit 0]"), "[exit 0]");
         assert_eq!(model_shell_result("[exit 3]"), "[exit 3]");
         assert_eq!(model_shell_result("\n[exit 0]"), "\n[exit 0]");
-        assert_eq!(model_shell_result("[terminated by signal]"), "[terminated by signal]");
+        assert_eq!(
+            model_shell_result("[terminated by signal]"),
+            "[terminated by signal]"
+        );
         assert_eq!(
             model_shell_result("partial\n[terminated by signal]"),
             "partial\n[terminated by signal]"
         );
         let notes = "[shell cwd is now /x: later]\n[exit 0]";
-        assert_eq!(model_shell_result(notes), notes, "notes alone are not output");
+        assert_eq!(
+            model_shell_result(notes),
+            notes,
+            "notes alone are not output"
+        );
         // Each note as its writer produces it, so a reworded one fails here.
         let policy = jail::Policy::new(Path::new("/w"), true);
         let written = [
@@ -5402,9 +5690,20 @@ mod tests {
             model_shell_result("x\n[exit 2]\n[output truncated at 10 of 99 bytes]"),
             "x\n[exit 2]\n[output truncated at 10 of 99 bytes]"
         );
-        assert_eq!(model_shell_result("echoed [exit 0]\n[exit 0]"), "echoed [exit 0]");
-        assert_eq!(model_shell_result("[exit 0]\n[exit 4]"), "[exit 0]\n[exit 4]", "the last is ours");
-        assert_eq!(model_shell_result("[exit 4]\n[exit 0]"), "[exit 4]", "the last is ours");
+        assert_eq!(
+            model_shell_result("echoed [exit 0]\n[exit 0]"),
+            "echoed [exit 0]"
+        );
+        assert_eq!(
+            model_shell_result("[exit 0]\n[exit 4]"),
+            "[exit 0]\n[exit 4]",
+            "the last is ours"
+        );
+        assert_eq!(
+            model_shell_result("[exit 4]\n[exit 0]"),
+            "[exit 4]",
+            "the last is ours"
+        );
         let handoff = "Command exceeded 5s and is still running in the background.";
         assert_eq!(model_shell_result(handoff), handoff);
         assert_eq!(model_shell_result("ERROR: missing"), "ERROR: missing");
@@ -5416,7 +5715,10 @@ mod tests {
     fn notes_are_inserted_above_the_exit_marker() {
         let mut out = "touch: x: Read-only file system\n[exit 1]".to_string();
         insert_before_exit_marker(&mut out, "\n[sandbox: limits]");
-        assert_eq!(out, "touch: x: Read-only file system\n[sandbox: limits]\n[exit 1]");
+        assert_eq!(
+            out,
+            "touch: x: Read-only file system\n[sandbox: limits]\n[exit 1]"
+        );
         let mut bare = "[terminated by signal]".to_string();
         insert_before_exit_marker(&mut bare, "\n[sandbox: limits]");
         assert_eq!(bare, "[sandbox: limits]\n[terminated by signal]");
@@ -5560,7 +5862,10 @@ mod tests {
         );
         // The package cache goes with it, in either order: an escalated
         // command (the sandbox cleared for one call) keeps the host's caches.
-        let pkg = crate::workspace::PkgCache { root: scratch.join("pkg"), cargo_config: None };
+        let pkg = crate::workspace::PkgCache {
+            root: scratch.join("pkg"),
+            cargo_config: None,
+        };
         assert!(ToolContext::new(&root, &store, &[])
             .with_pkg_cache(Some(&pkg))
             .with_sandbox(false)
@@ -5584,7 +5889,10 @@ mod tests {
     fn a_read_only_root_keeps_its_pkg_cache_with_the_sandbox_off() {
         let root = unique_root();
         let store = crate::workspace::project_store(&root);
-        let pkg = crate::workspace::PkgCache { root: root.join("pkg"), cargo_config: None };
+        let pkg = crate::workspace::PkgCache {
+            root: root.join("pkg"),
+            cargo_config: None,
+        };
         let reader = || {
             ToolContext::new(&root, &store, &[])
                 .with_sandbox(false)
@@ -5600,7 +5908,10 @@ mod tests {
             Err(_) => return, // no backend here: no shell at all
         };
         let env = env.expect("a read-only root is always confined");
-        assert!(env.vars().iter().any(|(k, v)| *k == "CARGO_HOME" && v.starts_with(&pkg.root)));
+        assert!(env
+            .vars()
+            .iter()
+            .any(|(k, v)| *k == "CARGO_HOME" && v.starts_with(&pkg.root)));
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -5649,7 +5960,10 @@ mod tests {
         assert!(!out.contains('\u{0}'), "NUL must be stripped");
         assert!(!out.contains('\u{7}'), "bell must be stripped");
         assert!(!out.contains('\u{1b}'), "escape must be stripped");
-        assert!(out.contains("abred\n"), "the whole colour sequence goes: {out:?}");
+        assert!(
+            out.contains("abred\n"),
+            "the whole colour sequence goes: {out:?}"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -5715,7 +6029,10 @@ mod tests {
         for i in 0..10 {
             std::fs::write(
                 dir.join(format!("shipped-{i:02}.md")),
-                format!("PR {} merged and released, work finished\n\nNothing left.\n", 9100 + i),
+                format!(
+                    "PR {} merged and released, work finished\n\nNothing left.\n",
+                    9100 + i
+                ),
             )
             .unwrap();
         }
@@ -5740,17 +6057,37 @@ mod tests {
         let m = run(json!({"op": "move", "name": "shipped-00", "to": "shipped/9100"})).await;
         assert_eq!(m, "Moved memory/shipped-00 to memory/shipped/9100", "{m}");
         let moved = std::fs::read_to_string(dir.join("shipped/9100.md")).unwrap();
-        assert!(moved.starts_with("---\nstatus: done\n---\nPR 9100"), "{moved}");
+        assert!(
+            moved.starts_with("---\nstatus: done\n---\nPR 9100"),
+            "{moved}"
+        );
         assert!(!dir.join("shipped-00.md").exists());
         let meta = std::fs::read_to_string(dir.join(".meta.json")).unwrap();
-        assert!(meta.contains("shipped/9100") && !meta.contains("\"shipped-00\""), "{meta}");
+        assert!(
+            meta.contains("shipped/9100") && !meta.contains("\"shipped-00\""),
+            "{meta}"
+        );
         // A move onto an existing note, or of a missing one, changes nothing.
-        assert!(run(json!({"op": "move", "name": "note-001", "to": "note-002"})).await.starts_with("ERROR"));
-        assert!(run(json!({"op": "move", "name": "nope", "to": "x"})).await.starts_with("ERROR"));
-        assert!(run(json!({"op": "move", "name": "note-001"})).await.contains("'to'"));
+        assert!(
+            run(json!({"op": "move", "name": "note-001", "to": "note-002"}))
+                .await
+                .starts_with("ERROR")
+        );
+        assert!(run(json!({"op": "move", "name": "nope", "to": "x"}))
+            .await
+            .starts_with("ERROR"));
+        assert!(run(json!({"op": "move", "name": "note-001"}))
+            .await
+            .contains("'to'"));
 
         // The harness builds the index; a note named like it is refused.
-        for bad in ["index", "subsystems/index", "MEMORY", "tui/Memory", "INDEX.md"] {
+        for bad in [
+            "index",
+            "subsystems/index",
+            "MEMORY",
+            "tui/Memory",
+            "INDEX.md",
+        ] {
             let w = run(json!({"op": "write", "name": bad, "content": "links"})).await;
             assert!(w.starts_with("ERROR") && w.contains("index"), "{bad}: {w}");
             let mv = run(json!({"op": "move", "name": "note-003", "to": bad})).await;
@@ -5759,7 +6096,10 @@ mod tests {
 
         // 2 changes so far; 28 more fit, then every mutation is refused.
         for i in 10..38 {
-            let r = run(json!({"op": "move", "name": format!("note-{i:03}"), "to": format!("area/{i:03}")})).await;
+            let r = run(
+                json!({"op": "move", "name": format!("note-{i:03}"), "to": format!("area/{i:03}")}),
+            )
+            .await;
             assert!(r.starts_with("Moved"), "{i}: {r}");
         }
         assert_eq!(budget.used(), 30);
@@ -5775,7 +6115,9 @@ mod tests {
         assert!(dir.join("note-040.md").exists() && dir.join("note-041.md").exists());
         assert_eq!(budget.refused(), 4);
         // Reads are never capped.
-        assert!(run(json!({"op": "view", "name": "shipped-01"})).await.starts_with("PR 9101"));
+        assert!(run(json!({"op": "view", "name": "shipped-01"}))
+            .await
+            .starts_with("PR 9101"));
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -5805,7 +6147,11 @@ mod tests {
         }
         // The main agent edits all three after the tidy read them.
         for name in ["a", "b", "c"] {
-            let e = run(&main, json!({"op": "edit", "name": name, "old": "Note", "new": "Edited note"})).await;
+            let e = run(
+                &main,
+                json!({"op": "edit", "name": name, "old": "Note", "new": "Edited note"}),
+            )
+            .await;
             assert!(e.starts_with("Edited"), "{e}");
         }
         for args in [
@@ -5814,21 +6160,44 @@ mod tests {
             json!({"op": "delete", "name": "c"}),
         ] {
             let r = run(&tidy, args.clone()).await;
-            assert!(r.starts_with("ERROR") && r.contains("changed") && r.contains("view"), "{args}: {r}");
+            assert!(
+                r.starts_with("ERROR") && r.contains("changed") && r.contains("view"),
+                "{args}: {r}"
+            );
         }
         for name in ["a", "b", "c"] {
             let body = std::fs::read_to_string(dir.join(format!("{name}.md"))).unwrap();
-            assert_eq!(body, format!("Edited note {name}"), "the main agent's edit survived");
+            assert_eq!(
+                body,
+                format!("Edited note {name}"),
+                "the main agent's edit survived"
+            );
         }
         assert_eq!(budget.used(), 0, "a refused change spends nothing");
         // A fresh view lets the tidy go ahead, and its own changes do not trip
         // the guard on the next op.
         run(&tidy, json!({"op": "view", "name": "a"})).await;
-        assert!(run(&tidy, json!({"op": "write", "name": "a", "content": "Merged"})).await.starts_with("Wrote"));
-        assert!(run(&tidy, json!({"op": "move", "name": "a", "to": "grp/a"})).await.starts_with("Moved"));
-        assert!(run(&tidy, json!({"op": "delete", "name": "grp/a"})).await.starts_with("Deleted"));
+        assert!(run(
+            &tidy,
+            json!({"op": "write", "name": "a", "content": "Merged"})
+        )
+        .await
+        .starts_with("Wrote"));
+        assert!(
+            run(&tidy, json!({"op": "move", "name": "a", "to": "grp/a"}))
+                .await
+                .starts_with("Moved")
+        );
+        assert!(run(&tidy, json!({"op": "delete", "name": "grp/a"}))
+            .await
+            .starts_with("Deleted"));
         // The main agent is never checked.
-        assert!(run(&main, json!({"op": "write", "name": "b", "content": "Over"})).await.starts_with("Wrote"));
+        assert!(run(
+            &main,
+            json!({"op": "write", "name": "b", "content": "Over"})
+        )
+        .await
+        .starts_with("Wrote"));
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -5851,13 +6220,26 @@ mod tests {
             json!({"op": "move", "name": "fact", "to": "moved"}),
         ] {
             let out = super::execute_builtin(memory, &args, &ctx).await.0;
-            assert!(out.starts_with("ERROR:") && out.contains("plan mode is read-only"), "{out}");
+            assert!(
+                out.starts_with("ERROR:") && out.contains("plan mode is read-only"),
+                "{out}"
+            );
             assert!(out.contains("view") && out.contains("search"), "{out}");
         }
-        assert_eq!(std::fs::read_to_string(dir.join("fact.md")).unwrap(), "A fact");
+        assert_eq!(
+            std::fs::read_to_string(dir.join("fact.md")).unwrap(),
+            "A fact"
+        );
         assert!(!dir.join("new.md").exists());
-        assert_eq!(super::execute_builtin(memory, &json!({"op": "view", "name": "fact"}), &ctx).await.0, "A fact");
-        let found = super::execute_builtin(memory, &json!({"op": "search", "query": "fact"}), &ctx).await.0;
+        assert_eq!(
+            super::execute_builtin(memory, &json!({"op": "view", "name": "fact"}), &ctx)
+                .await
+                .0,
+            "A fact"
+        );
+        let found = super::execute_builtin(memory, &json!({"op": "search", "query": "fact"}), &ctx)
+            .await
+            .0;
         assert!(found.contains("`fact`"), "{found}");
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -5881,8 +6263,12 @@ mod tests {
             let ctx = ctx.clone();
             async move { super::execute_builtin(memory, &args, &ctx).await.0 }
         };
-        let (a, b, c, d) =
-            tokio::join!(edit("A0", "A1"), edit("B0", "B1"), edit("C0", "C1"), edit("D0", "D1"));
+        let (a, b, c, d) = tokio::join!(
+            edit("A0", "A1"),
+            edit("B0", "B1"),
+            edit("C0", "C1"),
+            edit("D0", "D1")
+        );
         for r in [&a, &b, &c, &d] {
             assert!(r.starts_with("Edited"), "{r}");
         }
@@ -5895,7 +6281,10 @@ mod tests {
         let applied = [&x, &y].iter().filter(|r| r.starts_with("Edited")).count();
         assert_eq!(applied, 1, "{x} / {y}");
         let failed = if x.starts_with("Edited") { &y } else { &x };
-        assert!(failed.starts_with("ERROR") && failed.contains("not found"), "{failed}");
+        assert!(
+            failed.starts_with("ERROR") && failed.contains("not found"),
+            "{failed}"
+        );
         let body = std::fs::read_to_string(dir.join("log.md")).unwrap();
         let winner = if x.starts_with("Edited") { "X" } else { "Y" };
         assert_eq!(body, format!("Log\n\n{winner} B1 C1 D1\n"));
@@ -5925,15 +6314,24 @@ mod tests {
         let dir = store.join("memory");
         assert_eq!(std::fs::read_to_string(dir.join("a.md")).unwrap(), "Note a");
         assert_eq!(std::fs::read_to_string(dir.join("b.md")).unwrap(), "Note b");
-        assert_eq!(std::fs::read_to_string(dir.join("grp/c.md")).unwrap(), "Note c");
+        assert_eq!(
+            std::fs::read_to_string(dir.join("grp/c.md")).unwrap(),
+            "Note c"
+        );
         let index = std::fs::read_to_string(store.join(crate::memory::INDEX_FILE)).unwrap();
-        assert!(index.contains("`a`") && index.contains("`b`") && index.contains("`grp/`"), "{index}");
+        assert!(
+            index.contains("`a`") && index.contains("`b`") && index.contains("`grp/`"),
+            "{index}"
+        );
 
         let (m, d) = tokio::join!(
             run(json!({"op": "move", "name": "a", "to": "grp/a"})),
             run(json!({"op": "delete", "name": "b"})),
         );
-        assert!(m.starts_with("Moved") && d.starts_with("Deleted"), "{m} / {d}");
+        assert!(
+            m.starts_with("Moved") && d.starts_with("Deleted"),
+            "{m} / {d}"
+        );
         let (w, e) = tokio::join!(
             run(json!({"op": "write", "name": "grp/c", "content": "Rewritten c"})),
             run(json!({"op": "edit", "name": "grp/c", "old": "Note", "new": "Edited"})),
@@ -5967,9 +6365,19 @@ mod tests {
             let memory = lookup("memory").unwrap();
             super::execute_builtin(memory, &args, ctx).await.0
         }
-        assert_eq!(run(&tidy, json!({"op": "view", "name": "tui"})).await, "TUI overview");
-        assert_eq!(run(&tidy, json!({"op": "view", "name": "tui/"})).await, "- `tui/scroll` - Scroll fix");
-        let e = run(&main, json!({"op": "edit", "name": "tui", "old": "overview", "new": "overview, edited"})).await;
+        assert_eq!(
+            run(&tidy, json!({"op": "view", "name": "tui"})).await,
+            "TUI overview"
+        );
+        assert_eq!(
+            run(&tidy, json!({"op": "view", "name": "tui/"})).await,
+            "- `tui/scroll` - Scroll fix"
+        );
+        let e = run(
+            &main,
+            json!({"op": "edit", "name": "tui", "old": "overview", "new": "overview, edited"}),
+        )
+        .await;
         assert!(e.starts_with("Edited"), "{e}");
         for args in [
             json!({"op": "write", "name": "tui", "content": "Stale merge"}),
@@ -5977,14 +6385,25 @@ mod tests {
             json!({"op": "delete", "name": "tui"}),
         ] {
             let r = run(&tidy, args.clone()).await;
-            assert!(r.starts_with("ERROR") && r.contains("changed"), "{args}: {r}");
+            assert!(
+                r.starts_with("ERROR") && r.contains("changed"),
+                "{args}: {r}"
+            );
         }
-        assert_eq!(std::fs::read_to_string(dir.join("tui.md")).unwrap(), "TUI overview, edited");
+        assert_eq!(
+            std::fs::read_to_string(dir.join("tui.md")).unwrap(),
+            "TUI overview, edited"
+        );
         assert_eq!(budget.used(), 0);
         // Viewed again, the tidy may change it.
         run(&tidy, json!({"op": "view", "name": "tui"})).await;
-        assert!(run(&tidy, json!({"op": "delete", "name": "tui"})).await.starts_with("Deleted"));
-        assert!(dir.join("tui/scroll.md").exists(), "the folder is untouched");
+        assert!(run(&tidy, json!({"op": "delete", "name": "tui"}))
+            .await
+            .starts_with("Deleted"));
+        assert!(
+            dir.join("tui/scroll.md").exists(),
+            "the folder is untouched"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -6007,9 +6426,17 @@ mod tests {
             super::execute_builtin(memory, &args, ctx).await.0
         }
         run(&tidy, json!({"op": "view", "name": "log"})).await;
-        let e = run(&main, json!({"op": "edit", "name": "log", "old": "A\n", "new": "A\nB\n"})).await;
+        let e = run(
+            &main,
+            json!({"op": "edit", "name": "log", "old": "A\n", "new": "A\nB\n"}),
+        )
+        .await;
         assert!(e.starts_with("Edited"), "{e}");
-        let e = run(&tidy, json!({"op": "edit", "name": "log", "old": "A\n", "new": "A2\n"})).await;
+        let e = run(
+            &tidy,
+            json!({"op": "edit", "name": "log", "old": "A\n", "new": "A2\n"}),
+        )
+        .await;
         assert!(e.starts_with("Edited"), "{e}");
         for args in [
             json!({"op": "delete", "name": "log"}),
@@ -6017,13 +6444,25 @@ mod tests {
             json!({"op": "move", "name": "log", "to": "old-log"}),
         ] {
             let r = run(&tidy, args.clone()).await;
-            assert!(r.starts_with("ERROR") && r.contains("changed"), "{args}: {r}");
+            assert!(
+                r.starts_with("ERROR") && r.contains("changed"),
+                "{args}: {r}"
+            );
         }
-        assert_eq!(std::fs::read_to_string(dir.join("log.md")).unwrap(), "Log\n\nA2\nB\n");
+        assert_eq!(
+            std::fs::read_to_string(dir.join("log.md")).unwrap(),
+            "Log\n\nA2\nB\n"
+        );
         // A tidy that was up to date when it edited stays up to date.
         run(&tidy, json!({"op": "view", "name": "log"})).await;
-        run(&tidy, json!({"op": "edit", "name": "log", "old": "A2", "new": "A3"})).await;
-        assert!(run(&tidy, json!({"op": "delete", "name": "log"})).await.starts_with("Deleted"));
+        run(
+            &tidy,
+            json!({"op": "edit", "name": "log", "old": "A2", "new": "A3"}),
+        )
+        .await;
+        assert!(run(&tidy, json!({"op": "delete", "name": "log"}))
+            .await
+            .starts_with("Deleted"));
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -6033,10 +6472,20 @@ mod tests {
         let root = unique_root();
         let memory = lookup("memory").unwrap();
         for i in 0..40 {
-            let w = execute_builtin(memory, &json!({"op": "write", "name": format!("n{i}"), "content": "x"}), &root).await;
+            let w = execute_builtin(
+                memory,
+                &json!({"op": "write", "name": format!("n{i}"), "content": "x"}),
+                &root,
+            )
+            .await;
             assert!(w.starts_with("Wrote"), "{w}");
         }
-        let m = execute_builtin(memory, &json!({"op": "move", "name": "n1", "to": "grp/n1"}), &root).await;
+        let m = execute_builtin(
+            memory,
+            &json!({"op": "move", "name": "n1", "to": "grp/n1"}),
+            &root,
+        )
+        .await;
         assert!(m.starts_with("Moved"), "{m}");
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -6049,7 +6498,9 @@ mod tests {
             let root = root.clone();
             async move { execute_builtin(memory, &args, &root).await }
         };
-        let w = run(json!({"op": "write", "name": "drift", "title": "Drift", "content": "553 behind"})).await;
+        let w =
+            run(json!({"op": "write", "name": "drift", "title": "Drift", "content": "553 behind"}))
+                .await;
         assert!(w.starts_with("Wrote"), "unexpected: {w}");
         // Landed at the canonical workspace path, title first.
         assert_eq!(
@@ -6057,15 +6508,36 @@ mod tests {
                 .unwrap(),
             "Drift\n\n553 behind"
         );
-        assert_eq!(run(json!({"op": "view", "name": "drift"})).await, "Drift\n\n553 behind");
-        assert!(run(json!({"op": "view"})).await.contains("- `drift` - Drift"));
-        assert!(run(json!({"op": "search", "query": "553"})).await.contains("`drift`"));
-        assert!(run(json!({"op": "edit", "name": "drift", "old": "553", "new": "554"})).await.starts_with("Edited"));
-        assert!(run(json!({"op": "view", "name": "drift"})).await.ends_with("554 behind"));
-        assert!(run(json!({"op": "delete", "name": "drift"})).await.starts_with("Deleted"));
-        assert!(run(json!({"op": "view", "name": "drift"})).await.starts_with("ERROR"));
-        assert!(run(json!({"op": "write", "name": "x"})).await.contains("'content'"));
-        assert!(run(json!({"op": "rename"})).await.contains("unknown memory op"));
+        assert_eq!(
+            run(json!({"op": "view", "name": "drift"})).await,
+            "Drift\n\n553 behind"
+        );
+        assert!(run(json!({"op": "view"}))
+            .await
+            .contains("- `drift` - Drift"));
+        assert!(run(json!({"op": "search", "query": "553"}))
+            .await
+            .contains("`drift`"));
+        assert!(
+            run(json!({"op": "edit", "name": "drift", "old": "553", "new": "554"}))
+                .await
+                .starts_with("Edited")
+        );
+        assert!(run(json!({"op": "view", "name": "drift"}))
+            .await
+            .ends_with("554 behind"));
+        assert!(run(json!({"op": "delete", "name": "drift"}))
+            .await
+            .starts_with("Deleted"));
+        assert!(run(json!({"op": "view", "name": "drift"}))
+            .await
+            .starts_with("ERROR"));
+        assert!(run(json!({"op": "write", "name": "x"}))
+            .await
+            .contains("'content'"));
+        assert!(run(json!({"op": "rename"}))
+            .await
+            .contains("unknown memory op"));
         assert!(run(json!({"op": "rename"})).await.contains("move"));
         assert!(run(json!({})).await.contains("'op'"));
         let _ = std::fs::remove_dir_all(&root);
@@ -6109,7 +6581,11 @@ mod tests {
         let ctx = ToolContext::new(&root, &store, &[]).with_skill_user_root(Some(&home));
         let write = |args: serde_json::Value| {
             let ctx = ctx.clone();
-            async move { super::execute_builtin(lookup("skill_write").unwrap(), &args, &ctx).await.0 }
+            async move {
+                super::execute_builtin(lookup("skill_write").unwrap(), &args, &ctx)
+                    .await
+                    .0
+            }
         };
 
         // No scope: the project store, as before.
@@ -6174,7 +6650,10 @@ mod tests {
         struct Fixed;
         impl crate::tools::SkillProvider for Fixed {
             fn catalog(&self) -> Vec<(String, String)> {
-                vec![("p:one".into(), "first".into()), ("two".into(), String::new())]
+                vec![
+                    ("p:one".into(), "first".into()),
+                    ("two".into(), String::new()),
+                ]
             }
             fn read(&self, name: &str) -> Result<String, String> {
                 (name == "p:one")
@@ -6402,7 +6881,8 @@ mod tests {
         let link = root.join("innocent.html");
         std::os::unix::fs::symlink(&secret, &link).unwrap();
 
-        let (out, images) = screenshot(&json!({"path": "innocent.html"}), &root, None, &[], None).await;
+        let (out, images) =
+            screenshot(&json!({"path": "innocent.html"}), &root, None, &[], None).await;
         assert!(out.contains("symlink"), "{out}");
         assert!(images.is_none());
         let _ = std::fs::remove_dir_all(&root);
@@ -6432,13 +6912,23 @@ mod tests {
             (out_page, vec![]),
             (out_page, vec![outside.clone()]),
         ] {
-            let (out, _) =
-                screenshot(&json!({"path": path}), &root, None, &read_roots, Some(&backend)).await;
+            let (out, _) = screenshot(
+                &json!({"path": path}),
+                &root,
+                None,
+                &read_roots,
+                Some(&backend),
+            )
+            .await;
             assert!(!out.starts_with("ERROR"), "{out}");
         }
         assert_eq!(
             *seen.lock().unwrap(),
-            [PageScope::Directory, PageScope::FileOnly, PageScope::Directory]
+            [
+                PageScope::Directory,
+                PageScope::FileOnly,
+                PageScope::Directory
+            ]
         );
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&outside);

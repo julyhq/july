@@ -277,11 +277,16 @@ impl std::fmt::Debug for ToolContext<'_> {
             .field("hook_sink", &self.hook_sink.is_some())
             .field("shell_done_sink", &self.shell_done_sink.is_some())
             .field("detach_signal", &self.detach_signal.is_some())
-            .field("shell_cwd", &self.shell_cwd.as_ref().map(|c| c.lock().unwrap().clone()))
+            .field(
+                "shell_cwd",
+                &self.shell_cwd.as_ref().map(|c| c.lock().unwrap().clone()),
+            )
             // The config can hold an API key, so only the backend id is shown.
             .field(
                 "web_search",
-                &self.web_search.map(|c| c.provider.as_deref().unwrap_or("default")),
+                &self
+                    .web_search
+                    .map(|c| c.provider.as_deref().unwrap_or("default")),
             )
             .finish()
     }
@@ -402,9 +407,9 @@ pub type ScreenshotBackend = std::sync::Arc<
             u64,
             f64,
             crate::screenshot_pages::PageScope,
-        ) -> std::pin::Pin<
-            Box<dyn std::future::Future<Output = Result<Vec<u8>, String>> + Send>,
-        > + Send
+        )
+            -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Vec<u8>, String>> + Send>>
+        + Send
         + Sync,
 >;
 
@@ -821,9 +826,7 @@ pub const BUILTIN_TOOLS: &[BuiltinTool] = &[
 pub fn is_workspace_tool(name: &str) -> bool {
     matches!(
         name,
-        MEMORY_TOOL | "skill_list"
-            | "skill_read"
-            | "skill_write"
+        MEMORY_TOOL | "skill_list" | "skill_read" | "skill_write"
     )
 }
 
@@ -956,23 +959,45 @@ mod tests {
     /// already matches `memory`, or never named memory, does not.
     #[test]
     fn old_memory_tool_names_map_to_memory_and_are_reported() {
-        for old in ["memory_write", "memory_read", "memory_list", "Memory_Write", "memory_*", " memory_read "] {
+        for old in [
+            "memory_write",
+            "memory_read",
+            "memory_list",
+            "Memory_Write",
+            "memory_*",
+            " memory_read ",
+        ] {
             assert!(names_legacy_memory(old), "{old}");
             let notice = renamed_tool_notice(old, "[tools] deny").expect("flagged");
-            assert!(notice.contains(&format!("[tools] deny names `{}`", old.trim())), "{notice}");
+            assert!(
+                notice.contains(&format!("[tools] deny names `{}`", old.trim())),
+                "{notice}"
+            );
             assert!(notice.contains("`memory`"), "{notice}");
         }
         // A broad glob that caught an old name keeps covering memory, and says so.
         for broad in ["*write*", "*_read", "*_LIST"] {
             assert!(names_legacy_memory(broad), "{broad}");
             let notice = renamed_tool_notice(broad, "[tools] deny").expect("flagged");
-            assert!(notice.contains(&format!("`{broad}`, which matched")), "{notice}");
+            assert!(
+                notice.contains(&format!("`{broad}`, which matched")),
+                "{notice}"
+            );
         }
-        for other in ["memory", "memory*", "*", "skill_write", "mcp__x__memory_write", "read"] {
+        for other in [
+            "memory",
+            "memory*",
+            "*",
+            "skill_write",
+            "mcp__x__memory_write",
+            "read",
+        ] {
             assert!(!names_legacy_memory(other), "{other}");
             assert!(renamed_tool_notice(other, "x").is_none(), "{other}");
         }
-        assert!(renamed_tool_notice("bash", "x").expect("shell").contains("now `shell`"));
+        assert!(renamed_tool_notice("bash", "x")
+            .expect("shell")
+            .contains("now `shell`"));
     }
 
     #[test]

@@ -131,7 +131,9 @@ fn is_https(url: &str) -> bool {
 /// well formed, and ids and versions must be unique.
 pub fn parse(bytes: &[u8]) -> Result<CuratedIndex> {
     if bytes.len() > MAX_INDEX_BYTES {
-        return Err(Error::TooLarge(format!("the index is larger than {MAX_INDEX_BYTES} bytes")));
+        return Err(Error::TooLarge(format!(
+            "the index is larger than {MAX_INDEX_BYTES} bytes"
+        )));
     }
     let schema = serde_json::from_slice::<serde_json::Value>(bytes)
         .map_err(|e| Error::Invalid(format!("the index is not JSON: {e}")))?
@@ -146,7 +148,11 @@ pub fn parse(bytes: &[u8]) -> Result<CuratedIndex> {
     let index: CuratedIndex = serde_json::from_slice(bytes)
         .map_err(|e| Error::Invalid(format!("the index is malformed: {e}")))?;
     let bad = |what: String| Err(Error::Invalid(format!("the index lists {what}")));
-    if index.next_public_key.as_deref().is_some_and(|k| !is_public_key(k)) {
+    if index
+        .next_public_key
+        .as_deref()
+        .is_some_and(|k| !is_public_key(k))
+    {
         return bad("a nextPublicKey that is not a base64 ed25519 key".into());
     }
     let mut ids = BTreeSet::new();
@@ -155,7 +161,10 @@ pub fn parse(bytes: &[u8]) -> Result<CuratedIndex> {
             return bad(format!("an invalid extension id '{}'", ext.id));
         }
         if is_reserved_id(&ext.id) {
-            return bad(format!("'{}', an id reserved for Jan's built-in extensions", ext.id));
+            return bad(format!(
+                "'{}', an id reserved for Jan's built-in extensions",
+                ext.id
+            ));
         }
         if !ids.insert(ext.id.as_str()) {
             return bad(format!("{} twice", ext.id));
@@ -210,7 +219,8 @@ const MAX_CLOCK_SKEW_SECS: i64 = 24 * 60 * 60;
 /// have passed at `now`. Returns whether `generatedAt` is newer than
 /// `last`, so the caller records it.
 pub fn check_freshness(index: &CuratedIndex, last: Option<&str>, now: u64) -> Result<bool> {
-    let generated = parse_rfc3339(&index.generated_at).ok_or(SignatureError::BadTimestamp("generatedAt"))?;
+    let generated =
+        parse_rfc3339(&index.generated_at).ok_or(SignatureError::BadTimestamp("generatedAt"))?;
     let now = i64::try_from(now).unwrap_or(i64::MAX);
     if generated > (now.saturating_add(MAX_CLOCK_SKEW_SECS), 0) {
         return Err(SignatureError::FromTheFuture(index.generated_at.clone()).into());
@@ -298,7 +308,12 @@ pub fn client() -> Result<reqwest::Client> {
 
 /// GETs `url` with `client`, failing on a non-2xx status, after `timeout`,
 /// or once the body passes `cap` bytes (counted as it arrives).
-pub async fn get_capped(client: &reqwest::Client, url: &str, cap: usize, timeout: Duration) -> Result<Vec<u8>> {
+pub async fn get_capped(
+    client: &reqwest::Client,
+    url: &str,
+    cap: usize,
+    timeout: Duration,
+) -> Result<Vec<u8>> {
     let work = async {
         let mut response = client
             .get(url)
@@ -306,7 +321,10 @@ pub async fn get_capped(client: &reqwest::Client, url: &str, cap: usize, timeout
             .await
             .map_err(|e| Error::Network(format!("cannot fetch {url}: {e}")))?;
         if !response.status().is_success() {
-            return Err(Error::Network(format!("{url} answered {}", response.status())));
+            return Err(Error::Network(format!(
+                "{url} answered {}",
+                response.status()
+            )));
         }
         if response.content_length().is_some_and(|n| n > cap as u64) {
             return Err(Error::TooLarge(format!("{url} is larger than {cap} bytes")));
@@ -370,14 +388,22 @@ pub fn verify_and_parse(
 /// Fetches the index at `url` (https only, 2 MiB, 15 s) and, for a source
 /// with a pinned `public_key`, its `<url>.sig` with the same client
 /// (1 KiB, 15 s), and checks it with [`verify_and_parse`].
-pub async fn fetch_index(client: &reqwest::Client, url: &str, public_key: Option<&str>) -> Result<FetchedIndex> {
+pub async fn fetch_index(
+    client: &reqwest::Client,
+    url: &str,
+    public_key: Option<&str>,
+) -> Result<FetchedIndex> {
     let url = crate::sources::https_url(url)?;
     fetch_index_at(client, &url, public_key).await
 }
 
 /// [`fetch_index`] without the https check, so tests can serve an index
 /// and its signature from a local plain-http listener.
-pub async fn fetch_index_at(client: &reqwest::Client, url: &Url, public_key: Option<&str>) -> Result<FetchedIndex> {
+pub async fn fetch_index_at(
+    client: &reqwest::Client,
+    url: &Url,
+    public_key: Option<&str>,
+) -> Result<FetchedIndex> {
     let bytes = get_capped(client, url.as_str(), MAX_INDEX_BYTES, INDEX_TIMEOUT).await?;
     let signature = match public_key {
         Some(_) => {
@@ -393,7 +419,10 @@ pub async fn fetch_index_at(client: &reqwest::Client, url: &Url, public_key: Opt
 /// 50 MiB) and checks it against the pinned SRI.
 pub async fn download_tarball(client: &reqwest::Client, version: &IndexVersion) -> Result<Vec<u8>> {
     if !is_https(&version.tarball) {
-        return Err(Error::Invalid(format!("{} is not an https URL", version.tarball)));
+        return Err(Error::Invalid(format!(
+            "{} is not an https URL",
+            version.tarball
+        )));
     }
     // Checked here as well as in `parse`: the redirect policy only sees hops,
     // never the first URL.
@@ -472,7 +501,9 @@ mod tests {
         assert_eq!(index.extensions[0].versions.len(), 2);
         assert_eq!(
             index.extensions[0].versions[0].engines,
-            Some(IndexEngines { jan: ">=0.8.0".into() })
+            Some(IndexEngines {
+                jan: ">=0.8.0".into()
+            })
         );
         // Serializes back to the same shape.
         assert_eq!(serde_json::to_value(&index).unwrap(), sample());
@@ -492,7 +523,12 @@ mod tests {
 
     #[test]
     fn rejects_a_non_https_tarball() {
-        for url in ["http://cdn.example.com/x.tgz", "file:///x.tgz", "https://u:p@cdn.example.com/x.tgz", "x.tgz"] {
+        for url in [
+            "http://cdn.example.com/x.tgz",
+            "file:///x.tgz",
+            "https://u:p@cdn.example.com/x.tgz",
+            "x.tgz",
+        ] {
             let mut v = sample();
             v["extensions"][0]["versions"][0]["tarball"] = json!(url);
             assert!(parse_value(&v).is_err(), "{url}");
@@ -519,13 +555,20 @@ mod tests {
         let mut index = parse_value(&sample()).unwrap();
         let mut version = index.extensions.remove(0).versions.remove(0);
         version.tarball = "https://127.0.0.1:9/x.tgz".into();
-        let err = download_tarball(&client().unwrap(), &version).await.unwrap_err();
+        let err = download_tarball(&client().unwrap(), &version)
+            .await
+            .unwrap_err();
         assert!(matches!(err, Error::Invalid(_)), "{err}");
     }
 
     #[test]
     fn rejects_a_bad_sri() {
-        for sri in ["sha1-abc", "sha512-", "sha512-%%%", "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="] {
+        for sri in [
+            "sha1-abc",
+            "sha512-",
+            "sha512-%%%",
+            "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+        ] {
             let mut v = sample();
             v["extensions"][0]["versions"][0]["integrity"] = json!(sri);
             assert!(parse_value(&v).is_err(), "{sri}");
@@ -542,7 +585,10 @@ mod tests {
             ("/extensions/0/versions/1/version", json!("0.1.0")),
             ("/extensions/0/versions/0/apiVersion", json!(">=0.1.0")),
             ("/extensions/0/versions/0/permissions", json!(["fs:write"])),
-            ("/extensions/0/versions/0/permissions", json!(["tools", "tools"])),
+            (
+                "/extensions/0/versions/0/permissions",
+                json!(["tools", "tools"]),
+            ),
             ("/extensions/0/extra", json!(1)),
         ];
         for (pointer, value) in cases {
@@ -559,23 +605,46 @@ mod tests {
 
     #[test]
     fn rejects_an_oversized_index() {
-        assert!(matches!(parse(&vec![b' '; MAX_INDEX_BYTES + 1]), Err(Error::TooLarge(_))));
+        assert!(matches!(
+            parse(&vec![b' '; MAX_INDEX_BYTES + 1]),
+            Err(Error::TooLarge(_))
+        ));
     }
 
     #[test]
     fn resolve_picks_the_exact_version() {
         let index = parse_value(&sample()).unwrap();
-        assert_eq!(resolve(&index, "acme.hello", "0.2.0").unwrap().permissions, vec!["ui:notify", "tools"]);
-        assert_eq!(resolve(&index, "acme.hello", "0.1.0").unwrap().version, "0.1.0");
-        assert!(matches!(resolve(&index, "acme.hello", "0.2"), Err(Error::NotFound(_))));
-        assert!(matches!(resolve(&index, "acme.hello", "^0.1.0"), Err(Error::NotFound(_))));
-        assert!(matches!(resolve(&index, "acme.other", "0.1.0"), Err(Error::NotFound(_))));
+        assert_eq!(
+            resolve(&index, "acme.hello", "0.2.0").unwrap().permissions,
+            vec!["ui:notify", "tools"]
+        );
+        assert_eq!(
+            resolve(&index, "acme.hello", "0.1.0").unwrap().version,
+            "0.1.0"
+        );
+        assert!(matches!(
+            resolve(&index, "acme.hello", "0.2"),
+            Err(Error::NotFound(_))
+        ));
+        assert!(matches!(
+            resolve(&index, "acme.hello", "^0.1.0"),
+            Err(Error::NotFound(_))
+        ));
+        assert!(matches!(
+            resolve(&index, "acme.other", "0.1.0"),
+            Err(Error::NotFound(_))
+        ));
     }
 
     #[tokio::test]
     async fn fetch_refuses_plain_http() {
         let client = document_client().unwrap();
-        for key in [None, Some(signature::tests::public_key(&signature::tests::signing_key(7)))] {
+        for key in [
+            None,
+            Some(signature::tests::public_key(
+                &signature::tests::signing_key(7),
+            )),
+        ] {
             let err = fetch_index(&client, "http://127.0.0.1:9/index.json", key.as_deref())
                 .await
                 .unwrap_err();

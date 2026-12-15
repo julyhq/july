@@ -25,9 +25,9 @@ use serde_json::Value;
 use tokio::process::Command;
 
 use crate::core::app::commands::resolve_jan_data_folder;
+use crate::core::mcp::identity;
 use crate::core::mcp::models::McpSettings;
 use crate::core::mcp::models::{extract_active_status, extract_command_args, McpServerConfig};
-use crate::core::mcp::identity;
 use crate::core::mcp::oauth;
 use crate::core::state::{RunningServiceEnum, SharedMcpServers};
 
@@ -76,8 +76,10 @@ fn write_config(data_folder: &std::path::Path, cfg: &Value) -> Result<(), String
         serde_json::json!({})
     };
     let obj = doc.as_object_mut().ok_or("mcp_config is not an object")?;
-    obj.entry("mcpServers").or_insert_with(|| serde_json::json!({}));
-    obj.entry("mcpSettings").or_insert_with(|| serde_json::json!({}));
+    obj.entry("mcpServers")
+        .or_insert_with(|| serde_json::json!({}));
+    obj.entry("mcpSettings")
+        .or_insert_with(|| serde_json::json!({}));
 
     let body = serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())?;
     // A machine where the desktop app never ran has no data folder yet, and this
@@ -188,10 +190,7 @@ pub fn validate_config(config: &Value) -> Result<(), String> {
     let obj = config
         .as_object()
         .ok_or_else(|| "server config must be a JSON object".to_string())?;
-    let transport = obj
-        .get("type")
-        .and_then(Value::as_str)
-        .unwrap_or("stdio");
+    let transport = obj.get("type").and_then(Value::as_str).unwrap_or("stdio");
     match transport {
         "http" | "sse" => {
             if obj.get("url").and_then(Value::as_str).is_none() {
@@ -375,7 +374,10 @@ pub fn parse_pairs(s: &str, what: &str) -> Result<serde_json::Map<String, Value>
 pub enum ConnectError {
     /// The server advertises OAuth and there are no usable credentials for it.
     /// `/mcp` turns this into an `Authenticate` action.
-    NeedsAuth { server: String, detail: String },
+    NeedsAuth {
+        server: String,
+        detail: String,
+    },
     Failed(String),
 }
 
@@ -670,9 +672,7 @@ fn client_info() -> ClientInfo {
 /// Build a reqwest client that sends the configured `headers` on every request
 /// (http auth). Non-string header names/values are skipped. Uses `reqwest13`
 /// because rmcp's streamable-http transport is implemented for reqwest 0.13.
-fn http_client(
-    headers: &serde_json::Map<String, Value>,
-) -> Result<reqwest13::Client, String> {
+fn http_client(headers: &serde_json::Map<String, Value>) -> Result<reqwest13::Client, String> {
     let mut map = reqwest13::header::HeaderMap::new();
     for (key, value) in headers.iter() {
         if let Some(v) = value.as_str() {
@@ -783,7 +783,10 @@ pub async fn describe(name: &str, servers: &SharedMcpServers) -> Option<ServerDe
             format!("{command} {}", args.join(" "))
         }
     } else {
-        cfg.get("url").and_then(Value::as_str).unwrap_or("").to_string()
+        cfg.get("url")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string()
     };
 
     // The lock is held only for the cached `initialize` response; nothing here
@@ -1128,27 +1131,21 @@ mod tests {
         // Missing command.
         assert!(upsert_server_in(folder, "x", &serde_json::json!({ "args": [] })).is_err());
         // Missing args.
-        assert!(
-            upsert_server_in(folder, "x", &serde_json::json!({ "command": "npx" })).is_err()
-        );
+        assert!(upsert_server_in(folder, "x", &serde_json::json!({ "command": "npx" })).is_err());
         // Unknown transport.
-        assert!(
-            upsert_server_in(
-                folder,
-                "x",
-                &serde_json::json!({ "type": "bogus", "url": "http://x" })
-            )
-            .is_err()
-        );
+        assert!(upsert_server_in(
+            folder,
+            "x",
+            &serde_json::json!({ "type": "bogus", "url": "http://x" })
+        )
+        .is_err());
         // Desktop-only browser bridge.
-        assert!(
-            upsert_server_in(
-                folder,
-                BROWSER_MCP_NAME,
-                &serde_json::json!({ "command": "npx", "args": [] })
-            )
-            .is_err()
-        );
+        assert!(upsert_server_in(
+            folder,
+            BROWSER_MCP_NAME,
+            &serde_json::json!({ "command": "npx", "args": [] })
+        )
+        .is_err());
     }
 
     #[test]
@@ -1257,7 +1254,10 @@ mod tests {
     #[test]
     fn gateway_credentials_are_scrubbed_and_a_desktop_providers_key_is_not() {
         // No explicit provider, no telemetry: only Jan's own gateway variables.
-        assert_eq!(credential_vars(None, false), ["JAN_API_KEY", "JAN_CUSTOM_HEADERS"]);
+        assert_eq!(
+            credential_vars(None, false),
+            ["JAN_API_KEY", "JAN_CUSTOM_HEADERS"]
+        );
 
         // A launcher's session: the named provider's key and, while Jan
         // exports, its collector headers too.
@@ -1274,7 +1274,9 @@ mod tests {
             assert!(launched.iter().any(|n| n == name), "{name} in {launched:?}");
         }
         // Keys servers read for themselves stay.
-        assert!(!launched.iter().any(|n| n == "OPENAI_API_KEY" || n == "GITHUB_TOKEN"));
+        assert!(!launched
+            .iter()
+            .any(|n| n == "OPENAI_API_KEY" || n == "GITHUB_TOKEN"));
 
         // Telemetry off: the OTLP headers are the user's, for a server that
         // exports to its own collector.
@@ -1304,7 +1306,11 @@ mod tests {
             })
             .collect();
         assert_eq!(envs.get("JAN_API_KEY"), Some(&None), "removed");
-        assert_eq!(envs.get("OTEL_EXPORTER_OTLP_HEADERS"), Some(&None), "removed");
+        assert_eq!(
+            envs.get("OTEL_EXPORTER_OTLP_HEADERS"),
+            Some(&None),
+            "removed"
+        );
         assert_eq!(
             envs.get("TOKAMAK_API_KEY"),
             Some(&Some("the-servers-own".to_string())),
@@ -1331,8 +1337,14 @@ mod tests {
             .expect("spawn env");
         let env = String::from_utf8_lossy(&out.stdout);
         assert!(!env.lines().any(|l| l.starts_with("HOME=")), "{env}");
-        assert!(env.lines().any(|l| l == "JAN_TEST_SERVER_OWN=kept"), "{env}");
-        assert!(env.lines().any(|l| l.starts_with("PATH=")), "the rest is inherited");
+        assert!(
+            env.lines().any(|l| l == "JAN_TEST_SERVER_OWN=kept"),
+            "{env}"
+        );
+        assert!(
+            env.lines().any(|l| l.starts_with("PATH=")),
+            "the rest is inherited"
+        );
     }
 
     #[test]

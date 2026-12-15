@@ -29,12 +29,11 @@ use agent_client_protocol::schema::v1::{
     AgentCapabilities, AuthMethod, AuthMethodTerminal, AuthenticateRequest, AuthenticateResponse,
     CancelNotification, ContentBlock, ContentChunk, EmbeddedResourceResource, Implementation,
     InitializeRequest, InitializeResponse, LoadSessionRequest, LoadSessionResponse, McpServer,
-    NewSessionRequest, NewSessionResponse, PermissionOption, PermissionOptionKind, Plan,
-    PlanEntry, PlanEntryPriority, PlanEntryStatus, PromptCapabilities, PromptRequest,
-    PromptResponse, RequestPermissionOutcome, RequestPermissionRequest,
-    SessionId, SessionNotification, SessionUpdate, StopReason, ToolCall, ToolCallContent,
-    ToolCallLocation, ToolCallStatus, ToolCallUpdate, ToolCallUpdateFields, ToolKind,
-    UsageUpdate,
+    NewSessionRequest, NewSessionResponse, PermissionOption, PermissionOptionKind, Plan, PlanEntry,
+    PlanEntryPriority, PlanEntryStatus, PromptCapabilities, PromptRequest, PromptResponse,
+    RequestPermissionOutcome, RequestPermissionRequest, SessionId, SessionNotification,
+    SessionUpdate, StopReason, ToolCall, ToolCallContent, ToolCallLocation, ToolCallStatus,
+    ToolCallUpdate, ToolCallUpdateFields, ToolKind, UsageUpdate,
 };
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::{Agent, Client, ConnectionTo, Error, Responder, Stdio};
@@ -45,9 +44,9 @@ use tokio_util::sync::CancellationToken;
 
 use super::providers::ProviderOverrides;
 use super::{
-    adopt_turn_history, agent_dir_for, cli_save_thread, find_resume_thread,
-    fold_interrupted_tools, is_user_turn, load_thread_record, prepare_agent_session,
-    thread_message_text, AgentSession, ResumeTarget, SessionFlags,
+    adopt_turn_history, agent_dir_for, cli_save_thread, find_resume_thread, fold_interrupted_tools,
+    is_user_turn, load_thread_record, prepare_agent_session, thread_message_text, AgentSession,
+    ResumeTarget, SessionFlags,
 };
 use crate::core::agent::events::StreamEvent;
 use crate::core::agent::r#loop::{run_orchestration_steered, settle_permission};
@@ -127,24 +126,28 @@ pub async fn serve() -> Result<(), String> {
             agent_client_protocol::on_receive_request!(),
         )
         .on_receive_request(
-            async move |_req: AuthenticateRequest, responder: Responder<AuthenticateResponse>, cx: ConnectionTo<Client>| {
-                cx.spawn(async move {
-                    responder.respond_with_result(authenticate().await)
-                })
+            async move |_req: AuthenticateRequest,
+                        responder: Responder<AuthenticateResponse>,
+                        cx: ConnectionTo<Client>| {
+                cx.spawn(async move { responder.respond_with_result(authenticate().await) })
             },
             agent_client_protocol::on_receive_request!(),
         )
         .on_receive_request(
-            async move |req: NewSessionRequest, responder: Responder<NewSessionResponse>, cx: ConnectionTo<Client>| {
+            async move |req: NewSessionRequest,
+                        responder: Responder<NewSessionResponse>,
+                        cx: ConnectionTo<Client>| {
                 let sessions = Arc::clone(&s_new);
-                cx.spawn(async move {
-                    responder.respond_with_result(new_session(&sessions, req).await)
-                })
+                cx.spawn(
+                    async move { responder.respond_with_result(new_session(&sessions, req).await) },
+                )
             },
             agent_client_protocol::on_receive_request!(),
         )
         .on_receive_request(
-            async move |req: LoadSessionRequest, responder: Responder<LoadSessionResponse>, cx: ConnectionTo<Client>| {
+            async move |req: LoadSessionRequest,
+                        responder: Responder<LoadSessionResponse>,
+                        cx: ConnectionTo<Client>| {
                 let sessions = Arc::clone(&s_load);
                 cx.clone().spawn(async move {
                     // Replay and reply in one task: the spec requires every
@@ -155,7 +158,9 @@ pub async fn serve() -> Result<(), String> {
             agent_client_protocol::on_receive_request!(),
         )
         .on_receive_request(
-            async move |req: PromptRequest, responder: Responder<PromptResponse>, cx: ConnectionTo<Client>| {
+            async move |req: PromptRequest,
+                        responder: Responder<PromptResponse>,
+                        cx: ConnectionTo<Client>| {
                 let sessions = Arc::clone(&s_prompt);
                 cx.clone().spawn(async move {
                     responder.respond_with_result(prompt(&sessions, &cx, req).await)
@@ -165,8 +170,9 @@ pub async fn serve() -> Result<(), String> {
         )
         .on_receive_notification(
             async move |n: CancelNotification, _cx| {
-                if let Some(Session { turn: Some(token), .. }) =
-                    s_cancel.lock().await.get(&*n.session_id.0)
+                if let Some(Session {
+                    turn: Some(token), ..
+                }) = s_cancel.lock().await.get(&*n.session_id.0)
                 {
                     token.cancel();
                 }
@@ -190,7 +196,9 @@ fn initialize_response(req: &InitializeRequest) -> InitializeResponse {
     let auth_methods = if req.client_capabilities.auth.terminal {
         vec![AuthMethod::Terminal(
             AuthMethodTerminal::new("jan-login", "Sign in to Jan")
-                .description("Opens `jan login` to sign in to Tokamak and save an API key".to_string())
+                .description(
+                    "Opens `jan login` to sign in to Tokamak and save an API key".to_string(),
+                )
                 .args(vec![LOGIN_ARG.to_string()]),
         )]
     } else {
@@ -198,9 +206,9 @@ fn initialize_response(req: &InitializeRequest) -> InitializeResponse {
     };
     InitializeResponse::new(version)
         .agent_capabilities(
-            AgentCapabilities::new().load_session(true).prompt_capabilities(
-                PromptCapabilities::new().image(true).embedded_context(true),
-            ),
+            AgentCapabilities::new()
+                .load_session(true)
+                .prompt_capabilities(PromptCapabilities::new().image(true).embedded_context(true)),
         )
         .auth_methods(auth_methods)
         .agent_info(Implementation::new("jan", env!("CARGO_PKG_VERSION")))
@@ -233,7 +241,9 @@ fn invalid_params(message: impl Into<String>) -> Error {
 /// Run blocking work (thread-store reads and writes, session setup that reads
 /// config files) off the async workers, so it can never stall
 /// `session/cancel` or another session's stream.
-async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, Error> {
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, Error> {
     tokio::task::spawn_blocking(work)
         .await
         .map_err(|e| internal(format!("background task failed: {e}")))
@@ -251,7 +261,11 @@ fn checked_cwd(cwd: &Path) -> Result<PathBuf, Error> {
 
 /// Build the engine handle for `cwd`, reporting the session under `id`, with
 /// the client's MCP servers connected next to the project's.
-async fn open_agent(cwd: &Path, id: &str, client_mcp: Vec<McpServer>) -> Result<AgentSession, Error> {
+async fn open_agent(
+    cwd: &Path,
+    id: &str,
+    client_mcp: Vec<McpServer>,
+) -> Result<AgentSession, Error> {
     let project = cwd.to_path_buf();
     let mut agent = blocking(move || {
         prepare_agent_session(
@@ -260,7 +274,10 @@ async fn open_agent(cwd: &Path, id: &str, client_mcp: Vec<McpServer>) -> Result<
             ProviderOverrides::default(),
             // Gated: an editor surface asks before writes, shell and MCP calls,
             // which is what `session/request_permission` exists for.
-            SessionFlags { require_model: true, ..Default::default() },
+            SessionFlags {
+                require_model: true,
+                ..Default::default()
+            },
             None,
         )
         .map_err(|message| {
@@ -305,8 +322,11 @@ async fn open_agent(cwd: &Path, id: &str, client_mcp: Vec<McpServer>) -> Result<
 fn client_mcp_config(server: McpServer) -> Option<(String, Value)> {
     match server {
         McpServer::Stdio(stdio) => {
-            let env: serde_json::Map<String, Value> =
-                stdio.env.into_iter().map(|v| (v.name, Value::String(v.value))).collect();
+            let env: serde_json::Map<String, Value> = stdio
+                .env
+                .into_iter()
+                .map(|v| (v.name, Value::String(v.value)))
+                .collect();
             Some((
                 stdio.name,
                 json!({"command": stdio.command.to_string_lossy(), "args": stdio.args, "env": env}),
@@ -319,7 +339,10 @@ fn client_mcp_config(server: McpServer) -> Option<(String, Value)> {
     }
 }
 
-async fn new_session(sessions: &Sessions, req: NewSessionRequest) -> Result<NewSessionResponse, Error> {
+async fn new_session(
+    sessions: &Sessions,
+    req: NewSessionRequest,
+) -> Result<NewSessionResponse, Error> {
     let cwd = checked_cwd(&req.cwd)?;
     // The session id is the thread id, unabbreviated, so `session/load`,
     // `/resume` and `--resume` all name the same conversation.
@@ -327,7 +350,12 @@ async fn new_session(sessions: &Sessions, req: NewSessionRequest) -> Result<NewS
     let agent = open_agent(&cwd, &id, req.mcp_servers).await?;
     sessions.lock().await.insert(
         id.clone(),
-        Session { agent, history: Vec::new(), cwd, turn: None },
+        Session {
+            agent,
+            history: Vec::new(),
+            cwd,
+            turn: None,
+        },
     );
     Ok(NewSessionResponse::new(SessionId::new(id)))
 }
@@ -345,7 +373,10 @@ fn read_thread(agent_dir: &Path, id: &str) -> Result<Vec<Value>, Error> {
     }
     let loaded = load_thread_record(agent_dir, id).map_err(internal)?;
     if loaded.skipped > 0 {
-        log::warn!("ACP: skipped {} unreadable line(s) loading {id}", loaded.skipped);
+        log::warn!(
+            "ACP: skipped {} unreadable line(s) loading {id}",
+            loaded.skipped
+        );
     }
     Ok(loaded.record.messages)
 }
@@ -363,7 +394,12 @@ async fn load_session(
     let id = req.session_id.0.to_string();
     // A cheap early refusal; the check that counts is the one under the lock
     // below, since a prompt can start while this awaits.
-    if sessions.lock().await.get(&id).is_some_and(|s| s.turn.is_some()) {
+    if sessions
+        .lock()
+        .await
+        .get(&id)
+        .is_some_and(|s| s.turn.is_some())
+    {
         return Err(busy());
     }
     let agent_dir = agent_dir_for(&cwd);
@@ -379,7 +415,15 @@ async fn load_session(
         if map.get(&id).is_some_and(|s| s.turn.is_some()) {
             return Err(busy());
         }
-        map.insert(id, Session { agent, history, cwd, turn: None });
+        map.insert(
+            id,
+            Session {
+                agent,
+                history,
+                cwd,
+                turn: None,
+            },
+        );
     }
     for update in updates {
         cx.send_notification(SessionNotification::new(req.session_id.clone(), update))?;
@@ -404,9 +448,17 @@ fn replay(history: &[Value], cwd: &Path) -> Vec<SessionUpdate> {
                 if !text.is_empty() {
                     out.push(SessionUpdate::AgentMessageChunk(text_chunk(text)));
                 }
-                for call in message.get("tool_calls").and_then(Value::as_array).into_iter().flatten() {
+                for call in message
+                    .get("tool_calls")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                {
                     let id = call.get("id").and_then(Value::as_str).unwrap_or_default();
-                    let name = call.pointer("/function/name").and_then(Value::as_str).unwrap_or_default();
+                    let name = call
+                        .pointer("/function/name")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default();
                     let args = call
                         .pointer("/function/arguments")
                         .and_then(Value::as_str)
@@ -422,7 +474,10 @@ fn replay(history: &[Value], cwd: &Path) -> Vec<SessionUpdate> {
                 }
             }
             Some("tool") => {
-                let id = message.get("tool_call_id").and_then(Value::as_str).unwrap_or_default();
+                let id = message
+                    .get("tool_call_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default();
                 let text = tail(&thread_message_text(message), REPLAY_RESULT_BYTES).to_string();
                 out.push(SessionUpdate::ToolCallUpdate(ToolCallUpdate::new(
                     id.to_string(),
@@ -497,10 +552,13 @@ async fn prompt(
             .get_mut(&id)
             .ok_or_else(|| Error::resource_not_found(None).data(json!({"sessionId": id})))?;
         if session.turn.is_some() {
-            return Err(Error::invalid_request().data(json!({"message": "a prompt is already running in this session"})));
+            return Err(Error::invalid_request()
+                .data(json!({"message": "a prompt is already running in this session"})));
         }
         session.turn = Some(token.clone());
-        session.history.push(json!({"role":"user","content":content}));
+        session
+            .history
+            .push(json!({"role":"user","content":content}));
         (
             session.agent.body(json!(session.history)),
             session.agent.args.clone(),
@@ -555,7 +613,11 @@ async fn prompt(
         None
     } else {
         asks.abort_all();
-        Some(runner.await.unwrap_or_else(|e| Err(format!("the run ended without an outcome: {e}"))))
+        Some(
+            runner
+                .await
+                .unwrap_or_else(|e| Err(format!("the run ended without an outcome: {e}"))),
+        )
     };
 
     // Settle the turn's history under the lock, but write it to disk after
@@ -564,17 +626,27 @@ async fn prompt(
     // `session/load` cannot replace the session while its thread is written.
     let (agent_dir, model, history) = {
         let mut map_sessions = sessions.lock().await;
-        let session = map_sessions.get_mut(&id).ok_or_else(|| internal("session vanished"))?;
+        let session = map_sessions
+            .get_mut(&id)
+            .ok_or_else(|| internal("session vanished"))?;
         let completion = result.as_ref().and_then(|r| r.as_ref().ok());
         match completion {
-            Some(completion) => adopt_turn_history(&mut session.history, map.history.take(), Some(completion)),
+            Some(completion) => {
+                adopt_turn_history(&mut session.history, map.history.take(), Some(completion))
+            }
             None => map.settle_interrupted(&mut session.history),
         }
-        (agent_dir_for(&session.cwd), session.agent.model.clone(), session.history.clone())
+        (
+            agent_dir_for(&session.cwd),
+            session.agent.model.clone(),
+            session.history.clone(),
+        )
     };
     if !history.is_empty() {
         let thread_id = id.clone();
-        let saved = blocking(move || cli_save_thread(&agent_dir, Some(&thread_id), &model, &history, None)).await;
+        let saved =
+            blocking(move || cli_save_thread(&agent_dir, Some(&thread_id), &model, &history, None))
+                .await;
         if let Err(message) = saved.and_then(|r| r.map_err(internal)) {
             log::warn!("ACP: could not save session {id}: {}", message.message);
         }
@@ -623,11 +695,23 @@ async fn ask_permission(
     ask: PermissionAsk,
     registry: crate::core::agent::r#loop::PermissionRegistry,
 ) {
-    let mut options = vec![PermissionOption::new(ALLOW_ONCE, "Allow", PermissionOptionKind::AllowOnce)];
+    let mut options = vec![PermissionOption::new(
+        ALLOW_ONCE,
+        "Allow",
+        PermissionOptionKind::AllowOnce,
+    )];
     if ask.offers_always {
-        options.push(PermissionOption::new(ALLOW_ALWAYS, "Always allow", PermissionOptionKind::AllowAlways));
+        options.push(PermissionOption::new(
+            ALLOW_ALWAYS,
+            "Always allow",
+            PermissionOptionKind::AllowAlways,
+        ));
     }
-    options.push(PermissionOption::new(REJECT_ONCE, "Reject", PermissionOptionKind::RejectOnce));
+    options.push(PermissionOption::new(
+        REJECT_ONCE,
+        "Reject",
+        PermissionOptionKind::RejectOnce,
+    ));
     let reply = cx
         .send_request(RequestPermissionRequest::new(sid, ask.tool_call, options))
         .block_task()
@@ -732,7 +816,9 @@ impl TurnMap {
             history.push(json!({"role":"assistant","content":answer}));
         }
         if history.len() == before
-            && history.last().is_some_and(|m| m.get("role").and_then(Value::as_str) == Some("user"))
+            && history
+                .last()
+                .is_some_and(|m| m.get("role").and_then(Value::as_str) == Some("user"))
         {
             history.pop();
         }
@@ -936,7 +1022,9 @@ impl TurnMap {
             .and_then(|id| self.calls.get(id))
             .and_then(|c| c.args.clone())
             .unwrap_or(Value::Null);
-        let mut fields = ToolCallUpdateFields::new().title(title).kind(tool_kind(tool_name, &args));
+        let mut fields = ToolCallUpdateFields::new()
+            .title(title)
+            .kind(tool_kind(tool_name, &args));
         if let Some(path) = &path {
             fields = fields.locations(vec![ToolCallLocation::new(absolute(&self.cwd, path))]);
         }
@@ -979,7 +1067,11 @@ fn plan(list: &TodoList) -> Plan {
                 TodoStatus::Completed => PlanEntryStatus::Completed,
                 TodoStatus::Abandoned => return None,
             };
-            Some(PlanEntry::new(task.content.clone(), PlanEntryPriority::Medium, status))
+            Some(PlanEntry::new(
+                task.content.clone(),
+                PlanEntryPriority::Medium,
+                status,
+            ))
         })
         .collect();
     Plan::new(entries)
@@ -990,12 +1082,14 @@ fn plan(list: &TodoList) -> Plan {
 /// before its arguments are known it is `Other` rather than a guessed edit.
 fn tool_kind(name: &str, args: &Value) -> ToolKind {
     match name {
-        tauri_plugin_agent_tools::tools::MEMORY_TOOL => match args.get("op").and_then(Value::as_str) {
-            Some("view") => ToolKind::Read,
-            Some("search") => ToolKind::Search,
-            Some("write" | "edit" | "delete" | "move") => ToolKind::Edit,
-            _ => ToolKind::Other,
-        },
+        tauri_plugin_agent_tools::tools::MEMORY_TOOL => {
+            match args.get("op").and_then(Value::as_str) {
+                Some("view") => ToolKind::Read,
+                Some("search") => ToolKind::Search,
+                Some("write" | "edit" | "delete" | "move") => ToolKind::Edit,
+                _ => ToolKind::Other,
+            }
+        }
         // `memory_read`/`memory_list`/`memory_write` are the memory tool's
         // pre-rename names, still in replayed history.
         "read" | "ls" | "skill_read" | "skill_list" | "memory_read" | "memory_list" => {
@@ -1015,7 +1109,11 @@ fn tool_kind(name: &str, args: &Value) -> ToolKind {
 /// or query, else the tool's name.
 fn tool_title(name: &str, args: &Value) -> String {
     let arg = |key: &str| args.get(key).and_then(Value::as_str);
-    match (arg("command"), arg("path"), arg("pattern").or(arg("query")).or(arg("url"))) {
+    match (
+        arg("command"),
+        arg("path"),
+        arg("pattern").or(arg("query")).or(arg("url")),
+    ) {
         (Some(command), _, _) => command.to_string(),
         (None, Some(path), _) => format!("{name} {path}"),
         (None, None, Some(target)) => format!("{name} {target}"),
@@ -1077,7 +1175,10 @@ mod tests {
     fn a_memory_call_is_classified_by_its_op() {
         let kind = |args: Value| tool_kind("memory", &args);
         assert_eq!(kind(json!({"op": "view"})), ToolKind::Read);
-        assert_eq!(kind(json!({"op": "search", "query": "q"})), ToolKind::Search);
+        assert_eq!(
+            kind(json!({"op": "search", "query": "q"})),
+            ToolKind::Search
+        );
         for op in ["write", "edit", "delete", "move"] {
             assert_eq!(kind(json!({"op": op})), ToolKind::Edit, "{op}");
         }
@@ -1095,8 +1196,14 @@ mod tests {
         assert!(!enabled_from(None, None));
         assert!(enabled_from(None, Some(true)));
         assert!(enabled_from(Some("1"), None));
-        assert!(!enabled_from(Some("0"), Some(true)), "an explicit env value wins");
-        assert!(enabled_from(Some("maybe"), Some(true)), "an unparseable value is no answer");
+        assert!(
+            !enabled_from(Some("0"), Some(true)),
+            "an explicit env value wins"
+        );
+        assert!(
+            enabled_from(Some("maybe"), Some(true)),
+            "an unparseable value is no answer"
+        );
         assert!(!enabled_from(Some("maybe"), None));
     }
 
@@ -1108,7 +1215,10 @@ mod tests {
         for (variant, event) in crate::core::agent::events::tests::sample_events() {
             let mut map = map();
             // A result or a gate prompt is about a call the client was told of.
-            map.map(StreamEvent::ToolCallStarted { id: "t1".into(), name: "read".into() });
+            map.map(StreamEvent::ToolCallStarted {
+                id: "t1".into(),
+                name: "read".into(),
+            });
             let out: Vec<Value> = map.map(event).iter().map(wire).collect();
             let expected: Option<&str> = match variant {
                 "Token" => Some("agent_message_chunk"),
@@ -1179,7 +1289,10 @@ mod tests {
         });
         let wire = wire(&out[0]);
         assert_eq!(wire["always"], false);
-        assert_eq!(wire["toolCall"]["title"], "shell (outside the sandbox): cargo build");
+        assert_eq!(
+            wire["toolCall"]["title"],
+            "shell (outside the sandbox): cargo build"
+        );
         assert_eq!(
             wire["toolCall"]["content"][0]["content"]["text"],
             "Run outside the sandbox: fetch crates"
@@ -1190,7 +1303,11 @@ mod tests {
     fn a_gate_prompt_attaches_to_the_oldest_open_call_of_its_tool() {
         let mut map = map();
         for id in ["a", "b"] {
-            map.map(StreamEvent::ToolCall { id: id.into(), name: "write".into(), args: json!({"path":"x.txt"}) });
+            map.map(StreamEvent::ToolCall {
+                id: id.into(),
+                name: "write".into(),
+                args: json!({"path":"x.txt"}),
+            });
         }
         let ask = |map: &mut TurnMap, n: u8| {
             let out = map.map(StreamEvent::PermissionRequest {
@@ -1209,7 +1326,10 @@ mod tests {
         let first = ask(&mut map, 1);
         assert_eq!(first["toolCall"]["toolCallId"], "a");
         assert_eq!(first["toolCall"]["locations"][0]["path"], "/work/x.txt");
-        assert!(first["toolCall"]["content"][0]["content"]["text"].as_str().unwrap().contains("+b"));
+        assert!(first["toolCall"]["content"][0]["content"]["text"]
+            .as_str()
+            .unwrap()
+            .contains("+b"));
         assert_eq!(ask(&mut map, 2)["toolCall"]["toolCallId"], "b");
     }
 
@@ -1231,7 +1351,10 @@ mod tests {
     #[test]
     fn a_failed_result_is_failed_and_the_done_reason_is_kept() {
         let mut map = map();
-        map.map(StreamEvent::ToolCallStarted { id: "t".into(), name: "read".into() });
+        map.map(StreamEvent::ToolCallStarted {
+            id: "t".into(),
+            name: "read".into(),
+        });
         let out = map.map(StreamEvent::ToolResult {
             id: "t".into(),
             content: "no such file".into(),
@@ -1239,8 +1362,14 @@ mod tests {
             diff: None,
         });
         assert_eq!(wire(&out[0])["status"], "failed");
-        map.map(StreamEvent::Done { stop_reason: "length".into(), usage: None });
-        assert_eq!(stop_reason(map.stop_reason.as_deref()), StopReason::MaxTokens);
+        map.map(StreamEvent::Done {
+            stop_reason: "length".into(),
+            usage: None,
+        });
+        assert_eq!(
+            stop_reason(map.stop_reason.as_deref()),
+            StopReason::MaxTokens
+        );
         assert_eq!(stop_reason(Some("stop")), StopReason::EndTurn);
         assert_eq!(stop_reason(None), StopReason::EndTurn);
     }
@@ -1248,12 +1377,24 @@ mod tests {
     #[test]
     fn streamed_output_is_resent_whole_but_bounded() {
         let mut map = map();
-        map.map(StreamEvent::ToolOutputDelta { id: "t".into(), delta: "ab".into() });
-        let out = map.map(StreamEvent::ToolOutputDelta { id: "t".into(), delta: "cd".into() });
+        map.map(StreamEvent::ToolOutputDelta {
+            id: "t".into(),
+            delta: "ab".into(),
+        });
+        let out = map.map(StreamEvent::ToolOutputDelta {
+            id: "t".into(),
+            delta: "cd".into(),
+        });
         assert_eq!(wire(&out[0])["content"][0]["content"]["text"], "abcd");
         let big = "x".repeat(OUTPUT_TAIL_BYTES + 10);
-        let out = map.map(StreamEvent::ToolOutputDelta { id: "t".into(), delta: big });
-        let text = wire(&out[0])["content"][0]["content"]["text"].as_str().unwrap().len();
+        let out = map.map(StreamEvent::ToolOutputDelta {
+            id: "t".into(),
+            delta: big,
+        });
+        let text = wire(&out[0])["content"][0]["content"]["text"]
+            .as_str()
+            .unwrap()
+            .len();
         assert_eq!(text, OUTPUT_TAIL_BYTES);
     }
 
@@ -1264,9 +1405,18 @@ mod tests {
             phases: vec![TodoPhase {
                 name: "p".into(),
                 tasks: vec![
-                    TodoItem { content: "a".into(), status: TodoStatus::Completed },
-                    TodoItem { content: "b".into(), status: TodoStatus::Abandoned },
-                    TodoItem { content: "c".into(), status: TodoStatus::InProgress },
+                    TodoItem {
+                        content: "a".into(),
+                        status: TodoStatus::Completed,
+                    },
+                    TodoItem {
+                        content: "b".into(),
+                        status: TodoStatus::Abandoned,
+                    },
+                    TodoItem {
+                        content: "c".into(),
+                        status: TodoStatus::InProgress,
+                    },
                 ],
             }],
         };
@@ -1300,7 +1450,10 @@ mod tests {
         }))
         .unwrap();
         let w = serde_json::to_value(initialize_response(&future)).unwrap();
-        assert_eq!(w["protocolVersion"], 1, "answers with the version it speaks");
+        assert_eq!(
+            w["protocolVersion"], 1,
+            "answers with the version it speaks"
+        );
         assert_eq!(w["authMethods"][0]["type"], "terminal");
         assert_eq!(w["authMethods"][0]["args"], json!([LOGIN_ARG]));
     }
@@ -1322,7 +1475,10 @@ mod tests {
         ]))
         .unwrap();
         let joined = prompt_content(linked).unwrap();
-        assert!(joined.as_str().unwrap().contains("<context uri=\"file:///a.rs\">"));
+        assert!(joined
+            .as_str()
+            .unwrap()
+            .contains("<context uri=\"file:///a.rs\">"));
         assert!(prompt_content(vec![ContentBlock::from(" ".to_string())]).is_err());
     }
 
@@ -1339,8 +1495,19 @@ mod tests {
             .iter()
             .map(|u| serde_json::to_value(u).unwrap())
             .collect();
-        let names: Vec<&str> = tags.iter().map(|t| t["sessionUpdate"].as_str().unwrap()).collect();
-        assert_eq!(names, ["user_message_chunk", "tool_call", "tool_call_update", "agent_message_chunk"]);
+        let names: Vec<&str> = tags
+            .iter()
+            .map(|t| t["sessionUpdate"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "user_message_chunk",
+                "tool_call",
+                "tool_call_update",
+                "agent_message_chunk"
+            ]
+        );
         assert_eq!(tags[1]["locations"][0]["path"], "/work/a.rs");
         assert_eq!(tags[1]["status"], "completed");
     }
@@ -1364,7 +1531,10 @@ mod tests {
         assert_eq!(mapped.len(), 1, "an unadvertised transport is skipped");
         let (name, config) = &mapped[0];
         assert_eq!(name, "fs");
-        assert_eq!(config, &json!({"command":"/bin/fs-mcp","args":["--stdio"],"env":{"K":"v"}}));
+        assert_eq!(
+            config,
+            &json!({"command":"/bin/fs-mcp","args":["--stdio"],"env":{"K":"v"}})
+        );
         let parsed = crate::core::mcp::models::extract_command_args(config).expect("connectable");
         assert_eq!(parsed.command, "/bin/fs-mcp");
     }
@@ -1375,14 +1545,21 @@ mod tests {
         assert_eq!(stop_reason(Some("tool_calls")), StopReason::EndTurn);
         assert_eq!(stop_reason(Some("length")), StopReason::MaxTokens);
         assert_eq!(stop_reason(Some("content_filter")), StopReason::Refusal);
-        assert_eq!(stop_reason(Some("budget_exceeded")), StopReason::MaxTurnRequests);
+        assert_eq!(
+            stop_reason(Some("budget_exceeded")),
+            StopReason::MaxTurnRequests
+        );
         assert_eq!(stop_reason(None), StopReason::EndTurn);
     }
 
     #[test]
     fn a_subagent_prompt_is_not_pinned_to_a_parent_call() {
         let mut map = map();
-        map.map(StreamEvent::ToolCall { id: "parent".into(), name: "bash".into(), args: json!({"command":"make"}) });
+        map.map(StreamEvent::ToolCall {
+            id: "parent".into(),
+            name: "bash".into(),
+            args: json!({"command":"make"}),
+        });
         let out = map.map(StreamEvent::Subagent {
             run_id: "r".into(),
             name: "scout".into(),
@@ -1401,22 +1578,47 @@ mod tests {
         let w = wire(&out[0]);
         assert_eq!(w["toolCall"]["toolCallId"], "perm-9", "{w}");
         assert_eq!(w["toolCall"]["title"], "bash: rm -rf build");
-        assert!(!map.calls["parent"].prompted, "the parent's card is left for its own prompt");
+        assert!(
+            !map.calls["parent"].prompted,
+            "the parent's card is left for its own prompt"
+        );
     }
 
     #[test]
     fn a_cancelled_turn_folds_its_work_into_a_well_formed_history() {
         let mut map = map();
-        map.map(StreamEvent::ToolCall { id: "c1".into(), name: "read".into(), args: json!({"path":"a"}) });
-        map.map(StreamEvent::ToolResult { id: "c1".into(), content: "A".into(), is_error: false, diff: None });
-        map.map(StreamEvent::ToolCall { id: "c2".into(), name: "bash".into(), args: json!({"command":"sleep 9"}) });
-        map.map(StreamEvent::Token { text: "partial".into() });
+        map.map(StreamEvent::ToolCall {
+            id: "c1".into(),
+            name: "read".into(),
+            args: json!({"path":"a"}),
+        });
+        map.map(StreamEvent::ToolResult {
+            id: "c1".into(),
+            content: "A".into(),
+            is_error: false,
+            diff: None,
+        });
+        map.map(StreamEvent::ToolCall {
+            id: "c2".into(),
+            name: "bash".into(),
+            args: json!({"command":"sleep 9"}),
+        });
+        map.map(StreamEvent::Token {
+            text: "partial".into(),
+        });
         let mut history = vec![json!({"role":"user","content":"go"})];
         map.settle_interrupted(&mut history);
-        let roles: Vec<&str> = history.iter().map(|m| m["role"].as_str().unwrap()).collect();
+        let roles: Vec<&str> = history
+            .iter()
+            .map(|m| m["role"].as_str().unwrap())
+            .collect();
         assert_eq!(roles, ["user", "assistant", "tool", "tool", "assistant"]);
         assert_eq!(history[2]["content"], "A");
-        assert_eq!(history[3]["content"], super::super::MISSING_TOOL_RESULT, "in flight: placeholder");
+        assert_eq!(
+            history[3]["content"],
+            super::super::MISSING_TOOL_RESULT,
+            "in flight: placeholder"
+        );
         assert_eq!(history[4]["content"], "partial");
     }
 

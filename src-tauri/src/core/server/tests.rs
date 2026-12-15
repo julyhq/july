@@ -586,22 +586,30 @@ mod server_tests {
     #[test]
     fn http_status_indicates_api_key_retry_matrix() {
         use hyper::StatusCode;
-        assert!(crate::core::openai_schema::http_status_indicates_api_key_retry(
-            StatusCode::UNAUTHORIZED
-        ));
-        assert!(crate::core::openai_schema::http_status_indicates_api_key_retry(
-            StatusCode::FORBIDDEN
-        ));
-        assert!(crate::core::openai_schema::http_status_indicates_api_key_retry(
-            StatusCode::TOO_MANY_REQUESTS
-        ));
+        assert!(
+            crate::core::openai_schema::http_status_indicates_api_key_retry(
+                StatusCode::UNAUTHORIZED
+            )
+        );
+        assert!(
+            crate::core::openai_schema::http_status_indicates_api_key_retry(StatusCode::FORBIDDEN)
+        );
+        assert!(
+            crate::core::openai_schema::http_status_indicates_api_key_retry(
+                StatusCode::TOO_MANY_REQUESTS
+            )
+        );
         assert!(!crate::core::openai_schema::http_status_indicates_api_key_retry(StatusCode::OK));
-        assert!(!crate::core::openai_schema::http_status_indicates_api_key_retry(
-            StatusCode::BAD_REQUEST
-        ));
-        assert!(!crate::core::openai_schema::http_status_indicates_api_key_retry(
-            StatusCode::INTERNAL_SERVER_ERROR
-        ));
+        assert!(
+            !crate::core::openai_schema::http_status_indicates_api_key_retry(
+                StatusCode::BAD_REQUEST
+            )
+        );
+        assert!(
+            !crate::core::openai_schema::http_status_indicates_api_key_retry(
+                StatusCode::INTERNAL_SERVER_ERROR
+            )
+        );
     }
 
     #[test]
@@ -1093,7 +1101,10 @@ mod server_tests {
             )
             .body(http_body_util::Empty::<hyper::body::Bytes>::new())
             .unwrap();
-            assert_eq!(resp.headers().get("access-control-allow-origin").unwrap(), origin);
+            assert_eq!(
+                resp.headers().get("access-control-allow-origin").unwrap(),
+                origin
+            );
 
             let resp = proxy::add_cors_headers_with_host_and_origin(
                 hyper::Response::builder(),
@@ -1280,8 +1291,18 @@ mod server_tests {
 
     #[test]
     fn origin_allowed_absent_origin_always_passes() {
-        assert!(proxy::origin_allowed("", "127.0.0.1:1337", &trusted(&[]), true));
-        assert!(proxy::origin_allowed("", "192.168.1.10:1337", &trusted(&[]), false));
+        assert!(proxy::origin_allowed(
+            "",
+            "127.0.0.1:1337",
+            &trusted(&[]),
+            true
+        ));
+        assert!(proxy::origin_allowed(
+            "",
+            "192.168.1.10:1337",
+            &trusted(&[]),
+            false
+        ));
     }
 
     #[test]
@@ -1295,11 +1316,31 @@ mod server_tests {
         assert!(!proxy::origin_allowed("file://", h, &t, true));
         // Opaque origins only with an explicit entry, and only with CORS on.
         assert!(proxy::origin_allowed("null", h, &trusted(&["null"]), true));
-        assert!(proxy::origin_allowed("file://", h, &trusted(&["file://"]), true));
-        assert!(!proxy::origin_allowed("file://", h, &trusted(&["null"]), true));
-        assert!(!proxy::origin_allowed("null", h, &trusted(&["null"]), false));
+        assert!(proxy::origin_allowed(
+            "file://",
+            h,
+            &trusted(&["file://"]),
+            true
+        ));
+        assert!(!proxy::origin_allowed(
+            "file://",
+            h,
+            &trusted(&["null"]),
+            true
+        ));
+        assert!(!proxy::origin_allowed(
+            "null",
+            h,
+            &trusted(&["null"]),
+            false
+        ));
         // Private-IP pages on the LAN are not trusted unless listed.
-        assert!(!proxy::origin_allowed("http://192.168.1.20:3000", h, &t, true));
+        assert!(!proxy::origin_allowed(
+            "http://192.168.1.20:3000",
+            h,
+            &t,
+            true
+        ));
         assert!(proxy::origin_allowed(
             "http://192.168.1.20:3000",
             h,
@@ -1307,7 +1348,12 @@ mod server_tests {
             true
         ));
         // CORS off: only the app webview and same-origin pages.
-        assert!(!proxy::origin_allowed("http://localhost:3000", h, &t, false));
+        assert!(!proxy::origin_allowed(
+            "http://localhost:3000",
+            h,
+            &t,
+            false
+        ));
         assert!(proxy::origin_allowed("tauri://localhost", h, &t, false));
         assert!(proxy::origin_allowed("http://127.0.0.1:1337", h, &t, false));
         // Same-origin needs a valid Host: a rebinding hostname does not count.
@@ -1338,7 +1384,10 @@ mod server_tests {
     async fn start_test_server(
         enable_server_tool_execution: bool,
         cors_enabled: bool,
-    ) -> (u16, std::sync::Arc<tokio::sync::Mutex<Option<crate::core::state::ServerHandle>>>) {
+    ) -> (
+        u16,
+        std::sync::Arc<tokio::sync::Mutex<Option<crate::core::state::ServerHandle>>>,
+    ) {
         use std::collections::HashMap;
         use std::sync::Arc;
         use tokio::sync::Mutex;
@@ -1394,7 +1443,12 @@ mod server_tests {
         let (port, handle) = start_test_server(false, true).await;
 
         // A cross-site "simple" request (no preflight) is refused.
-        for path in ["/chat/completions", "/messages", "/orchestrations", "/models"] {
+        for path in [
+            "/chat/completions",
+            "/messages",
+            "/orchestrations",
+            "/models",
+        ] {
             assert_eq!(
                 post(port, path, Some("https://evil.example"), "text/plain").await,
                 reqwest::StatusCode::FORBIDDEN,
@@ -1402,7 +1456,13 @@ mod server_tests {
             );
         }
         assert_eq!(
-            post(port, "/chat/completions", Some("http://192.168.1.20:3000"), "text/plain").await,
+            post(
+                port,
+                "/chat/completions",
+                Some("http://192.168.1.20:3000"),
+                "text/plain"
+            )
+            .await,
             reqwest::StatusCode::FORBIDDEN
         );
         // No Origin (curl, SDKs) and loopback origins reach the handler: no
@@ -1436,8 +1496,13 @@ mod server_tests {
     async fn cors_toggle_off_refuses_loopback_pages() {
         let (port, handle) = start_test_server(false, false).await;
         assert_eq!(
-            post(port, "/chat/completions", Some("http://localhost:3000"), "application/json")
-                .await,
+            post(
+                port,
+                "/chat/completions",
+                Some("http://localhost:3000"),
+                "application/json"
+            )
+            .await,
             reqwest::StatusCode::FORBIDDEN
         );
         assert_ne!(
@@ -1481,7 +1546,10 @@ mod server_tests {
         .expect_err("an open public bind must be refused");
 
         let msg = err.to_string();
-        assert!(msg.contains("API key") && msg.contains("127.0.0.1"), "{msg}");
+        assert!(
+            msg.contains("API key") && msg.contains("127.0.0.1"),
+            "{msg}"
+        );
         // Nothing was started and nothing is listening.
         assert!(handle.lock().await.is_none());
         assert!(std::net::TcpListener::bind(("127.0.0.1", port)).is_ok());
@@ -1545,7 +1613,11 @@ mod server_tests {
         // `*` keeps its CORS meaning: a page on another origin may call the
         // API through the server's own address.
         assert_ne!(
-            get(format!("127.0.0.1:{port}"), Some("https://any-web-app.example")).await,
+            get(
+                format!("127.0.0.1:{port}"),
+                Some("https://any-web-app.example")
+            )
+            .await,
             reqwest::StatusCode::FORBIDDEN
         );
         assert_ne!(

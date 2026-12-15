@@ -146,7 +146,9 @@ fn json_text_len(value: &Value) -> usize {
     match value {
         Value::String(text) => text.len(),
         Value::Array(items) => items.iter().map(json_text_len).sum(),
-        Value::Object(fields) if fields.get("type").and_then(Value::as_str) == Some("image_url") => {
+        Value::Object(fields)
+            if fields.get("type").and_then(Value::as_str) == Some("image_url") =>
+        {
             IMAGE_PART_TOKENS * 4
         }
         Value::Object(fields) => fields.values().map(json_text_len).sum(),
@@ -210,7 +212,8 @@ pub(crate) fn estimate_token_count(messages: &[Value]) -> u64 {
 /// state existed: a `system` message. Saved sessions still carry it, so it is
 /// still recognized on load (and its text merged into the next state), but
 /// nothing writes it any more.
-pub(crate) const SUMMARY_MARKER: &str = "[Summary of earlier conversation, condensed to save context]";
+pub(crate) const SUMMARY_MARKER: &str =
+    "[Summary of earlier conversation, condensed to save context]";
 
 /// Whether `msg` is a compaction summary: the continuation state, or the
 /// `system` form older sessions saved.
@@ -349,13 +352,23 @@ const MIN_SHARE_TOKENS: u64 = 256;
 /// shrunk -- the tail first, since what it drops still reaches the state, then
 /// the user messages, then the task -- so a large task or a low ratio cannot
 /// leave a run compacting on every turn. `None` when nothing is safe to drop.
-pub(crate) fn fit(transcript: &Transcript, sizing: Sizing, harness: &HarnessContext) -> Option<Fitted> {
+pub(crate) fn fit(
+    transcript: &Transcript,
+    sizing: Sizing,
+    harness: &HarnessContext,
+) -> Option<Fitted> {
     let reply = reply_cap(sizing.trigger);
     let mut keep = tail_tokens(sizing.trigger);
     let mut caps = caps(sizing.trigger);
     let mut plan = transcript.compaction_plan(keep)?;
     let mut gathered = continuation::gather(&plan.summarize);
-    let halve = |share: u64| if share < MIN_SHARE_TOKENS { 0 } else { share / 2 };
+    let halve = |share: u64| {
+        if share < MIN_SHARE_TOKENS {
+            0
+        } else {
+            share / 2
+        }
+    };
     for _ in 0..MAX_FIT_STEPS {
         let state = continuation::build(&gathered, harness, caps, None);
         let next = sizing.overhead + message_tokens(&state) + reply + plan.tail_tokens;
@@ -381,7 +394,11 @@ pub(crate) fn fit(transcript: &Transcript, sizing: Sizing, harness: &HarnessCont
             break;
         }
     }
-    Some(Fitted { plan, gathered, caps })
+    Some(Fitted {
+        plan,
+        gathered,
+        caps,
+    })
 }
 
 /// Where a tail of at most `keep_tokens` begins. Walks back over whole groups
@@ -552,7 +569,8 @@ pub(crate) fn compaction_instruction(role: Role) -> String {
 }
 
 /// System prompt of the fallback summarizer, which reads the span as text.
-const FALLBACK_SYSTEM_PROMPT: &str = "You condense part of an AI agent's working transcript so the \
+const FALLBACK_SYSTEM_PROMPT: &str =
+    "You condense part of an AI agent's working transcript so the \
 agent can continue its task after the transcript is dropped. Reply only with these sections, in \
 this order, each heading on its own line:\n\n## Progress\n## Decisions\n## Findings\n\
 ## Errors & dead ends\n## Current step\n## Next actions\n\nCurrent step and Next actions are \
@@ -838,7 +856,11 @@ pub(crate) async fn continuation_state(
         usage,
         summary: written.map(|(_, s)| s).unwrap_or_default(),
     };
-    Continuation { state, report, reasoning_rejected }
+    Continuation {
+        state,
+        report,
+        reasoning_rejected,
+    }
 }
 
 /// Flatten one wire message to text for the fallback summarizer. Reasoning is
@@ -853,7 +875,9 @@ fn render_message(msg: &Value) -> String {
     if let Some(reasoning) = msg.get("reasoning_content").and_then(Value::as_str) {
         out.push_str(&format!("[reasoning] {reasoning}\n"));
     }
-    out.push_str(&continuation::content_text(msg.get("content").unwrap_or(&Value::Null)));
+    out.push_str(&continuation::content_text(
+        msg.get("content").unwrap_or(&Value::Null),
+    ));
     for call in msg
         .get("tool_calls")
         .and_then(Value::as_array)
@@ -861,7 +885,10 @@ fn render_message(msg: &Value) -> String {
         .flatten()
     {
         let f = call.get("function");
-        let name = f.and_then(|f| f.get("name")).and_then(Value::as_str).unwrap_or("");
+        let name = f
+            .and_then(|f| f.get("name"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
         let args = f
             .and_then(|f| f.get("arguments"))
             .and_then(Value::as_str)
@@ -982,7 +1009,11 @@ fn bounded_chunks(span: &[Value], window: u64) -> (Vec<String>, bool, usize) {
     // Larger chunks first: they read every word, only in fewer requests.
     // Grown by steps, since packing whole messages leaves each chunk short of
     // its size and the even split alone can still come out one over.
-    let total: u64 = chunks.iter().map(|c| c.len() as u64).sum::<u64>().div_ceil(4);
+    let total: u64 = chunks
+        .iter()
+        .map(|c| c.len() as u64)
+        .sum::<u64>()
+        .div_ceil(4);
     let mut grown = total.div_ceil(MAX_CHUNKS as u64).max(preferred);
     while grown <= largest {
         let chunks = render_chunks(span, (grown * 4) as usize);
@@ -1168,7 +1199,10 @@ async fn request_summary(
     let completion = model.invoke(&request, &sink).await?;
     // Charged whatever the body said: a completion whose text was empty still
     // cost what the provider reported for it.
-    Ok((sections_from(&completion), Usage::from_completion(&completion)))
+    Ok((
+        sections_from(&completion),
+        Usage::from_completion(&completion),
+    ))
 }
 
 #[cfg(test)]
@@ -1191,14 +1225,23 @@ mod tests {
         let child = parent.for_model("small", "big", |_| Some(200_000));
         assert_eq!(child.context_window, 200_000);
         assert_eq!(child.ratio, 0.7);
-        assert_eq!(parent.for_model("big", "big", |_| Some(1)).context_window, 1_000_000);
+        assert_eq!(
+            parent.for_model("big", "big", |_| Some(1)).context_window,
+            1_000_000
+        );
         let pinned = CompactionBudget {
             window_pinned: true,
             ..parent
         };
-        assert_eq!(pinned.for_model("small", "big", |_| Some(1)).context_window, 1_000_000);
+        assert_eq!(
+            pinned.for_model("small", "big", |_| Some(1)).context_window,
+            1_000_000
+        );
         // A build that cannot size a window keeps the one it has.
-        assert_eq!(parent.for_model("small", "big", |_| None).context_window, 1_000_000);
+        assert_eq!(
+            parent.for_model("small", "big", |_| None).context_window,
+            1_000_000
+        );
     }
 
     /// The `PreCompact` call site: the hook runs, and it is told how much
@@ -1406,21 +1449,32 @@ mod tests {
         let messages = side["messages"].as_array().unwrap();
         assert_eq!(messages.len(), 1, "folded into the trailing user message");
         let text = messages[0]["content"].as_str().unwrap();
-        assert!(text.starts_with("hi\n\n<SYSTEM>\n[Compaction request from the harness]"), "{text}");
+        assert!(
+            text.starts_with("hi\n\n<SYSTEM>\n[Compaction request from the harness]"),
+            "{text}"
+        );
         let after_tool = json!({ "model": "m", "messages": [
             { "role": "user", "content": "hi" },
             { "role": "assistant", "content": Value::Null, "tool_calls": [{ "id": "a" }] },
             { "role": "tool", "tool_call_id": "a", "content": "out" },
         ] });
         let side_after_tool = cached_compaction_request(&after_tool, Role::Parent, 100_000);
-        let last = side_after_tool["messages"].as_array().unwrap().last().unwrap().clone();
+        let last = side_after_tool["messages"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .clone();
         assert!(
             crate::core::agent::reminder::is_reminder_only(&last["content"]),
             "never folded into a tool result"
         );
         assert_eq!(side["max_tokens"], SUMMARY_MAX_TOKENS);
         let small = cached_compaction_request(&request, Role::Parent, 8_000);
-        assert_eq!(small["max_tokens"], 800, "a small trigger gets a smaller reply");
+        assert_eq!(
+            small["max_tokens"], 800,
+            "a small trigger gets a smaller reply"
+        );
     }
 
     /// (#12) The instruction joins a trailing user message -- the volatile
@@ -1441,11 +1495,19 @@ mod tests {
         let side = cached_compaction_request(&request, Role::Parent, 100_000);
         let messages = side["messages"].as_array().unwrap();
         assert_eq!(messages.len(), 3, "no message is added after the tail");
-        assert_eq!(&messages[..2], &request["messages"].as_array().unwrap()[..2]);
+        assert_eq!(
+            &messages[..2],
+            &request["messages"].as_array().unwrap()[..2]
+        );
         let last = messages[2]["content"].as_str().unwrap();
-        assert!(last.starts_with(&tail), "the tail's text is kept as it was: {last}");
+        assert!(
+            last.starts_with(&tail),
+            "the tail's text is kept as it was: {last}"
+        );
         assert!(last.contains("[Compaction request from the harness]"));
-        assert!(crate::core::agent::reminder::is_reminder_only(&messages[2]["content"]));
+        assert!(crate::core::agent::reminder::is_reminder_only(
+            &messages[2]["content"]
+        ));
     }
 
     /// (#10) The reply cap is not the user's `max_tokens`: a small one would
@@ -1467,7 +1529,8 @@ mod tests {
     /// such a request never takes the cached path.
     #[test]
     fn a_forced_tool_choice_is_not_cacheable() {
-        let forced = json!({ "tool_choice": { "type": "function", "function": { "name": "todo" } } });
+        let forced =
+            json!({ "tool_choice": { "type": "function", "function": { "name": "todo" } } });
         assert!(!cacheable(&forced));
         assert!(!cacheable(&json!({ "tool_choice": "required" })));
         assert!(cacheable(&json!({ "tool_choice": "auto" })));
@@ -1488,8 +1551,13 @@ mod tests {
             _events: &mpsc::UnboundedSender<crate::core::agent::events::StreamEvent>,
         ) -> Result<Value, String> {
             self.requests.lock().unwrap().push(request.clone());
-            if serde_json::to_string(request).unwrap().contains("reasoning_content") {
-                return Err("Upstream returned HTTP 400: unsupported field reasoning_content".into());
+            if serde_json::to_string(request)
+                .unwrap()
+                .contains("reasoning_content")
+            {
+                return Err(
+                    "Upstream returned HTTP 400: unsupported field reasoning_content".into(),
+                );
             }
             Ok(json!({ "choices": [{ "message": { "content": "## Progress\nretried" } }] }))
         }
@@ -1518,7 +1586,11 @@ mod tests {
         assert_eq!(requests.len(), 2, "one rejection, one retry, no fallback");
         let retry = &requests[1]["messages"];
         assert!(retry[1].get("reasoning_content").is_none());
-        assert_eq!(retry.as_array().unwrap().len(), 5, "the instruction still follows");
+        assert_eq!(
+            retry.as_array().unwrap().len(),
+            5,
+            "the instruction still follows"
+        );
     }
 
     /// Each role is told what to keep: the parent the cross-task decisions
@@ -1531,7 +1603,12 @@ mod tests {
         assert!(parent.contains("what it was asked and what it found"));
         assert!(!child.contains("what it was asked"));
         assert!(child.contains("keep only what that task needs"));
-        for text in [parent, child, fallback_prompt(Role::Parent), fallback_prompt(Role::Child)] {
+        for text in [
+            parent,
+            child,
+            fallback_prompt(Role::Parent),
+            fallback_prompt(Role::Child),
+        ] {
             assert!(text.contains("Current step and Next actions are"), "{text}");
             assert!(text.contains("required, never empty"), "{text}");
         }
@@ -1549,10 +1626,17 @@ mod tests {
         let request = json!({ "model": "m", "messages": span(6) });
         let (state, report) = state_of(&span(6), Some(&request), 100_000, &model).await;
         let text = state_text(&state);
-        assert!(text.contains("## Progress\ncached work\n## Next actions\nmore"), "{text}");
+        assert!(
+            text.contains("## Progress\ncached work\n## Next actions\nmore"),
+            "{text}"
+        );
         assert!(!text.contains("hmm") && !text.contains("Sure."), "{text}");
         assert_eq!(report.model.as_deref(), Some("m"));
-        assert_eq!(*model.smol.calls.lock().unwrap(), 0, "smol is the fallback only");
+        assert_eq!(
+            *model.smol.calls.lock().unwrap(),
+            0,
+            "smol is the fallback only"
+        );
     }
 
     /// A tool call or an empty reply on the cached path falls through to the
@@ -1580,7 +1664,10 @@ mod tests {
         let (state, _) = state_of(&span(6), Some(&request), 100_000, &CallsATool).await;
         assert!(state_text(&state).contains("## Progress\nfallback"));
 
-        let model = WithSmol { run: stub(" "), smol: stub("## Progress\nsmol wrote it") };
+        let model = WithSmol {
+            run: stub(" "),
+            smol: stub("## Progress\nsmol wrote it"),
+        };
         let (state, report) = state_of(&span(6), Some(&request), 100_000, &model).await;
         assert!(state_text(&state).contains("smol wrote it"));
         assert_eq!(report.model.as_deref(), Some("smol"));
@@ -1593,7 +1680,9 @@ mod tests {
         let model = stub("## Progress\nso far");
         let mut big = vec![json!({ "role": "user", "content": "the task" })];
         for i in 0..40 {
-            big.push(json!({ "role": "assistant", "content": format!("MARK{i} {}", "x".repeat(8_000)) }));
+            big.push(
+                json!({ "role": "assistant", "content": format!("MARK{i} {}", "x".repeat(8_000)) }),
+            );
         }
         let (state, _) = state_of(&big, None, 8_000, &model).await;
         let requests = model.requests.lock().await;
@@ -1603,7 +1692,10 @@ mod tests {
             .map(|r| r["messages"][1]["content"].as_str().unwrap().to_string())
             .collect();
         for i in 0..40 {
-            assert!(sent.contains(&format!("MARK{i} ")), "chunk with MARK{i} was never read");
+            assert!(
+                sent.contains(&format!("MARK{i} ")),
+                "chunk with MARK{i} was never read"
+            );
         }
         assert!(requests[1]["messages"][1]["content"]
             .as_str()
@@ -1638,8 +1730,14 @@ mod tests {
     /// the task is still there verbatim, and nothing errors.
     #[tokio::test]
     async fn a_failing_summarizer_leaves_the_code_built_state() {
-        let overflowing = WithSmol { run: OverflowingModel, smol: OverflowingModel };
-        let failing = WithSmol { run: FailingModel, smol: FailingModel };
+        let overflowing = WithSmol {
+            run: OverflowingModel,
+            smol: OverflowingModel,
+        };
+        let failing = WithSmol {
+            run: FailingModel,
+            smol: FailingModel,
+        };
         for model in [&overflowing as &dyn ModelInvoker, &failing] {
             let (state, report) = state_of(&span(10), None, 100_000, model).await;
             let text = state_text(&state);
@@ -1657,7 +1755,9 @@ mod tests {
             &gathered,
             &HarnessContext::default(),
             caps(80_000),
-            Some(&format!("## Progress\n{progress}\n## Current step\na\n## Next actions\nb")),
+            Some(&format!(
+                "## Progress\n{progress}\n## Current step\na\n## Next actions\nb"
+            )),
         )
     }
 
@@ -1679,7 +1779,10 @@ mod tests {
         let text = state_text(&third);
         assert!(text.contains("## Progress\nFIRST and SECOND"), "{text}");
         assert!(!text.contains("summarizer could not run"), "{text}");
-        assert!(text.contains("## Compaction note (1 lines)\nOnly 0 of 1 parts"), "{text}");
+        assert!(
+            text.contains("## Compaction note (1 lines)\nOnly 0 of 1 parts"),
+            "{text}"
+        );
         assert_eq!(report.model, None, "no model wrote sections this time");
         // And they keep being carried: the next pass still has them to merge.
         let back = continuation::parse(&third).unwrap();
@@ -1714,13 +1817,21 @@ mod tests {
     async fn a_failure_part_way_keeps_the_chunks_already_summarized() {
         let mut big = vec![previous_state("EARLIER")];
         for i in 0..20 {
-            big.push(json!({ "role": "assistant", "content": format!("m{i} {}", "x".repeat(8_000)) }));
+            big.push(
+                json!({ "role": "assistant", "content": format!("m{i} {}", "x".repeat(8_000)) }),
+            );
         }
-        let model = FailsAfter { answered: StdMutex::new(0), limit: 2 };
+        let model = FailsAfter {
+            answered: StdMutex::new(0),
+            limit: 2,
+        };
         let (state, report) = state_of(&big, None, 8_000, &model).await;
         let text = state_text(&state);
         assert!(text.contains("## Progress\nPART2"), "{text}");
-        assert!(!text.contains("EARLIER"), "PART2 already merged the earlier sections: {text}");
+        assert!(
+            !text.contains("EARLIER"),
+            "PART2 already merged the earlier sections: {text}"
+        );
         assert!(text.contains("Only 2 of "), "{text}");
         assert_eq!(report.model.as_deref(), Some("m"));
     }
@@ -1744,11 +1855,18 @@ mod tests {
             .map(|r| r["messages"][1]["content"].as_str().unwrap().to_string())
             .collect();
         for i in [0, 125, 249] {
-            assert!(sent.contains(&format!("HEAD{i} ")) && sent.contains(&format!(" TAIL{i}")), "{i}");
+            assert!(
+                sent.contains(&format!("HEAD{i} ")) && sent.contains(&format!(" TAIL{i}")),
+                "{i}"
+            );
         }
         for request in requests.iter() {
             let body = request["messages"][1]["content"].as_str().unwrap();
-            assert!(body.len() <= 8_000 * 4 + 1_000, "a chunk past the writer's half: {}", body.len());
+            assert!(
+                body.len() <= 8_000 * 4 + 1_000,
+                "a chunk past the writer's half: {}",
+                body.len()
+            );
         }
         assert!(state_text(&state).contains("middle of its longest messages was clipped"));
 
@@ -1770,7 +1888,9 @@ mod tests {
         // Each shorter than the clip mark, so none is clipped and every
         // message kept is found by its number.
         for i in 0..10_000 {
-            huge.push(json!({ "role": "assistant", "content": format!("OLD{i}-{}", "y".repeat(20)) }));
+            huge.push(
+                json!({ "role": "assistant", "content": format!("OLD{i}-{}", "y".repeat(20)) }),
+            );
         }
         let (chunks, clipped, dropped) = bounded_chunks(&huge, 8_000);
         assert!(clipped && chunks.len() <= MAX_CHUNKS);
@@ -1778,16 +1898,29 @@ mod tests {
         let sent: String = chunks.concat();
         assert!(!sent.contains("OLD0-"), "the oldest message was dropped");
         assert!(sent.contains("OLD9999-"), "the newest message was kept");
-        assert!(!sent.contains(&format!("OLD{}-", dropped - 2)), "message {} was dropped", dropped - 1);
-        assert!(sent.contains(&format!("OLD{}-", dropped - 1)), "message {} was kept", dropped);
+        assert!(
+            !sent.contains(&format!("OLD{}-", dropped - 2)),
+            "message {} was dropped",
+            dropped - 1
+        );
+        assert!(
+            sent.contains(&format!("OLD{}-", dropped - 1)),
+            "message {} was kept",
+            dropped
+        );
 
         let (state, _) = state_of(&huge, None, 8_000, &model).await;
         let text = state_text(&state);
         assert!(
-            text.contains(&format!("The {dropped} oldest messages of the compacted span were not summarized")),
+            text.contains(&format!(
+                "The {dropped} oldest messages of the compacted span were not summarized"
+            )),
             "{text}"
         );
-        assert!(text.contains("middle of its longest messages was clipped"), "{text}");
+        assert!(
+            text.contains("middle of its longest messages was clipped"),
+            "{text}"
+        );
 
         let (_, _, none) = bounded_chunks(&span(16), 100_000);
         assert_eq!(none, 0);
@@ -1797,17 +1930,29 @@ mod tests {
     /// one it cannot place is assumed small, not as large as the run's.
     #[tokio::test]
     async fn the_smol_writer_gets_chunks_its_window_holds() {
-        let model = WithSmol { run: stub("## Progress\nrun"), smol: stub("## Progress\nsmol") };
+        let model = WithSmol {
+            run: stub("## Progress\nrun"),
+            smol: stub("## Progress\nsmol"),
+        };
         let mut big = vec![json!({ "role": "user", "content": "the task" })];
         for i in 0..30 {
-            big.push(json!({ "role": "assistant", "content": format!("m{i} {}", "x".repeat(8_000)) }));
+            big.push(
+                json!({ "role": "assistant", "content": format!("m{i} {}", "x".repeat(8_000)) }),
+            );
         }
         state_of(&big, None, 1_000_000, &model).await;
         let requests = model.smol.requests.lock().await;
-        assert!(requests.len() > 1, "a 60K-token span is several chunks for a 32K writer");
+        assert!(
+            requests.len() > 1,
+            "a 60K-token span is several chunks for a 32K writer"
+        );
         for request in requests.iter() {
             let body = request["messages"][1]["content"].as_str().unwrap();
-            assert!(body.len() <= SMOL_FALLBACK_WINDOW as usize * 2 + 1_000, "{}", body.len());
+            assert!(
+                body.len() <= SMOL_FALLBACK_WINDOW as usize * 2 + 1_000,
+                "{}",
+                body.len()
+            );
         }
         assert_eq!(*model.run.calls.lock().unwrap(), 0);
     }
@@ -1816,7 +1961,10 @@ mod tests {
     /// with the run model's retry rather than dropped with the empty text.
     #[tokio::test]
     async fn every_summarizer_request_is_charged() {
-        let model = WithSmol { run: Billed("## Progress\nRUN", 1_000, 50), smol: Billed(" ", 900, 7) };
+        let model = WithSmol {
+            run: Billed("## Progress\nRUN", 1_000, 50),
+            smol: Billed(" ", 900, 7),
+        };
         let (_, report) = state_of(&span(16), None, 100_000, &model).await;
         assert_eq!(report.model.as_deref(), Some("m"), "the run model wrote it");
         let usage = report.usage.expect("both requests reported usage");
@@ -1824,9 +1972,18 @@ mod tests {
         assert_eq!(usage.completion_tokens, Some(57));
 
         // Still charged when the run model's retry then fails.
-        let model = WithSmol { run: FailingModel, smol: Billed("", 900, 7) };
+        let model = WithSmol {
+            run: FailingModel,
+            smol: Billed("", 900, 7),
+        };
         let (_, report) = state_of(&span(16), None, 100_000, &model).await;
-        assert_eq!(report.usage.expect("the smol request was billed").completion_tokens, Some(7));
+        assert_eq!(
+            report
+                .usage
+                .expect("the smol request was billed")
+                .completion_tokens,
+            Some(7)
+        );
         assert_eq!(report.model, None, "no model wrote the sections");
     }
 
@@ -1840,8 +1997,14 @@ mod tests {
         state_of(&span, None, 100_000, &model).await;
         let requests = model.requests.lock().await;
         let body = requests[0]["messages"][1]["content"].as_str().unwrap();
-        assert!(body.starts_with("Earlier sections, to merge:\n## Progress\nwe built a.txt"), "{body}");
-        assert!(!body.contains(SUMMARY_MARKER), "the old summary is not rendered as transcript");
+        assert!(
+            body.starts_with("Earlier sections, to merge:\n## Progress\nwe built a.txt"),
+            "{body}"
+        );
+        assert!(
+            !body.contains(SUMMARY_MARKER),
+            "the old summary is not rendered as transcript"
+        );
     }
 
     /// The sizing `/compact` tests run under: a 100K window at the default ratio.
@@ -1869,9 +2032,15 @@ mod tests {
         let input = convo(20);
         // Each `msgN` message is 8 or 9 tokens by the preflight's rule: 36
         // holds the newest four.
-        let (out, report) =
-            compact_conversation(&input, "m", &model, 36, &HarnessContext::default(), default_sizing())
-                .await;
+        let (out, report) = compact_conversation(
+            &input,
+            "m",
+            &model,
+            36,
+            &HarnessContext::default(),
+            default_sizing(),
+        )
+        .await;
         assert!(report.is_some());
         assert_eq!(out[0], input[0]);
         assert!(continuation::is_state(&out[1]));
@@ -1879,9 +2048,15 @@ mod tests {
         assert_eq!(&out[2..], &input[input.len() - 4..]);
 
         // A conversation that fits the tail has nothing to drop.
-        let (same, none) =
-            compact_conversation(&convo(4), "m", &model, 1_000, &HarnessContext::default(), default_sizing())
-                .await;
+        let (same, none) = compact_conversation(
+            &convo(4),
+            "m",
+            &model,
+            1_000,
+            &HarnessContext::default(),
+            default_sizing(),
+        )
+        .await;
         assert_eq!(same, convo(4));
         assert!(none.is_none());
     }
@@ -1898,12 +2073,23 @@ mod tests {
             input.push(result(&format!("t{i}"), 40_000));
         }
         let keep = tail_tokens(100_000);
-        let (out, _) =
-            compact_conversation(&input, "m", &model, keep, &HarnessContext::default(), default_sizing())
-                .await;
+        let (out, _) = compact_conversation(
+            &input,
+            "m",
+            &model,
+            keep,
+            &HarnessContext::default(),
+            default_sizing(),
+        )
+        .await;
         let kept: u64 = out[2..].iter().map(message_tokens).sum();
         assert!(kept <= 3 * keep, "kept {kept} tokens");
-        assert_eq!(out.len(), 4, "the newest call and its result: {}", out.len());
+        assert_eq!(
+            out.len(),
+            4,
+            "the newest call and its result: {}",
+            out.len()
+        );
     }
 
     fn call(id: &str) -> Value {
@@ -1928,7 +2114,11 @@ mod tests {
         let cut = token_tail_start(&rest, tail_tokens(100_000)).unwrap();
         let kept: u64 = rest[cut..].iter().map(message_tokens).sum();
         assert!(kept <= 3 * tail_tokens(100_000), "kept {kept} tokens");
-        assert_eq!(rest[cut], rest[rest.len() - 2], "the last complete call is kept");
+        assert_eq!(
+            rest[cut],
+            rest[rest.len() - 2],
+            "the last complete call is kept"
+        );
         assert_eq!(rest.len() - cut, 2, "with its result and nothing more");
     }
 
@@ -1959,7 +2149,11 @@ mod tests {
     /// Nothing worth dropping in front of the tail is no compaction.
     #[test]
     fn a_short_conversation_has_no_token_tail_cut() {
-        let rest = vec![json!({ "role": "user", "content": "task" }), call("a"), result("a", 10)];
+        let rest = vec![
+            json!({ "role": "user", "content": "task" }),
+            call("a"),
+            result("a", 10),
+        ];
         assert!(token_tail_start(&rest, 1_000).is_none());
     }
 
@@ -1968,9 +2162,16 @@ mod tests {
     fn both_summary_forms_are_recognized() {
         assert!(is_compaction_summary(&summary_message("x")));
         assert_eq!(legacy_summary_text(&summary_message("x")), Some("x"));
-        let state = continuation::build(&continuation::Gathered::default(), &HarnessContext::default(), Caps::user_only(10), None);
+        let state = continuation::build(
+            &continuation::Gathered::default(),
+            &HarnessContext::default(),
+            Caps::user_only(10),
+            None,
+        );
         assert!(is_compaction_summary(&state));
-        assert!(!is_compaction_summary(&json!({ "role": "system", "content": "prompt" })));
+        assert!(!is_compaction_summary(
+            &json!({ "role": "system", "content": "prompt" })
+        ));
     }
 
     #[test]
@@ -2038,10 +2239,12 @@ mod tests {
     fn an_image_part_costs_a_fixed_estimate_not_its_base64_length() {
         // Three ~750 KB camera frames: as text, ~560K tokens, far past a 128K
         // window's trigger; as images, a few thousand.
-        let frame = |_| json!({
-            "type": "image_url",
-            "image_url": { "url": format!("data:image/png;base64,{}", "A".repeat(750_000)) },
-        });
+        let frame = |_| {
+            json!({
+                "type": "image_url",
+                "image_url": { "url": format!("data:image/png;base64,{}", "A".repeat(750_000)) },
+            })
+        };
         let observation = json!({
             "model": "m",
             "messages": [
@@ -2050,7 +2253,10 @@ mod tests {
             ],
         });
         let estimate = estimate_request_tokens(&observation);
-        assert!(estimate >= 3 * IMAGE_PART_TOKENS as u64, "images still count: {estimate}");
+        assert!(
+            estimate >= 3 * IMAGE_PART_TOKENS as u64,
+            "images still count: {estimate}"
+        );
         assert!(
             estimate < trigger_tokens(128_000, DEFAULT_COMPACTION_RATIO, None),
             "one observation must not trigger compaction: {estimate}"

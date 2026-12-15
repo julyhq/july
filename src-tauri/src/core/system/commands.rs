@@ -65,7 +65,10 @@ fn stage_for_deletion(data_folder: &std::path::Path, targets: &[&str], trash: &s
         log::info!("Staging for deletion: {}", path.display());
         let dest = trash.join(name);
         if let Err(e) = rename_with_retry(&path, &dest) {
-            log::warn!("Failed to move {}: {e}; staging its contents", path.display());
+            log::warn!(
+                "Failed to move {}: {e}; staging its contents",
+                path.display()
+            );
             let left = stage_contents(&path, &dest);
             if left > 0 {
                 log::warn!("{left} locked entries stay in {}", path.display());
@@ -668,7 +671,11 @@ fn admin_write_shell_profile(env_file_path: &str, content: &str) -> Result<(), S
         .stdin
         .take()
         .ok_or_else(|| "osascript has no stdin".to_string())
-        .and_then(|mut stdin| stdin.write_all(script.as_bytes()).map_err(|e| e.to_string()));
+        .and_then(|mut stdin| {
+            stdin
+                .write_all(script.as_bytes())
+                .map_err(|e| e.to_string())
+        });
     let output = child.wait_with_output().map_err(|e| e.to_string())?;
     written?;
     drop(staged);
@@ -962,14 +969,12 @@ fn build_claude_code_env_vars(
     small_model: Option<String>,
     custom_env_vars: Vec<serde_json::Value>,
 ) -> Result<Vec<(String, String)>, String> {
-    let token = api_key
-        .filter(|k| !k.trim().is_empty())
-        .ok_or_else(|| {
-            "No local API key is set. Open Settings > Local API Server, set an API key, \
+    let token = api_key.filter(|k| !k.trim().is_empty()).ok_or_else(|| {
+        "No local API key is set. Open Settings > Local API Server, set an API key, \
              and try again: Claude Code needs a real key to authenticate with the local \
              server and reach remote models."
-                .to_string()
-        })?;
+            .to_string()
+    })?;
 
     let mut env_vars: Vec<(String, String)> = Vec::with_capacity(8);
     env_vars.push(("ANTHROPIC_BASE_URL".to_string(), api_url));
@@ -1374,7 +1379,10 @@ mod tests {
     fn sweep_keeps_the_record_until_the_trash_is_gone() {
         let tmp = tempdir().unwrap();
         let record = tmp.path().join(PENDING_TRASH_FILE);
-        let trash = tmp.path().join("data").join(format!("{RESET_TRASH_PREFIX}1"));
+        let trash = tmp
+            .path()
+            .join("data")
+            .join(format!("{RESET_TRASH_PREFIX}1"));
         fs::create_dir_all(&trash).unwrap();
         let Some(locked) = locked_dir(&trash) else {
             return;
@@ -1437,10 +1445,10 @@ mod tests {
             .map(|(_, v)| v.as_str())
             .unwrap();
         assert_eq!(token, "sk-real-secret");
-        assert!(env
-            .iter()
-            .all(|(_, v)| v != "jan"),
-            "placeholder must never be shipped as a token");
+        assert!(
+            env.iter().all(|(_, v)| v != "jan"),
+            "placeholder must never be shipped as a token"
+        );
     }
 
     #[test]
@@ -1496,14 +1504,18 @@ mod tests {
         assert!(script.starts_with(r#"do shell script "dst='/Users/o'\\''b\"c\\d/.zshenv'; dir='/Users/o'\\''b\"c\\d'; src='/var/t/jan_env.x/profile'; "#));
         assert!(script.ends_with(r#"exit $r" with administrator privileges"#));
         // Only the escaped quotes remain inside the AppleScript string.
-        let inner = &script["do shell script \"".len()..script.len() - "\" with administrator privileges".len()];
-        assert!(!inner.replace(r#"\\"#, "").replace(r#"\""#, "").contains('"'));
+        let inner = &script
+            ["do shell script \"".len()..script.len() - "\" with administrator privileges".len()];
+        assert!(!inner
+            .replace(r#"\\"#, "")
+            .replace(r#"\""#, "")
+            .contains('"'));
     }
 
     #[test]
     fn admin_write_command_carries_paths_not_content() {
-        let cmd = admin_write_shell_command("/Users/a/.zshenv", "/var/t/jan_env.x/profile", 501)
-            .unwrap();
+        let cmd =
+            admin_write_shell_command("/Users/a/.zshenv", "/var/t/jan_env.x/profile", 501).unwrap();
         assert!(cmd.contains("src='/var/t/jan_env.x/profile';"));
         assert!(cmd.contains("'Regular File:501:600'"));
         assert!(cmd.contains(&format!("-gt {MAX_ADMIN_PROFILE_BYTES}")));
@@ -1529,7 +1541,10 @@ mod tests {
         let staged = stage_admin_profile("export A=1\n").unwrap();
         let dir = staged.dir.clone();
         assert!(dir.starts_with(std::env::temp_dir()));
-        assert_eq!(fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(
+            fs::metadata(&dir).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
         let meta = fs::symlink_metadata(&staged.file).unwrap();
         assert!(meta.file_type().is_file());
         assert_eq!(meta.permissions().mode() & 0o777, 0o600);
@@ -1553,8 +1568,8 @@ mod tests {
     #[cfg(target_os = "macos")]
     fn run_admin_write(dst: &std::path::Path, src: &std::path::Path) -> std::process::Output {
         let uid = unsafe { libc::getuid() };
-        let cmd = admin_write_shell_command(dst.to_str().unwrap(), src.to_str().unwrap(), uid)
-            .unwrap();
+        let cmd =
+            admin_write_shell_command(dst.to_str().unwrap(), src.to_str().unwrap(), uid).unwrap();
         std::process::Command::new("/bin/sh")
             .arg("-c")
             .arg(cmd)
@@ -1572,16 +1587,30 @@ mod tests {
         fs::set_permissions(&dst, fs::Permissions::from_mode(0o640)).unwrap();
         let content = "export A='it'\\''s'\n$(touch /tmp/never)\n";
         let out = run_admin_write(&dst, &admin_source(dir.path(), content));
-        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
         assert_eq!(fs::read_to_string(&dst).unwrap(), content);
-        assert_eq!(fs::metadata(&dst).unwrap().permissions().mode() & 0o777, 0o640);
+        assert_eq!(
+            fs::metadata(&dst).unwrap().permissions().mode() & 0o777,
+            0o640
+        );
 
         // A profile that does not exist yet is created, private.
         let new = dir.path().join(".bash_profile");
         let out = run_admin_write(&new, &admin_source(dir.path(), "export B=1\n"));
-        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
         assert_eq!(fs::read_to_string(&new).unwrap(), "export B=1\n");
-        assert_eq!(fs::metadata(&new).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            fs::metadata(&new).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
     }
 
     #[cfg(target_os = "macos")]
@@ -1599,7 +1628,10 @@ mod tests {
         assert!(err.contains("is a symbolic link"), "{err}");
         assert!(err.contains("Jan won't replace it"), "{err}");
         assert_eq!(fs::read_to_string(&target).unwrap(), "original\n");
-        assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+        assert!(fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink());
 
         // Dangling symlink: refused too, nothing created at its target.
         let dangling = dir.path().join(".bashrc");
@@ -1629,7 +1661,10 @@ mod tests {
         assert!(!out.status.success());
         let err = String::from_utf8_lossy(&out.stderr);
         assert!(err.contains("is on a different volume"), "{err}");
-        assert!(err.contains("Jan can't update it with administrator rights"), "{err}");
+        assert!(
+            err.contains("Jan can't update it with administrator rights"),
+            "{err}"
+        );
         assert!(!dst.exists());
 
         // osascript hands the script's stderr back; it reaches the error text.
@@ -1663,7 +1698,9 @@ mod tests {
 
         // A directory, and a file that is not there: refused.
         assert!(!run_admin_write(&dst, dir.path()).status.success());
-        assert!(!run_admin_write(&dst, &dir.path().join("gone")).status.success());
+        assert!(!run_admin_write(&dst, &dir.path().join("gone"))
+            .status
+            .success());
         assert_eq!(fs::read_to_string(&dst).unwrap(), "old\n");
 
         // Owned by someone else: refused (the command expects another uid).
@@ -1671,7 +1708,11 @@ mod tests {
         let other = unsafe { libc::getuid() } + 1;
         let cmd = admin_write_shell_command(dst.to_str().unwrap(), real.to_str().unwrap(), other)
             .unwrap();
-        let out = std::process::Command::new("/bin/sh").arg("-c").arg(cmd).output().unwrap();
+        let out = std::process::Command::new("/bin/sh")
+            .arg("-c")
+            .arg(cmd)
+            .output()
+            .unwrap();
         assert!(!out.status.success());
         assert!(String::from_utf8_lossy(&out.stderr).contains("unexpected"));
         assert_eq!(fs::read_to_string(&dst).unwrap(), "old\n");
@@ -1950,9 +1991,8 @@ mod tests {
     #[test]
     fn env_cleanup_keeps_user_line_that_only_ends_with_the_legacy_marker() {
         let m = LEGACY_ENV_MARKER;
-        let content = format!(
-            "alias x='y' {m}\nexport KEEP=1\nexport ALSO=2\n{m}\nexport AFTER=1\n"
-        );
+        let content =
+            format!("alias x='y' {m}\nexport KEEP=1\nexport ALSO=2\n{m}\nexport AFTER=1\n");
         // The trailing line is not Jan's opening marker, so the lines up to
         // the next marker stay; only the whole-line marker is removed.
         assert_eq!(

@@ -47,7 +47,11 @@ fn serve(content_type: &'static str, reply: &'static str) -> (String, Seen) {
             if reader.read_exact(&mut body).is_err() {
                 continue;
             }
-            let path = request_line.split_whitespace().nth(1).unwrap_or("").to_string();
+            let path = request_line
+                .split_whitespace()
+                .nth(1)
+                .unwrap_or("")
+                .to_string();
             sink.lock().unwrap().push((path, body));
             let _ = write!(
                 stream,
@@ -90,12 +94,24 @@ impl Scratch {
         let out = self
             .command()
             .args([
-                "config", "set", "--provider", "stub", "--api-key", "test-key", "--base-url",
-                base_url, "--model", "stub-model",
+                "config",
+                "set",
+                "--provider",
+                "stub",
+                "--api-key",
+                "test-key",
+                "--base-url",
+                base_url,
+                "--model",
+                "stub-model",
             ])
             .output()
             .unwrap();
-        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
     }
 
     fn run(&self, env: &[(&str, &str)]) -> Output {
@@ -130,7 +146,10 @@ impl Drop for Scratch {
 }
 
 fn stdout_is_protocol_only(out: &Output) {
-    for line in String::from_utf8_lossy(&out.stdout).lines().filter(|l| !l.trim().is_empty()) {
+    for line in String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+    {
         let record: serde_json::Value =
             serde_json::from_str(line).unwrap_or_else(|e| panic!("non-JSON stdout {line:?}: {e}"));
         assert!(record.get("type").is_some(), "{line}");
@@ -150,7 +169,11 @@ fn an_enabled_run_exports_metrics_and_logs_and_keeps_stdout_clean() {
         ("OTEL_EXPORTER_OTLP_PROTOCOL", "http/json"),
         ("OTEL_RESOURCE_ATTRIBUTES", "tenant.id=t-1"),
     ]);
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     stdout_is_protocol_only(&out);
 
     let seen = seen.lock().unwrap().clone();
@@ -159,15 +182,27 @@ fn an_enabled_run_exports_metrics_and_logs_and_keeps_stdout_clean() {
             .iter()
             .rev()
             .find(|(p, _)| p == path)
-            .unwrap_or_else(|| panic!("no POST {path}: {:?}", seen.iter().map(|s| &s.0).collect::<Vec<_>>()));
+            .unwrap_or_else(|| {
+                panic!(
+                    "no POST {path}: {:?}",
+                    seen.iter().map(|s| &s.0).collect::<Vec<_>>()
+                )
+            });
         serde_json::from_slice(body).unwrap()
     };
     let metrics = body("/v1/metrics");
     let text = metrics.to_string();
-    for name in ["jan_agent.session.count", "jan_agent.token.usage", "jan_agent.prompt.count"] {
+    for name in [
+        "jan_agent.session.count",
+        "jan_agent.token.usage",
+        "jan_agent.prompt.count",
+    ] {
         assert!(text.contains(name), "{name} missing from {text}");
     }
-    assert!(text.contains("tenant.id") && text.contains("\"stub-model\""), "{text}");
+    assert!(
+        text.contains("tenant.id") && text.contains("\"stub-model\""),
+        "{text}"
+    );
 
     let all_logs: String = seen
         .iter()
@@ -194,7 +229,15 @@ fn nothing_is_sent_unless_telemetry_is_enabled() {
         ("OTEL_EXPORTER_OTLP_ENDPOINT", &collector),
         ("OTEL_EXPORTER_OTLP_PROTOCOL", "http/json"),
     ]);
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     std::thread::sleep(Duration::from_millis(200));
-    assert!(seen.lock().unwrap().is_empty(), "{:?}", seen.lock().unwrap());
+    assert!(
+        seen.lock().unwrap().is_empty(),
+        "{:?}",
+        seen.lock().unwrap()
+    );
 }

@@ -35,7 +35,9 @@ pub enum Transition {
     /// `exit_code` is 0 for a deliberate unload or an eviction and nonzero for
     /// a failed load, which is how upstream marks one (`is_failed`) and how the
     /// desktop tells the two apart.
-    Unloaded { exit_code: i32 },
+    Unloaded {
+        exit_code: i32,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -194,5 +196,4 @@ mod tests {
         assert_eq!(v["data"]["progress"]["value"], 0.42);
         assert_eq!(v["data"]["progress"]["stages"][1], "mmproj_model");
     }
-
 }

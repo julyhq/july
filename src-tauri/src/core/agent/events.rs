@@ -27,7 +27,9 @@ pub const MAIN_AGENT: &str = "main";
 /// survive a round trip, not just a write, so `#[serde(tag = "type")]` keeps the
 /// tag on both sides.
 /// Where a [`StreamEvent::Compaction`] is in its round trip.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum CompactionPhase {
     Started,
@@ -38,7 +40,9 @@ pub enum CompactionPhase {
 }
 
 /// Which path asked for a [`StreamEvent::Compaction`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum CompactionReason {
     /// The request about to be sent was over the window's trigger.
@@ -217,7 +221,11 @@ pub enum StreamEvent {
     /// `Subagent`; a subagent's `message_main_agent` is emitted on the main
     /// run's. Display-only: the message itself is already in the reader's
     /// history.
-    AgentMessage { from: String, to: String, text: String },
+    AgentMessage {
+        from: String,
+        to: String,
+        text: String,
+    },
     /// The loop is summarizing part of the conversation to make room. Sent as
     /// `Started` before the summarizer call and `Finished` or `Failed` after
     /// it, so a consumer can show progress for what is otherwise a silent
@@ -515,7 +523,11 @@ fn tool_label(name: &str, args: &serde_json::Value, past: bool) -> String {
     if let Some((verb, kind, item)) = labelled {
         let verb = verb.word(past);
         return if item.is_empty() {
-            let plural = if kind == "memory" { "memory notes" } else { "skills" };
+            let plural = if kind == "memory" {
+                "memory notes"
+            } else {
+                "skills"
+            };
             format!("{verb} {plural}")
         } else {
             format!("{verb} {kind}: {item}")
@@ -562,7 +574,11 @@ fn memory_label(args: &serde_json::Value) -> (Verb, &'static str, String) {
         _ => Verb::Read,
     };
     let item = match args.get("op").and_then(|v| v.as_str()) {
-        Some("search") => args.get("query").and_then(|v| v.as_str()).unwrap_or_default().to_string(),
+        Some("search") => args
+            .get("query")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string(),
         _ => arg_name(args),
     };
     (verb, "memory", item)
@@ -598,7 +614,11 @@ impl Usage {
             .get("prompt_tokens_details")
             .and_then(|d| d.get("cached_tokens"))
             .and_then(|v| v.as_u64())
-            .or_else(|| usage.get("cache_read_input_tokens").and_then(|v| v.as_u64()));
+            .or_else(|| {
+                usage
+                    .get("cache_read_input_tokens")
+                    .and_then(|v| v.as_u64())
+            });
         let cache_write_tokens = usage
             .get("cache_creation_input_tokens")
             .and_then(|v| v.as_u64())
@@ -1045,7 +1065,10 @@ pub(crate) mod tests {
             describe_tool_call("memory", &json!({"op": "view"})),
             "Reading memory notes"
         );
-        assert_eq!(describe_tool_call("skill_list", &json!({})), "Reading skills");
+        assert_eq!(
+            describe_tool_call("skill_list", &json!({})),
+            "Reading skills"
+        );
         assert_eq!(
             describe_tool_call("memory", &json!({"op": "delete", "name": "old"})),
             "Deleting memory: old"
@@ -1055,7 +1078,10 @@ pub(crate) mod tests {
             "Searching memory: yarn"
         );
         assert_eq!(
-            describe_tool_call("memory", &json!({"op": "move", "name": "old", "to": "tui/old"})),
+            describe_tool_call(
+                "memory",
+                &json!({"op": "move", "name": "old", "to": "tui/old"})
+            ),
             "Moving memory: old"
         );
     }
@@ -1063,11 +1089,17 @@ pub(crate) mod tests {
     #[test]
     fn describe_labels_fallback_path_ops() {
         assert_eq!(
-            describe_tool_call("read", &json!({"path": "/home/u/.jan/projects/app-1/skills/deploy.md"})),
+            describe_tool_call(
+                "read",
+                &json!({"path": "/home/u/.jan/projects/app-1/skills/deploy.md"})
+            ),
             "Reading skill: deploy"
         );
         assert_eq!(
-            describe_tool_call("write", &json!({"path": "/home/u/.jan/projects/app-1/memory/decisions.md"})),
+            describe_tool_call(
+                "write",
+                &json!({"path": "/home/u/.jan/projects/app-1/memory/decisions.md"})
+            ),
             "Updating memory: decisions"
         );
     }

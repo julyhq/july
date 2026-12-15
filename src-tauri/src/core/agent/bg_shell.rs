@@ -92,7 +92,13 @@ impl BackgroundShells {
     /// context a compaction writes: the call that backgrounded them is in the
     /// span the compaction drops.
     pub(crate) fn running_ids(&self) -> Vec<u64> {
-        self.state.lock().unwrap().pending.iter().map(|p| p.id).collect()
+        self.state
+            .lock()
+            .unwrap()
+            .pending
+            .iter()
+            .map(|p| p.id)
+            .collect()
     }
 
     /// Take every queued ping, oldest first.
@@ -152,7 +158,11 @@ impl BackgroundShells {
     /// and its completion still pings if it ever lands.
     fn abandon_expired(&self) {
         let now = tokio::time::Instant::now();
-        self.state.lock().unwrap().pending.retain(|p| p.deadline > now);
+        self.state
+            .lock()
+            .unwrap()
+            .pending
+            .retain(|p| p.deadline > now);
     }
 }
 

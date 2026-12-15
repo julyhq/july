@@ -390,23 +390,23 @@ pub(crate) fn discover_plugins(root: &Path) -> Vec<SkillEntry> {
     let mut out: Vec<SkillEntry> = Vec::new();
     for_each_plugin_dir(root, |plugin, path| {
         let mut tagged = Vec::new();
-            for e in scan_skill_dir(&path.join("skills")) {
-                tagged.push(SkillEntry {
-                    plugin: Some(plugin.to_string()),
-                    ..e
-                });
-            }
-            let root_md = path.join("SKILL.md");
-            if root_md.is_file() {
-                tagged.push(SkillEntry {
-                    name: plugin.to_string(),
-                    file: root_md,
-                    is_folder: false,
-                    plugin: Some(plugin.to_string()),
-                    user: false,
-                });
-            }
-            out.extend(tagged);
+        for e in scan_skill_dir(&path.join("skills")) {
+            tagged.push(SkillEntry {
+                plugin: Some(plugin.to_string()),
+                ..e
+            });
+        }
+        let root_md = path.join("SKILL.md");
+        if root_md.is_file() {
+            tagged.push(SkillEntry {
+                name: plugin.to_string(),
+                file: root_md,
+                is_folder: false,
+                plugin: Some(plugin.to_string()),
+                user: false,
+            });
+        }
+        out.extend(tagged);
     });
     out.sort_by(|a, b| a.name.cmp(&b.name));
     out
@@ -672,7 +672,6 @@ fn default_jan_skill_meta() -> SkillMeta {
     }
 }
 
-
 /// Metadata for every project skill (name + description + invocation
 /// flags). Keeps empty stubs so the user can see and edit them.
 ///
@@ -776,7 +775,6 @@ pub(crate) fn read_raw(root: &Path, name: &str) -> Result<String, String> {
     std::fs::read_to_string(&entry.file).map_err(|e| format!("ERROR: {e}"))
 }
 
-
 /// Parse a `/skill:<name>` invocation in a user draft.
 ///
 /// Returns `(name, args)` for:
@@ -858,10 +856,9 @@ pub(crate) fn build_invocation_message(
         find_user_skill(&user_skills, name).ok_or_else(|| format!("skill '{name}' not found"))?;
     let body = match resolve_readable(root, name) {
         Ok(entry) => {
-            let body = parse(
-                &std::fs::read_to_string(&entry.file).map_err(|e| format!("ERROR: {e}"))?,
-            )
-            .body;
+            let body =
+                parse(&std::fs::read_to_string(&entry.file).map_err(|e| format!("ERROR: {e}"))?)
+                    .body;
             // Folder skills (and single-skill plugins) may bundle files next to
             // their SKILL.md; announce that directory so relative paths resolve.
             let dir_note = entry.is_folder.then(|| {
@@ -893,7 +890,11 @@ pub(crate) fn build_invocation_message(
 /// model-side catalog (enabled whitelist, `disable-model-invocation`), so it
 /// reads exactly the skills the system prompt advertises, plugin and user
 /// skills included. Frontmatter is stripped.
-pub(crate) fn read_for_model(root: &Path, enabled: &[String], name: &str) -> Result<String, String> {
+pub(crate) fn read_for_model(
+    root: &Path,
+    enabled: &[String],
+    name: &str,
+) -> Result<String, String> {
     let not_found = || format!("ERROR: skill '{name}' not found");
     let catalog = catalog(root, enabled);
     let meta = find_user_skill(&catalog, name).ok_or_else(not_found)?;
@@ -1148,12 +1149,20 @@ mod tests {
         write("user_only", "disable-model-invocation: true\n");
 
         let model: Vec<_> = catalog(&root, &[]).into_iter().map(|m| m.name).collect();
-        assert_eq!(model, vec!["both", "model_only", "jan"], "model side: {model:?}");
+        assert_eq!(
+            model,
+            vec!["both", "model_only", "jan"],
+            "model side: {model:?}"
+        );
         let user: Vec<_> = user_catalog(&root, &[])
             .into_iter()
             .map(|m| m.name)
             .collect();
-        assert_eq!(user, vec!["both", "user_only", "jan"], "user side: {user:?}");
+        assert_eq!(
+            user,
+            vec!["both", "user_only", "jan"],
+            "user side: {user:?}"
+        );
 
         // Both flags still visible to the management list.
         let all = list_meta(&root);
@@ -1335,7 +1344,11 @@ mod tests {
         // An interrupted install stage must not leak its skills.
         let staging = plugins_dir(&root).join(".installing-12345");
         std::fs::create_dir_all(staging.join("skills").join("half")).unwrap();
-        std::fs::write(staging.join("skills").join("half").join("SKILL.md"), "partial").unwrap();
+        std::fs::write(
+            staging.join("skills").join("half").join("SKILL.md"),
+            "partial",
+        )
+        .unwrap();
 
         let entries = discover_plugins(&root);
         let names: Vec<String> = entries.iter().map(qualified_name).collect();
@@ -1492,7 +1505,11 @@ mod tests {
     /// A repo with one commit plus a linked worktree, or skip when git is
     /// unavailable. Returns `(main_root, linked_root)`.
     fn repo_with_linked_worktree(tag: &str) -> Option<(std::path::PathBuf, std::path::PathBuf)> {
-        if std::process::Command::new("git").arg("--version").output().is_err() {
+        if std::process::Command::new("git")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
             return None;
         }
         let n = std::time::SystemTime::UNIX_EPOCH
@@ -1510,7 +1527,14 @@ mod tests {
                 .unwrap_or(false)
         };
         if !run(&["init", "-q", "."])
-            || !run(&["commit", "--allow-empty", "--no-gpg-sign", "-q", "-m", "init"])
+            || !run(&[
+                "commit",
+                "--allow-empty",
+                "--no-gpg-sign",
+                "-q",
+                "-m",
+                "init",
+            ])
         {
             return None;
         }
@@ -1547,7 +1571,11 @@ mod tests {
         );
         // Both checkouts resolve to one store, so the file lives in it.
         let entry = resolve_readable(&linked, "shared-plugin:prep").unwrap();
-        assert!(entry.file.starts_with(plugins_dir(&main)), "{:?}", entry.file);
+        assert!(
+            entry.file.starts_with(plugins_dir(&main)),
+            "{:?}",
+            entry.file
+        );
         assert_eq!(plugins_dir(&linked), plugins_dir(&main));
 
         let _ = std::fs::remove_dir_all(&main);
@@ -1600,18 +1628,38 @@ mod tests {
     #[test]
     fn user_scope_skills_reach_catalogs_and_reads_from_any_project() {
         let mut user = UserSkills::new();
-        user.folder("u394-review", "---\ndescription: Review a diff\n---\nreview body\n");
-        user.flat("u394-notes", "---\ndescription: Take notes\n---\nnotes body\n");
+        user.folder(
+            "u394-review",
+            "---\ndescription: Review a diff\n---\nreview body\n",
+        );
+        user.flat(
+            "u394-notes",
+            "---\ndescription: Take notes\n---\nnotes body\n",
+        );
         for tag in ["ua", "ub"] {
             let root = temp_root(tag);
             let model = catalog(&root, &[]);
-            let m = model.iter().find(|m| m.name == "u394-review").expect("user skill listed");
+            let m = model
+                .iter()
+                .find(|m| m.name == "u394-review")
+                .expect("user skill listed");
             assert_eq!(m.scope, SkillScope::User);
             assert_eq!(m.description, "Review a diff");
-            assert!(model.iter().any(|m| m.name == "u394-notes"), "flat user skill");
-            assert!(user_catalog(&root, &[]).iter().any(|m| m.name == "u394-review"));
-            assert_eq!(read_for_model(&root, &[], "u394-review").unwrap(), "review body");
-            assert_eq!(read_for_model(&root, &[], "u394-notes").unwrap(), "notes body");
+            assert!(
+                model.iter().any(|m| m.name == "u394-notes"),
+                "flat user skill"
+            );
+            assert!(user_catalog(&root, &[])
+                .iter()
+                .any(|m| m.name == "u394-review"));
+            assert_eq!(
+                read_for_model(&root, &[], "u394-review").unwrap(),
+                "review body"
+            );
+            assert_eq!(
+                read_for_model(&root, &[], "u394-notes").unwrap(),
+                "notes body"
+            );
             let (msg, _) = build_invocation_message(&root, "u394-review", "").unwrap();
             assert!(msg.contains("review body"), "{msg}");
             let _ = std::fs::remove_dir_all(&root);
@@ -1621,21 +1669,34 @@ mod tests {
     #[test]
     fn project_skill_shadows_a_same_named_user_skill_and_report_marks_it() {
         let mut user = UserSkills::new();
-        user.folder("u394-deploy", "---\ndescription: user deploy\n---\nuser body\n");
+        user.folder(
+            "u394-deploy",
+            "---\ndescription: user deploy\n---\nuser body\n",
+        );
         let root = temp_root("shadow");
-        project_skill(&root, "u394-deploy", "---\ndescription: project deploy\n---\nproject body\n");
+        project_skill(
+            &root,
+            "u394-deploy",
+            "---\ndescription: project deploy\n---\nproject body\n",
+        );
 
         let model = catalog(&root, &[]);
         let hits: Vec<_> = model.iter().filter(|m| m.name == "u394-deploy").collect();
         assert_eq!(hits.len(), 1, "one entry per name");
         assert_eq!(hits[0].scope, SkillScope::Project);
         assert_eq!(hits[0].description, "project deploy");
-        assert_eq!(read_for_model(&root, &[], "u394-deploy").unwrap(), "project body");
+        assert_eq!(
+            read_for_model(&root, &[], "u394-deploy").unwrap(),
+            "project body"
+        );
 
         let rows = report(&root, &[]);
         let rows: Vec<_> = rows.iter().filter(|r| r.name == "u394-deploy").collect();
         assert_eq!(rows.len(), 2, "winner and shadowed entry both reported");
-        assert_eq!((rows[0].scope, rows[0].shadowed_by), (SkillScope::Project, None));
+        assert_eq!(
+            (rows[0].scope, rows[0].shadowed_by),
+            (SkillScope::Project, None)
+        );
         assert_eq!(
             (rows[1].scope, rows[1].shadowed_by),
             (SkillScope::User, Some(SkillScope::Project))
@@ -1646,9 +1707,17 @@ mod tests {
     #[test]
     fn plugin_skills_stay_qualified_beside_a_same_named_user_skill() {
         let mut user = UserSkills::new();
-        user.folder("u394-prepare", "---\ndescription: user prep\n---\nuser prep body\n");
+        user.folder(
+            "u394-prepare",
+            "---\ndescription: user prep\n---\nuser prep body\n",
+        );
         let root = temp_root("plugq");
-        plugin_skill(&root, "rel", "u394-prepare", "---\ndescription: plugin prep\n---\nplugin prep body\n");
+        plugin_skill(
+            &root,
+            "rel",
+            "u394-prepare",
+            "---\ndescription: plugin prep\n---\nplugin prep body\n",
+        );
 
         let model = catalog(&root, &[]);
         let plain = model.iter().find(|m| m.name == "u394-prepare").unwrap();
@@ -1656,10 +1725,18 @@ mod tests {
         let qualified = model.iter().find(|m| m.name == "rel:u394-prepare").unwrap();
         assert_eq!(qualified.scope, SkillScope::Plugin);
         // The plain name is the user skill; the qualified name is the plugin's.
-        assert_eq!(read_for_model(&root, &[], "u394-prepare").unwrap(), "user prep body");
-        assert_eq!(read_for_model(&root, &[], "rel:u394-prepare").unwrap(), "plugin prep body");
+        assert_eq!(
+            read_for_model(&root, &[], "u394-prepare").unwrap(),
+            "user prep body"
+        );
+        assert_eq!(
+            read_for_model(&root, &[], "rel:u394-prepare").unwrap(),
+            "plugin prep body"
+        );
         // Nothing is shadowed: the names differ.
-        assert!(report(&root, &[]).iter().all(|r| r.shadowed_by.is_none() || r.name == "jan"));
+        assert!(report(&root, &[])
+            .iter()
+            .all(|r| r.shadowed_by.is_none() || r.name == "jan"));
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1684,7 +1761,12 @@ mod tests {
     #[test]
     fn model_reads_plugin_skills_and_honours_filters() {
         let root = temp_root("plugread");
-        plugin_skill(&root, "rel", "prepare", "---\ndescription: prep\n---\nprep body\n");
+        plugin_skill(
+            &root,
+            "rel",
+            "prepare",
+            "---\ndescription: prep\n---\nprep body\n",
+        );
         plugin_skill(
             &root,
             "rel",
@@ -1692,7 +1774,10 @@ mod tests {
             "---\ndescription: s\ndisable-model-invocation: true\n---\nno\n",
         );
         // Qualified and unique-plain names both read.
-        assert_eq!(read_for_model(&root, &[], "rel:prepare").unwrap(), "prep body");
+        assert_eq!(
+            read_for_model(&root, &[], "rel:prepare").unwrap(),
+            "prep body"
+        );
         assert_eq!(read_for_model(&root, &[], "prepare").unwrap(), "prep body");
         // A user-only skill never reaches the model.
         assert!(read_for_model(&root, &[], "rel:secret").is_err());
@@ -1712,13 +1797,20 @@ mod tests {
         for name in ["u394-linked-proj", "u394-linked-user"] {
             let dir = library.join(name);
             std::fs::create_dir_all(&dir).unwrap();
-            std::fs::write(dir.join("SKILL.md"), format!("---\ndescription: {name}\n---\nbody\n"))
-                .unwrap();
+            std::fs::write(
+                dir.join("SKILL.md"),
+                format!("---\ndescription: {name}\n---\nbody\n"),
+            )
+            .unwrap();
         }
         let root = temp_root("symlink");
         let proj_dir = skills_dir(&root);
         std::fs::create_dir_all(&proj_dir).unwrap();
-        symlink(library.join("u394-linked-proj"), proj_dir.join("u394-linked-proj")).unwrap();
+        symlink(
+            library.join("u394-linked-proj"),
+            proj_dir.join("u394-linked-proj"),
+        )
+        .unwrap();
         // A symlink loop and a dangling link must be skipped, not hang or panic.
         symlink(proj_dir.join("loop-b"), proj_dir.join("loop-a")).unwrap();
         symlink(proj_dir.join("loop-a"), proj_dir.join("loop-b")).unwrap();
@@ -1739,19 +1831,33 @@ mod tests {
 
         let model = catalog(&root, &[]);
         let names: Vec<_> = model.iter().map(|m| (m.name.as_str(), m.scope)).collect();
-        assert!(names.contains(&("u394-linked-proj", SkillScope::Project)), "{names:?}");
-        assert!(names.contains(&("u394-linked-user", SkillScope::User)), "{names:?}");
+        assert!(
+            names.contains(&("u394-linked-proj", SkillScope::Project)),
+            "{names:?}"
+        );
+        assert!(
+            names.contains(&("u394-linked-user", SkillScope::User)),
+            "{names:?}"
+        );
         assert_eq!(
-            names.iter().filter(|(n, _)| *n == "u394-linked-proj").count(),
+            names
+                .iter()
+                .filter(|(n, _)| *n == "u394-linked-proj")
+                .count(),
             1,
             "{names:?}"
         );
-        assert!(!names.iter().any(|(n, _)| n.starts_with("loop") || *n == "dangling"));
+        assert!(!names
+            .iter()
+            .any(|(n, _)| n.starts_with("loop") || *n == "dangling"));
         // The duplicate is not reported as shadowing: it is the same file.
         assert!(report(&root, &[])
             .iter()
             .all(|r| r.name != "u394-linked-proj" || r.shadowed_by.is_none()));
-        assert_eq!(read_for_model(&root, &[], "u394-linked-user").unwrap(), "body");
+        assert_eq!(
+            read_for_model(&root, &[], "u394-linked-user").unwrap(),
+            "body"
+        );
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&library);
     }

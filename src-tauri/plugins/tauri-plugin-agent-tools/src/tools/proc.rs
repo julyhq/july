@@ -113,7 +113,11 @@ const CMD_ARGS: &[&str] = &["/D", "/S", "/C"];
 /// one rather than handed `-c`.
 pub fn kind_of(program: &Path) -> ShellKind {
     let text = program.to_string_lossy();
-    let name = text.rsplit(['/', '\\']).next().unwrap_or(&text).to_ascii_lowercase();
+    let name = text
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(&text)
+        .to_ascii_lowercase();
     match name.strip_suffix(".exe").unwrap_or(&name) {
         "pwsh" | "powershell" => ShellKind::PowerShell,
         "cmd" => ShellKind::Cmd,
@@ -328,10 +332,16 @@ pub fn shell() -> &'static ShellConfig {
 /// either. Both would leave 5.1, which always works, unused.
 #[cfg(any(windows, test))]
 fn container_can_run(path: &Path, program_files: &[PathBuf]) -> bool {
-    let p = path.to_string_lossy().replace('/', "\\").to_ascii_lowercase();
+    let p = path
+        .to_string_lossy()
+        .replace('/', "\\")
+        .to_ascii_lowercase();
     !is_app_execution_alias(path)
         && program_files.iter().any(|root| {
-            let root = root.to_string_lossy().replace('/', "\\").to_ascii_lowercase();
+            let root = root
+                .to_string_lossy()
+                .replace('/', "\\")
+                .to_ascii_lowercase();
             let root = root.trim_end_matches('\\');
             !root.is_empty() && p.starts_with(&format!("{root}\\"))
         })
@@ -345,7 +355,10 @@ fn container_can_run(path: &Path, program_files: &[PathBuf]) -> bool {
 /// testable on any host.
 #[cfg(any(windows, test))]
 fn is_app_execution_alias(path: &Path) -> bool {
-    let p = path.to_string_lossy().replace('/', "\\").to_ascii_lowercase();
+    let p = path
+        .to_string_lossy()
+        .replace('/', "\\")
+        .to_ascii_lowercase();
     p.contains("\\microsoft\\windowsapps\\")
 }
 
@@ -531,7 +544,11 @@ impl SandboxEnv {
     pub fn new(scratch: Option<&Path>, pkg: Option<&Path>) -> Self {
         let mut vars = Vec::new();
         if let Some(scratch) = scratch {
-            vars.extend(TEMP_ENV_KEYS.iter().map(|key| (*key, scratch.to_path_buf())));
+            vars.extend(
+                TEMP_ENV_KEYS
+                    .iter()
+                    .map(|key| (*key, scratch.to_path_buf())),
+            );
         }
         if let Some(pkg) = pkg {
             vars.extend(PKG_CACHE_ENV.iter().map(|(key, dir)| (*key, pkg.join(dir))));
@@ -708,8 +725,14 @@ pub fn shell_cwd_supported() -> bool {
 /// handing it `-c`; a `JAN_AGENT_SHELL` of fish or nu takes `-c` too but would
 /// reject the wrapper, so only names known to speak POSIX sh qualify.
 fn speaks_posix(program: &Path) -> bool {
-    let name = program.file_name().and_then(|n| n.to_str()).unwrap_or_default();
-    matches!(name, "sh" | "bash" | "dash" | "zsh" | "ksh" | "mksh" | "ash" | "busybox")
+    let name = program
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default();
+    matches!(
+        name,
+        "sh" | "bash" | "dash" | "zsh" | "ksh" | "mksh" | "ash" | "busybox"
+    )
 }
 
 pub async fn spawn(
@@ -826,11 +849,15 @@ pub async fn spawn_with_stdin(
         // already replaces any spelling.
         #[cfg(unix)]
         {
-            let names: Vec<std::ffi::OsString> =
-                cmd.as_std().get_envs().map(|(name, _)| name.to_owned()).collect();
+            let names: Vec<std::ffi::OsString> = cmd
+                .as_std()
+                .get_envs()
+                .map(|(name, _)| name.to_owned())
+                .collect();
             for name in names {
                 let Some(text) = name.to_str() else { continue };
-                let variant = |(key, _): &(&str, PathBuf)| key.eq_ignore_ascii_case(text) && *key != text;
+                let variant =
+                    |(key, _): &(&str, PathBuf)| key.eq_ignore_ascii_case(text) && *key != text;
                 if sandbox.vars().iter().any(variant) {
                     cmd.env_remove(&name);
                 }
@@ -1104,7 +1131,11 @@ pub fn unregister(thread: Option<&str>, pid: u32) {
 /// Apply `change` to a registered shell; a no-op if the pid already finished
 /// (its task unregistered it in the race).
 fn update(thread: Option<&str>, pid: u32, change: impl FnOnce(&mut ShellProc)) {
-    if let Some(set) = running().lock().unwrap().get_mut(thread.unwrap_or(NO_THREAD)) {
+    if let Some(set) = running()
+        .lock()
+        .unwrap()
+        .get_mut(thread.unwrap_or(NO_THREAD))
+    {
         if let Some(proc) = set.get_mut(&pid) {
             change(proc);
         }
@@ -1198,8 +1229,15 @@ mod env_allowlist_tests {
     #[test]
     fn allowlist_has_windows_system_keys() {
         for key in [
-            "SystemRoot", "windir", "ComSpec", "PATHEXT", "ProgramFiles", "ProgramData",
-            "SystemDrive", "LOCALAPPDATA", "APPDATA",
+            "SystemRoot",
+            "windir",
+            "ComSpec",
+            "PATHEXT",
+            "ProgramFiles",
+            "ProgramData",
+            "SystemDrive",
+            "LOCALAPPDATA",
+            "APPDATA",
         ] {
             assert!(
                 SANDBOX_ENV_ALLOW.contains(&key),
@@ -1216,10 +1254,24 @@ mod env_allowlist_tests {
         let pkg = Path::new("/c/jan/p-1/pkg");
         let env = SandboxEnv::new(None, Some(pkg));
         let mut expected = vec![
-            "npm_config_cache", "YARN_CACHE_FOLDER", "YARN_GLOBAL_FOLDER", "COREPACK_HOME",
-            "PNPM_HOME", "pnpm_config_store_dir", "pnpm_config_cache_dir", "PIP_CACHE_DIR",
-            "UV_CACHE_DIR", "GOCACHE", "GOMODCACHE", "GOPATH", "GRADLE_USER_HOME",
-            "CCACHE_DIR", "SCCACHE_DIR", "DENO_DIR", "BUN_INSTALL_CACHE_DIR", "CARGO_HOME",
+            "npm_config_cache",
+            "YARN_CACHE_FOLDER",
+            "YARN_GLOBAL_FOLDER",
+            "COREPACK_HOME",
+            "PNPM_HOME",
+            "pnpm_config_store_dir",
+            "pnpm_config_cache_dir",
+            "PIP_CACHE_DIR",
+            "UV_CACHE_DIR",
+            "GOCACHE",
+            "GOMODCACHE",
+            "GOPATH",
+            "GRADLE_USER_HOME",
+            "CCACHE_DIR",
+            "SCCACHE_DIR",
+            "DENO_DIR",
+            "BUN_INSTALL_CACHE_DIR",
+            "CARGO_HOME",
         ];
         if cfg!(target_os = "linux") {
             expected.push("XDG_CACHE_HOME");
@@ -1232,7 +1284,11 @@ mod env_allowlist_tests {
         assert_eq!(names.len(), expected.len(), "{names:?}");
         let mut dirs: Vec<&PathBuf> = env.vars().iter().map(|(_, v)| v).collect();
         for dir in &dirs {
-            assert_eq!(dir.parent(), Some(pkg), "{dir:?} is not directly under pkg/");
+            assert_eq!(
+                dir.parent(),
+                Some(pkg),
+                "{dir:?} is not directly under pkg/"
+            );
         }
         dirs.sort();
         dirs.dedup();
@@ -1263,7 +1319,10 @@ mod env_allowlist_tests {
             ("Tmpdir".to_string(), "/host/tmp".to_string()),
             ("KEEP_ME".to_string(), "yes".to_string()),
         ];
-        let env = ShellEnv { passthrough: &[], set: &set };
+        let env = ShellEnv {
+            passthrough: &[],
+            set: &set,
+        };
         let run = |sandbox: Option<SandboxEnv>| async move {
             let child = spawn(shell(), "env", Path::new("/"), sandbox.as_ref(), env, None)
                 .await
@@ -1273,7 +1332,10 @@ mod env_allowlist_tests {
         };
         let out = run(Some(SandboxEnv::new(Some(&pkg), Some(&pkg)))).await;
         assert!(!out.contains("/host/"), "{out}");
-        assert!(out.contains("npm_config_cache=") && out.contains("KEEP_ME=yes"), "{out}");
+        assert!(
+            out.contains("npm_config_cache=") && out.contains("KEEP_ME=yes"),
+            "{out}"
+        );
         let bare = run(None).await;
         assert!(bare.contains("NPM_CONFIG_CACHE=/host/npm"), "{bare}");
     }
@@ -1298,7 +1360,10 @@ mod shell_kind_tests {
             ("/bin/bash", ShellKind::Posix),
             ("/bin/sh", ShellKind::Posix),
             (r"C:\Program Files\Git\bin\bash.exe", ShellKind::Posix),
-            (r"C:\Program Files\PowerShell\7\pwsh.exe", ShellKind::PowerShell),
+            (
+                r"C:\Program Files\PowerShell\7\pwsh.exe",
+                ShellKind::PowerShell,
+            ),
             ("/usr/bin/pwsh", ShellKind::PowerShell),
             (
                 r"C:\Windows\System32\WindowsPowerShell\v1.0\PowerShell.EXE",
@@ -1319,16 +1384,28 @@ mod shell_kind_tests {
         assert_eq!(ps.args.last().map(String::as_str), Some("-Command"));
         assert!(ps.args.iter().any(|a| a == "-NoProfile"));
         assert!(ps.args.iter().any(|a| a == "-NonInteractive"));
-        assert_eq!(config_for(PathBuf::from("cmd.exe")).args, vec!["/D", "/S", "/C"]);
+        assert_eq!(
+            config_for(PathBuf::from("cmd.exe")).args,
+            vec!["/D", "/S", "/C"]
+        );
     }
 
     /// Only a pwsh under Program Files can start in the AppContainer: a Store
     /// alias or a per-user install is skipped, so 5.1 is used instead.
     #[test]
     fn only_a_program_files_pwsh_is_chosen() {
-        let pf = [PathBuf::from(r"C:\Program Files"), PathBuf::from(r"C:\Program Files (x86)\")];
-        assert!(container_can_run(Path::new(r"C:\Program Files\PowerShell\7\pwsh.exe"), &pf));
-        assert!(container_can_run(Path::new(r"c:\program files (x86)\PowerShell\7\pwsh.exe"), &pf));
+        let pf = [
+            PathBuf::from(r"C:\Program Files"),
+            PathBuf::from(r"C:\Program Files (x86)\"),
+        ];
+        assert!(container_can_run(
+            Path::new(r"C:\Program Files\PowerShell\7\pwsh.exe"),
+            &pf
+        ));
+        assert!(container_can_run(
+            Path::new(r"c:\program files (x86)\PowerShell\7\pwsh.exe"),
+            &pf
+        ));
         for skipped in [
             r"C:\Users\a\AppData\Local\Microsoft\WindowsApps\pwsh.exe",
             r"C:\Users\a\scoop\apps\pwsh\current\pwsh.exe",
@@ -1337,7 +1414,10 @@ mod shell_kind_tests {
         ] {
             assert!(!container_can_run(Path::new(skipped), &pf), "{skipped}");
         }
-        assert!(!container_can_run(Path::new(r"C:\Program Files\pwsh.exe"), &[]));
+        assert!(!container_can_run(
+            Path::new(r"C:\Program Files\pwsh.exe"),
+            &[]
+        ));
     }
 
     /// A Store PowerShell 7 is an app-execution alias, which cannot start in
@@ -1347,7 +1427,9 @@ mod shell_kind_tests {
         assert!(is_app_execution_alias(Path::new(
             r"C:\Users\a\AppData\Local\Microsoft\WindowsApps\pwsh.exe"
         )));
-        assert!(!is_app_execution_alias(Path::new(r"C:\Program Files\PowerShell\7\pwsh.exe")));
+        assert!(!is_app_execution_alias(Path::new(
+            r"C:\Program Files\PowerShell\7\pwsh.exe"
+        )));
     }
 
     #[test]
@@ -1361,7 +1443,10 @@ mod shell_kind_tests {
             PathBuf::from(r"\\server\share\proj")
         );
         for unchanged in [r"C:\Users\a", "/home/a/proj", r"\\?\Volume{abc}\x"] {
-            assert_eq!(without_verbatim_prefix(Path::new(unchanged)), PathBuf::from(unchanged));
+            assert_eq!(
+                without_verbatim_prefix(Path::new(unchanged)),
+                PathBuf::from(unchanged)
+            );
         }
     }
 
@@ -1370,7 +1455,10 @@ mod shell_kind_tests {
     #[test]
     fn the_cmd_payload_keeps_the_commands_own_quotes() {
         let payload = cmd_payload(r#""C:\Program Files\x.exe" "a b" && echo "done""#);
-        assert_eq!(payload, r#"""C:\Program Files\x.exe" "a b" && echo "done"""#);
+        assert_eq!(
+            payload,
+            r#"""C:\Program Files\x.exe" "a b" && echo "done"""#
+        );
         assert!(!payload.contains(r#"\""#));
     }
 
@@ -1379,7 +1467,10 @@ mod shell_kind_tests {
         let script = powershell_script("git status");
         assert!(script.contains("\ngit status\n"));
         let (setup, rest) = script.split_once("git status").unwrap();
-        assert!(setup.contains("$global:LASTEXITCODE = $null"), "reset before the command");
+        assert!(
+            setup.contains("$global:LASTEXITCODE = $null"),
+            "reset before the command"
+        );
         assert!(
             setup.contains("Major -lt 6) { Import-Module Microsoft.PowerShell.Management,"),
             "5.1 imports the core modules it cannot autoload in the sandbox"
@@ -1390,11 +1481,26 @@ mod shell_kind_tests {
             "pwsh 7 loads its cmdlet assemblies only when its modules did not autoload"
         );
         assert!(setup.contains("OutputEncoding"));
-        assert!(setup.contains("Set-Location -LiteralPath $JanWs"), "real path first");
-        assert!(setup.contains("Set-Location JanWs:\\"), "the drive only as the fallback");
-        assert!(setup.contains("function jan_cmd {"), "runs inside the function");
-        assert!(rest.contains("elseif ($LASTEXITCODE) { $LASTEXITCODE }"), "real code after it");
-        assert!(rest.contains("$host.SetShouldExit($JanExit)"), "exit without dropping output");
+        assert!(
+            setup.contains("Set-Location -LiteralPath $JanWs"),
+            "real path first"
+        );
+        assert!(
+            setup.contains("Set-Location JanWs:\\"),
+            "the drive only as the fallback"
+        );
+        assert!(
+            setup.contains("function jan_cmd {"),
+            "runs inside the function"
+        );
+        assert!(
+            rest.contains("elseif ($LASTEXITCODE) { $LASTEXITCODE }"),
+            "real code after it"
+        );
+        assert!(
+            rest.contains("$host.SetShouldExit($JanExit)"),
+            "exit without dropping output"
+        );
     }
 
     /// Only PowerShell's drive complaint, as the whole first line, is dropped:
@@ -1409,9 +1515,15 @@ mod shell_kind_tests {
         };
         let noise = [POWERSHELL_DRIVE_NOISE, b"\r\n"].concat();
         assert_eq!(run(&[&noise]), "");
-        assert_eq!(run(&[&noise[..20], &noise[20..], b"real error\r\n"]), "real error\r\n");
+        assert_eq!(
+            run(&[&noise[..20], &noise[20..], b"real error\r\n"]),
+            "real error\r\n"
+        );
         assert_eq!(run(&[POWERSHELL_DRIVE_NOISE]), "", "no trailing newline");
-        assert_eq!(run(&[b"boom\n", &noise]), format!("boom\n{}", String::from_utf8_lossy(&noise)));
+        assert_eq!(
+            run(&[b"boom\n", &noise]),
+            format!("boom\n{}", String::from_utf8_lossy(&noise))
+        );
         assert_eq!(run(&[b"fatal: ", b"not a repo\n"]), "fatal: not a repo\n");
         assert_eq!(run(&[b"partial"]), "partial");
     }
@@ -1421,7 +1533,10 @@ mod shell_kind_tests {
     #[test]
     fn only_non_posix_shells_carry_a_syntax_note() {
         assert!(ShellKind::Posix.syntax_note().is_none());
-        assert!(ShellKind::PowerShell.syntax_note().unwrap().contains("PowerShell"));
+        assert!(ShellKind::PowerShell
+            .syntax_note()
+            .unwrap()
+            .contains("PowerShell"));
         assert!(ShellKind::Cmd.syntax_note().unwrap().contains("cmd.exe"));
     }
 
@@ -1442,9 +1557,16 @@ mod shell_kind_tests {
         let run = |command: &'static str| {
             let cfg = cfg.clone();
             async move {
-                let child = spawn(&cfg, command, &std::env::temp_dir(), None, ShellEnv::default(), None)
-                    .await
-                    .unwrap();
+                let child = spawn(
+                    &cfg,
+                    command,
+                    &std::env::temp_dir(),
+                    None,
+                    ShellEnv::default(),
+                    None,
+                )
+                .await
+                .unwrap();
                 let pid = child.id().unwrap();
                 let out = child.wait_with_output().await.unwrap();
                 unregister(None, pid);
@@ -1482,19 +1604,31 @@ mod shell_kind_tests {
         let (code, _, stderr) =
             run("& (Get-Process -Id $PID).Path -NoProfile -Command 'exit 7'").await;
         assert_eq!(code, Some(7), "a native command's own code comes back");
-        assert!(!stderr.contains("CLIXML"), "errors stay plain text: {stderr}");
+        assert!(
+            !stderr.contains("CLIXML"),
+            "errors stay plain text: {stderr}"
+        );
 
         // Formatted output is flushed before the process exits.
         let (code, stdout, _) = run("Get-Location; Write-Output after").await;
         assert_eq!(code, Some(0));
-        assert!(stdout.contains("after") && stdout.contains("Path"), "{stdout}");
+        assert!(
+            stdout.contains("after") && stdout.contains("Path"),
+            "{stdout}"
+        );
 
         // An error names the command's own text, never the wrapper's.
         let (code, _, stderr) = run("Write-Error boom; exit 2").await;
         assert_eq!(code, Some(2));
         assert!(stderr.contains("boom"), "{stderr}");
-        assert!(!stderr.contains("SetShouldExit"), "wrapper leaked: {stderr}");
-        assert!(!stderr.contains("ProgressPreference"), "wrapper leaked: {stderr}");
+        assert!(
+            !stderr.contains("SetShouldExit"),
+            "wrapper leaked: {stderr}"
+        );
+        assert!(
+            !stderr.contains("ProgressPreference"),
+            "wrapper leaked: {stderr}"
+        );
 
         // A `return` leaves the function early and still reports success.
         let (code, _, _) = run("if ($true) { return }; Get-Item ./definitely-not-here-jan").await;
@@ -1543,7 +1677,16 @@ mod tests {
 
     #[tokio::test]
     async fn runs_a_command_and_captures_stdout() {
-        let child = spawn(shell(), "echo hello", &tmp(), None, ShellEnv::default(), None).await.unwrap();
+        let child = spawn(
+            shell(),
+            "echo hello",
+            &tmp(),
+            None,
+            ShellEnv::default(),
+            None,
+        )
+        .await
+        .unwrap();
         let pid = child.id().unwrap();
         let out = child.wait_with_output().await.unwrap();
         unregister(None, pid);
@@ -1586,9 +1729,16 @@ mod tests {
         let probe = "echo \"${CARGO_HOME-unset} ${npm_config_cache-unset}\"";
         let pkg = tmp().join("jan_proc_pkg_env");
         let run = |env: Option<SandboxEnv>| async move {
-            let child = spawn(shell(), probe, &tmp(), env.as_ref(), ShellEnv::default(), None)
-                .await
-                .unwrap();
+            let child = spawn(
+                shell(),
+                probe,
+                &tmp(),
+                env.as_ref(),
+                ShellEnv::default(),
+                None,
+            )
+            .await
+            .unwrap();
             let pid = child.id().unwrap();
             let out = child.wait_with_output().await.unwrap();
             unregister(None, pid);
@@ -1606,9 +1756,16 @@ mod tests {
     /// through, rather than being handed an empty temp dir.
     #[tokio::test]
     async fn temp_env_is_left_alone_without_a_scratch() {
-        let child = spawn(shell(), "echo ${TMPDIR:-unset}", &tmp(), None, ShellEnv::default(), None)
-            .await
-            .unwrap();
+        let child = spawn(
+            shell(),
+            "echo ${TMPDIR:-unset}",
+            &tmp(),
+            None,
+            ShellEnv::default(),
+            None,
+        )
+        .await
+        .unwrap();
         let pid = child.id().unwrap();
         let out = child.wait_with_output().await.unwrap();
         unregister(None, pid);
@@ -1664,9 +1821,16 @@ mod tests {
     async fn kill_tree_reaps_backgrounded_grandchild() {
         // The shell backgrounds a long sleeper, prints its pid, then waits on
         // it. Killing the group must take down that grandchild too.
-        let mut child = spawn(shell(), "sleep 300 & echo $! ; wait", &tmp(), None, ShellEnv::default(), None)
-            .await
-            .unwrap();
+        let mut child = spawn(
+            shell(),
+            "sleep 300 & echo $! ; wait",
+            &tmp(),
+            None,
+            ShellEnv::default(),
+            None,
+        )
+        .await
+        .unwrap();
         let leader = child.id().unwrap();
         let stdout = child.stdout.take().unwrap();
         let mut lines = tokio::io::BufReader::new(stdout).lines();
@@ -1689,7 +1853,10 @@ mod tests {
             }
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
-        assert!(!alive(grandchild), "grandchild must be reaped by group kill");
+        assert!(
+            !alive(grandchild),
+            "grandchild must be reaped by group kill"
+        );
     }
 
     fn is_registered(thread: Option<&str>, pid: u32) -> bool {
@@ -1746,7 +1913,11 @@ mod tests {
         assert!(text.ends_with("\nlast\n"), "keeps the newest bytes");
         unregister(Some("tail"), pid);
         assert!(output_handle(pid).is_none(), "freed with the shell");
-        assert_eq!(std::sync::Arc::strong_count(&tail.0), 1, "only the viewer holds it");
+        assert_eq!(
+            std::sync::Arc::strong_count(&tail.0),
+            1,
+            "only the viewer holds it"
+        );
     }
 
     /// Read for display: progress redraws collapse, escapes go, and a front
@@ -1787,8 +1958,14 @@ mod tests {
         register(Some("sess-a"), a, "sleep 1");
         register(Some("sess-b"), b, "sleep 1");
         kill_thread("sess-a");
-        assert!(!is_registered(Some("sess-a"), a), "own session must be reaped");
-        assert!(is_registered(Some("sess-b"), b), "other session must survive");
+        assert!(
+            !is_registered(Some("sess-a"), a),
+            "own session must be reaped"
+        );
+        assert!(
+            is_registered(Some("sess-b"), b),
+            "other session must survive"
+        );
         unregister(Some("sess-b"), b);
     }
 
@@ -1796,7 +1973,13 @@ mod tests {
     /// take `-c` but would reject its syntax.
     #[test]
     fn only_known_posix_shells_carry_the_cwd() {
-        for posix in ["/bin/sh", "/usr/bin/bash", "/bin/dash", "/bin/zsh", "/bin/busybox"] {
+        for posix in [
+            "/bin/sh",
+            "/usr/bin/bash",
+            "/bin/dash",
+            "/bin/zsh",
+            "/bin/busybox",
+        ] {
             assert!(speaks_posix(Path::new(posix)), "{posix}");
         }
         for other in ["/usr/bin/fish", "/usr/bin/nu", "/usr/bin/xonsh", "pwsh"] {
@@ -1808,7 +1991,9 @@ mod tests {
     #[tokio::test]
     async fn confine_limits_caps_child_resource_limits() {
         // The rlimit mounting must reach the spawned child before its shell runs.
-        let child = spawn(shell(), "exit 0", &tmp(), None, ShellEnv::default(), None).await.unwrap();
+        let child = spawn(shell(), "exit 0", &tmp(), None, ShellEnv::default(), None)
+            .await
+            .unwrap();
         let pid = child.id().unwrap();
         child.wait_with_output().await.unwrap();
         unregister(None, pid);
@@ -1827,7 +2012,9 @@ mod tests {
             ),
         ] {
             let cmd = format!("ulimit {flag}");
-            let child = spawn(shell(), &cmd, &tmp(), None, ShellEnv::default(), None).await.unwrap();
+            let child = spawn(shell(), &cmd, &tmp(), None, ShellEnv::default(), None)
+                .await
+                .unwrap();
             let pid = child.id().unwrap();
             let out = child.wait_with_output().await.unwrap();
             unregister(None, pid);
@@ -1906,7 +2093,10 @@ mod env_policy_tests {
     fn glob_matches_prefix_suffix_and_infix_case_insensitively() {
         assert!(glob_match("GIT_*", "GIT_AUTHOR_NAME"));
         assert!(glob_match("git_*", "GIT_AUTHOR_NAME"));
-        assert!(glob_match("*_PROXY", "http_proxy".to_ascii_uppercase().as_str()));
+        assert!(glob_match(
+            "*_PROXY",
+            "http_proxy".to_ascii_uppercase().as_str()
+        ));
         assert!(glob_match("*PROXY*", "HTTPS_PROXY_HOST"));
         assert!(glob_match("*", "ANYTHING"));
         assert!(glob_match("PATH", "PATH"));
@@ -1943,14 +2133,20 @@ mod env_policy_tests {
 
     #[test]
     fn empty_policy_copies_nothing() {
-        let out = resolve_env_overrides(host(&[("PATH", "/bin"), ("FOO", "bar")]), ShellEnv::default());
+        let out = resolve_env_overrides(
+            host(&[("PATH", "/bin"), ("FOO", "bar")]),
+            ShellEnv::default(),
+        );
         assert!(out.is_empty());
     }
 
     #[test]
     fn passthrough_copies_matches_and_skips_secret_named_vars() {
         let pats = vec!["GIT_*".to_string(), "CARGO_HOME".to_string()];
-        let env = ShellEnv { passthrough: &pats, set: &[] };
+        let env = ShellEnv {
+            passthrough: &pats,
+            set: &[],
+        };
         let out = resolve_env_overrides(
             host(&[
                 ("GIT_AUTHOR_NAME", "Ada"),
@@ -1962,7 +2158,10 @@ mod env_policy_tests {
         );
         assert!(out.contains(&("GIT_AUTHOR_NAME".into(), "Ada".into())));
         assert!(out.contains(&("CARGO_HOME".into(), "/c".into())));
-        assert!(!out.iter().any(|(k, _)| k == "GIT_TOKEN"), "secret-named var must not leak");
+        assert!(
+            !out.iter().any(|(k, _)| k == "GIT_TOKEN"),
+            "secret-named var must not leak"
+        );
         assert!(!out.iter().any(|(k, _)| k == "UNRELATED"));
     }
 
@@ -1971,7 +2170,10 @@ mod env_policy_tests {
         // A launcher puts its API key in the OTLP headers; `OTEL_*` is a
         // natural pass-through to write, and must not carry it into a shell.
         let pats = vec!["OTEL_*".to_string(), "JAN_*".to_string()];
-        let env = ShellEnv { passthrough: &pats, set: &[] };
+        let env = ShellEnv {
+            passthrough: &pats,
+            set: &[],
+        };
         let out = resolve_env_overrides(
             host(&[
                 ("OTEL_SERVICE_NAME", "jan-agent"),
@@ -1981,7 +2183,10 @@ mod env_policy_tests {
             ]),
             env,
         );
-        assert_eq!(out, vec![("OTEL_SERVICE_NAME".to_string(), "jan-agent".to_string())]);
+        assert_eq!(
+            out,
+            vec![("OTEL_SERVICE_NAME".to_string(), "jan-agent".to_string())]
+        );
     }
 
     #[test]
@@ -1991,7 +2196,10 @@ mod env_policy_tests {
             ("RUST_LOG".to_string(), "debug".to_string()),
             ("GH_TOKEN".to_string(), "explicit".to_string()), // secret-named but user-named
         ];
-        let env = ShellEnv { passthrough: &pats, set: &set };
+        let env = ShellEnv {
+            passthrough: &pats,
+            set: &set,
+        };
         let out = resolve_env_overrides(host(&[("RUST_LOG", "info")]), env);
         // Only one RUST_LOG, and it is the set value.
         assert_eq!(out.iter().filter(|(k, _)| k == "RUST_LOG").count(), 1);

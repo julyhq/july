@@ -81,11 +81,9 @@ impl ScreenshotPages {
         if !canon.is_file() {
             return false;
         }
-        self.lock()
-            .get(label)
-            .is_some_and(|page| {
-                canon == page.target || page.dir.as_ref().is_some_and(|dir| canon.starts_with(dir))
-            })
+        self.lock().get(label).is_some_and(|page| {
+            canon == page.target || page.dir.as_ref().is_some_and(|dir| canon.starts_with(dir))
+        })
     }
 
     fn lock(&self) -> MutexGuard<'_, BTreeMap<String, Page>> {

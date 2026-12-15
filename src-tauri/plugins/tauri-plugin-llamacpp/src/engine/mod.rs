@@ -25,9 +25,9 @@ pub mod model_plan;
 pub mod preset;
 pub mod registry;
 pub mod slots;
+pub mod sys;
 pub mod watcher;
 pub mod worker;
-pub mod sys;
 
 /// The llama.cpp this crate is pinned to, from `build.rs`.
 pub const PINNED_TAG: &str = env!("JAN_LLAMA_CPP_TAG");
@@ -304,10 +304,7 @@ mod tests {
             Route::ApplyTemplate,
         ];
         for r in all {
-            assert!(
-                !r.as_shim_name().is_empty(),
-                "{r:?} has no shim name"
-            );
+            assert!(!r.as_shim_name().is_empty(), "{r:?} has no shim name");
         }
         assert_eq!(
             Route::from_http_path("/v1/chat/completions"),

@@ -353,7 +353,10 @@ async fn probe(spec: &LeafSpec, flag: &str) -> Result<(String, Vec<String>), Str
     if !out.status.success() {
         let tail: Vec<&str> = stderr.lines().filter(|l| !l.trim().is_empty()).collect();
         let tail = tail[tail.len().saturating_sub(3)..].join("; ");
-        return Err(format!("{flag} failed: {} {tail}", describe_exit(&out.status)));
+        return Err(format!(
+            "{flag} failed: {} {tail}",
+            describe_exit(&out.status)
+        ));
     }
     let backends = stderr
         .lines()
@@ -770,7 +773,10 @@ mod tests {
                 commit: "abc".into(),
             },
             devices,
-            families: families.into_iter().map(|f| FamilyFilter::new(f, None)).collect(),
+            families: families
+                .into_iter()
+                .map(|f| FamilyFilter::new(f, None))
+                .collect(),
             model: None,
             support_probe: support,
             workers: 4,
@@ -782,7 +788,11 @@ mod tests {
 
     #[test]
     fn the_probe_leads_each_device_and_families_follow_in_order() {
-        let p = plan(vec![device("CPU"), device("CUDA0")], vec!["ADD", "MUL"], true);
+        let p = plan(
+            vec![device("CPU"), device("CUDA0")],
+            vec!["ADD", "MUL"],
+            true,
+        );
         let units = p.units();
         assert_eq!(units.len(), 6);
         assert_eq!(units[0].family, ALL_FAMILIES);
@@ -859,7 +869,10 @@ mod tests {
             push_tail(&mut tail, "   ");
         }
         assert_eq!(tail.len(), LEAF_TAIL_LINES);
-        assert_eq!(tail.back().unwrap(), &format!("line {}", LEAF_TAIL_LINES + 4));
+        assert_eq!(
+            tail.back().unwrap(),
+            &format!("line {}", LEAF_TAIL_LINES + 4)
+        );
 
         push_tail(&mut tail, &"x".repeat(LEAF_LINE_CHARS * 2));
         assert_eq!(tail.back().unwrap().chars().count(), LEAF_LINE_CHARS);
@@ -911,7 +924,10 @@ mod tests {
         let units = p.units();
         assert_eq!(units.len(), 1);
         assert_eq!(units[0].request.op_filter.as_deref(), Some("MUL_MAT"));
-        assert_eq!(units[0].request.params_filter.as_deref(), Some("type_a=q4_K,"));
+        assert_eq!(
+            units[0].request.params_filter.as_deref(),
+            Some("type_a=q4_K,")
+        );
     }
 
     #[test]

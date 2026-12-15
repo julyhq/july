@@ -469,13 +469,20 @@ pub(super) fn highlight_ranges(
             if r.start >= end || r.end <= start {
                 continue;
             }
-            let paint = if *current { current_style() } else { match_style() };
+            let paint = if *current {
+                current_style()
+            } else {
+                match_style()
+            };
             let (a, b) = (r.start.max(start).max(cut), r.end.min(end));
             if b <= a {
                 continue;
             }
             if a > cut {
-                spans.push(Span::styled(text[cut - start..a - start].to_string(), span.style));
+                spans.push(Span::styled(
+                    text[cut - start..a - start].to_string(),
+                    span.style,
+                ));
             }
             spans.push(Span::styled(
                 text[a - start..b - start].to_string(),
@@ -528,11 +535,7 @@ pub(super) fn nearest(hits: &[Hit], bottom_row: usize) -> Option<usize> {
     if hits.is_empty() {
         return None;
     }
-    Some(
-        hits.iter()
-            .rposition(|h| h.row <= bottom_row)
-            .unwrap_or(0),
-    )
+    Some(hits.iter().rposition(|h| h.row <= bottom_row).unwrap_or(0))
 }
 
 /// Index of the match after (`forward`) or before `from`, wrapping at either
@@ -941,11 +944,8 @@ mod tests {
     #[test]
     fn a_rule_missing_from_the_screen_does_not_grab_a_distant_one() {
         let mut shown: Vec<String> = vec!["alpha beta".into(), "gamma delta".into()];
-        let mut whole: Vec<String> = vec![
-            "alpha beta".into(),
-            "-".repeat(40),
-            "gamma delta".into(),
-        ];
+        let mut whole: Vec<String> =
+            vec!["alpha beta".into(), "-".repeat(40), "gamma delta".into()];
         for i in 0..20 {
             shown.push(format!("filler{i}"));
             whole.push(format!("filler{i}"));

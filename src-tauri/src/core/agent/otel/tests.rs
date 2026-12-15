@@ -69,7 +69,9 @@ fn point(state: &State, name: &str, want: &[(&str, &str)]) -> Option<PointValue>
         .into_iter()
         .find(|p| {
             want.iter().all(|(k, v)| {
-                p.attrs.iter().any(|(pk, pv)| pk == k && *pv == AnyValue::Str(v.to_string()))
+                p.attrs
+                    .iter()
+                    .any(|(pk, pv)| pk == k && *pv == AnyValue::Str(v.to_string()))
             })
         })
         .map(|p| p.value)
@@ -101,7 +103,18 @@ fn usage_splits_tokens_by_type_with_model_and_provider() {
             usage(100, 10, 30, 20),
         ],
     );
-    let tokens = |kind| point(&state, "jan_agent.token.usage", &[("type", kind), ("model", "stub-model"), ("provider", "stub"), ("session.id", "sess-1")]);
+    let tokens = |kind| {
+        point(
+            &state,
+            "jan_agent.token.usage",
+            &[
+                ("type", kind),
+                ("model", "stub-model"),
+                ("provider", "stub"),
+                ("session.id", "sess-1"),
+            ],
+        )
+    };
     // `cached` and `cache_write` are shares of `prompt_tokens`, so input is
     // what is left of it.
     assert_eq!(tokens("input"), Some(PointValue::Int(50)));
@@ -113,10 +126,19 @@ fn usage_splits_tokens_by_type_with_model_and_provider() {
         point(&state, "jan_agent.cost.usage", &[("model", "stub-model")]),
         Some(PointValue::Double(105.0))
     );
-    assert_eq!(point(&state, "jan_agent.session.count", &[]), Some(PointValue::Int(1)));
-    assert_eq!(point(&state, "jan_agent.turn.count", &[("agent", "main")]), Some(PointValue::Int(1)));
+    assert_eq!(
+        point(&state, "jan_agent.session.count", &[]),
+        Some(PointValue::Int(1))
+    );
+    assert_eq!(
+        point(&state, "jan_agent.turn.count", &[("agent", "main")]),
+        Some(PointValue::Int(1))
+    );
     let logs = state.logs.clone();
-    assert_eq!(log_names(&logs), vec!["jan_agent.user_prompt", "jan_agent.api_request"]);
+    assert_eq!(
+        log_names(&logs),
+        vec!["jan_agent.user_prompt", "jan_agent.api_request"]
+    );
     let request = &logs[1];
     assert_eq!(attr(request, "input_tokens"), Some(&AnyValue::Int(50)));
     assert_eq!(attr(request, "request_bytes"), Some(&AnyValue::Int(123)));
@@ -128,7 +150,11 @@ fn usage_splits_tokens_by_type_with_model_and_provider() {
 
 #[test]
 fn an_unpriced_model_reports_no_cost_rather_than_zero() {
-    let state = fold(cfg_with(false, false), None, &[provenance(None, "s"), usage(10, 1, 0, 0)]);
+    let state = fold(
+        cfg_with(false, false),
+        None,
+        &[provenance(None, "s"), usage(10, 1, 0, 0)],
+    );
     assert!(point(&state, "jan_agent.cost.usage", &[]).is_none());
 }
 
@@ -149,7 +175,11 @@ fn prompt_text_and_tool_arguments_are_gated() {
     ];
     let everything = |state: &State| {
         let body = encode::logs_json(
-            &Origin { resource: Vec::new(), scope_name: String::new(), scope_version: String::new() },
+            &Origin {
+                resource: Vec::new(),
+                scope_name: String::new(),
+                scope_version: String::new(),
+            },
             &state.logs,
         );
         String::from_utf8(body).unwrap()
@@ -178,14 +208,22 @@ fn the_gate_applies_before_the_queue() {
     let cfg = cfg_with(false, false);
     let signal = classify(
         &cfg,
-        &StreamEvent::ToolCall { id: "t".into(), name: "write".into(), args: json!({"x": 1}) },
+        &StreamEvent::ToolCall {
+            id: "t".into(),
+            name: "write".into(),
+            args: json!({"x": 1}),
+        },
         None,
     );
     assert_eq!(
         signal,
         Some(Signal::Event {
             child: None,
-            event: EventSignal::ToolCall { id: "t".into(), name: "write".into(), args: None }
+            event: EventSignal::ToolCall {
+                id: "t".into(),
+                name: "write".into(),
+                args: None
+            }
         })
     );
 }
@@ -223,7 +261,10 @@ fn tool_decisions_name_their_source() {
             },
             result("b", "ERROR: tool 'bash' denied by user"),
             call("c", "write"),
-            result("c", "ERROR: tool 'write' denied by project policy (see [tools] deny in x)"),
+            result(
+                "c",
+                "ERROR: tool 'write' denied by project policy (see [tools] deny in x)",
+            ),
             call("d", "edit"),
             result("d", "ERROR: tool 'edit' denied: no edits on Fridays"),
             call("e", "bash"),
@@ -254,11 +295,23 @@ fn tool_decisions_name_their_source() {
         ]
     );
     assert_eq!(
-        point(&state, "jan_agent.tool.count", &[("tool_name", "bash"), ("decision", "accept"), ("success", "false")]),
+        point(
+            &state,
+            "jan_agent.tool.count",
+            &[
+                ("tool_name", "bash"),
+                ("decision", "accept"),
+                ("success", "false")
+            ]
+        ),
         Some(PointValue::Int(1))
     );
     assert_eq!(
-        point(&state, "jan_agent.tool.count", &[("tool_name", "read"), ("success", "true")]),
+        point(
+            &state,
+            "jan_agent.tool.count",
+            &[("tool_name", "read"), ("success", "true")]
+        ),
         Some(PointValue::Int(1))
     );
 }
@@ -285,7 +338,11 @@ fn a_subagents_signals_carry_its_run_and_the_parent_session() {
             wrapped(provenance(Some("run-7"), "sess-1")),
             wrapped(StreamEvent::Step { index: 1, max: 0 }),
             wrapped(usage(4, 2, 0, 0)),
-            StreamEvent::SubagentEnd { run_id: "run-7".into(), name: "scout".into(), error: None },
+            StreamEvent::SubagentEnd {
+                run_id: "run-7".into(),
+                name: "scout".into(),
+                error: None,
+            },
         ],
     );
     let request = state
@@ -293,11 +350,26 @@ fn a_subagents_signals_carry_its_run_and_the_parent_session() {
         .iter()
         .find(|l| l.event_name == "jan_agent.api_request")
         .unwrap();
-    assert_eq!(attr(request, "agent.run_id"), Some(&AnyValue::Str("run-7".into())));
-    assert_eq!(attr(request, "subagent.name"), Some(&AnyValue::Str("scout".into())));
-    assert_eq!(attr(request, "session.id"), Some(&AnyValue::Str("sess-1".into())));
-    assert_eq!(point(&state, "jan_agent.turn.count", &[("agent", "subagent")]), Some(PointValue::Int(1)));
-    assert!(state.logs.iter().any(|l| l.event_name == "jan_agent.subagent_result"));
+    assert_eq!(
+        attr(request, "agent.run_id"),
+        Some(&AnyValue::Str("run-7".into()))
+    );
+    assert_eq!(
+        attr(request, "subagent.name"),
+        Some(&AnyValue::Str("scout".into()))
+    );
+    assert_eq!(
+        attr(request, "session.id"),
+        Some(&AnyValue::Str("sess-1".into()))
+    );
+    assert_eq!(
+        point(&state, "jan_agent.turn.count", &[("agent", "subagent")]),
+        Some(PointValue::Int(1))
+    );
+    assert!(state
+        .logs
+        .iter()
+        .any(|l| l.event_name == "jan_agent.subagent_result"));
 }
 
 /// A later-phase child stopped before it started is closed by a
@@ -315,8 +387,16 @@ fn an_end_for_a_run_never_started_reports_no_result() {
         cfg_with(false, false),
         None,
         &[
-            end("never", Some("stopped by the parent agent before it started")),
-            StreamEvent::SubagentQueued { run_id: "waited".into(), name: "waited".into(), task: None, waiting: 1 },
+            end(
+                "never",
+                Some("stopped by the parent agent before it started"),
+            ),
+            StreamEvent::SubagentQueued {
+                run_id: "waited".into(),
+                name: "waited".into(),
+                task: None,
+                waiting: 1,
+            },
             end("waited", Some("boom")),
             // A second end for the same run is not a second result.
             end("waited", Some("boom")),
@@ -338,14 +418,28 @@ fn an_error_after_a_request_counts_a_failed_request() {
         None,
         &[
             provenance(None, "s"),
-            StreamEvent::Error { code: "error".into(), message: "HTTP 500".into() },
+            StreamEvent::Error {
+                code: "error".into(),
+                message: "HTTP 500".into(),
+            },
         ],
     );
-    let error = state.logs.iter().find(|l| l.event_name == "jan_agent.api_error").unwrap();
+    let error = state
+        .logs
+        .iter()
+        .find(|l| l.event_name == "jan_agent.api_error")
+        .unwrap();
     assert_eq!(error.severity_number, 17);
-    assert_eq!(attr(error, "model"), Some(&AnyValue::Str("stub-model".into())));
     assert_eq!(
-        point(&state, "jan_agent.api_request.count", &[("success", "false")]),
+        attr(error, "model"),
+        Some(&AnyValue::Str("stub-model".into()))
+    );
+    assert_eq!(
+        point(
+            &state,
+            "jan_agent.api_request.count",
+            &[("success", "false")]
+        ),
         Some(PointValue::Int(1))
     );
 }
@@ -357,10 +451,18 @@ fn session_id_can_be_kept_off_metric_points() {
         "OTEL_METRICS_INCLUDE_SESSION_ID" => Some("false".into()),
         _ => None,
     };
-    let state = fold(config::resolve(&env, None, None).unwrap(), None, &[provenance(None, "s"), usage(1, 1, 0, 0)]);
+    let state = fold(
+        config::resolve(&env, None, None).unwrap(),
+        None,
+        &[provenance(None, "s"), usage(1, 1, 0, 0)],
+    );
     for metric in state.metrics(3, 0) {
         for p in metric.points {
-            assert!(p.attrs.iter().all(|(k, _)| k != "session.id"), "{}", metric.name);
+            assert!(
+                p.attrs.iter().all(|(k, _)| k != "session.id"),
+                "{}",
+                metric.name
+            );
         }
     }
     // Events still carry it: they are the join key, one record each.
@@ -409,13 +511,19 @@ async fn collector_refusing(
                     let head = String::from_utf8_lossy(&buf[..end]).to_string();
                     let length: usize = head
                         .lines()
-                        .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse().unwrap_or(0)))
+                        .find_map(|l| {
+                            l.to_ascii_lowercase()
+                                .strip_prefix("content-length:")
+                                .map(|v| v.trim().parse().unwrap_or(0))
+                        })
                         .unwrap_or(0);
                     if buf.len() < end + 4 + length {
                         continue;
                     }
                     let path = head.split_whitespace().nth(1).unwrap_or("").to_string();
-                    sink.lock().unwrap().push((path, buf[end + 4..end + 4 + length].to_vec()));
+                    sink.lock()
+                        .unwrap()
+                        .push((path, buf[end + 4..end + 4 + length].to_vec()));
                     let answer: &[u8] = if refused.fetch_add(1, Ordering::SeqCst) < refuse {
                         b"HTTP/1.1 503 Service Unavailable\r\nRetry-After: 0\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                     } else {
@@ -467,7 +575,10 @@ async fn a_run_exports_metrics_and_logs_to_the_collector() {
     t.shutdown(Duration::from_secs(5)).await;
     let seen = seen.lock().unwrap().clone();
     let body = |path: &str| -> Value {
-        let (_, body) = seen.iter().find(|(p, _)| p == path).unwrap_or_else(|| panic!("no POST {path} in {seen:?}"));
+        let (_, body) = seen
+            .iter()
+            .find(|(p, _)| p == path)
+            .unwrap_or_else(|| panic!("no POST {path} in {seen:?}"));
         serde_json::from_slice(body).unwrap()
     };
     let metrics = body("/v1/metrics");
@@ -477,11 +588,19 @@ async fn a_run_exports_metrics_and_logs_to_the_collector() {
         .iter()
         .map(|m| m["name"].as_str().unwrap())
         .collect();
-    for want in ["jan_agent.session.count", "jan_agent.token.usage", "jan_agent.turn.count", "jan_agent.active_time.total"] {
+    for want in [
+        "jan_agent.session.count",
+        "jan_agent.token.usage",
+        "jan_agent.turn.count",
+        "jan_agent.active_time.total",
+    ] {
         assert!(names.contains(&want), "{want} in {names:?}");
     }
     let resource = metrics["resourceMetrics"][0]["resource"]["attributes"].to_string();
-    assert!(resource.contains("jan-agent") && resource.contains("0.0.0-test"), "{resource}");
+    assert!(
+        resource.contains("jan-agent") && resource.contains("0.0.0-test"),
+        "{resource}"
+    );
     let logs = body("/v1/logs");
     let events: Vec<&str> = logs["resourceLogs"][0]["scopeLogs"][0]["logRecords"]
         .as_array()
@@ -489,7 +608,10 @@ async fn a_run_exports_metrics_and_logs_to_the_collector() {
         .iter()
         .map(|r| r["eventName"].as_str().unwrap())
         .collect();
-    assert_eq!(events, vec!["jan_agent.user_prompt", "jan_agent.api_request"]);
+    assert_eq!(
+        events,
+        vec!["jan_agent.user_prompt", "jan_agent.api_request"]
+    );
 }
 
 #[tokio::test]
@@ -499,7 +621,10 @@ async fn protobuf_is_the_default_encoding() {
     scripted_run(&t);
     t.shutdown(Duration::from_secs(5)).await;
     let seen = seen.lock().unwrap().clone();
-    let (_, metrics) = seen.iter().find(|(p, _)| p == "/v1/metrics").expect("metrics POST");
+    let (_, metrics) = seen
+        .iter()
+        .find(|(p, _)| p == "/v1/metrics")
+        .expect("metrics POST");
     // Binary, and carrying the metric names as length-delimited strings.
     assert!(serde_json::from_slice::<Value>(metrics).is_err());
     assert!(metrics.windows(21).any(|w| w == b"jan_agent.token.usage"));
@@ -515,7 +640,11 @@ async fn a_full_queue_drops_and_counts_without_waiting() {
     for _ in 0..10_000 {
         t.observe(&StreamEvent::Step { index: 1, max: 0 });
     }
-    assert!(started.elapsed() < Duration::from_secs(1), "{:?}", started.elapsed());
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "{:?}",
+        started.elapsed()
+    );
     assert!(t.dropped() > 0);
     // A stalled collector bounds shutdown too.
     let started = Instant::now();
@@ -530,7 +659,11 @@ async fn a_dead_collector_is_not_the_runs_problem() {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         l.local_addr().unwrap().port()
     };
-    let t = Telemetry::start(cfg_for(&format!("http://127.0.0.1:{port}"), "http/json"), None, "0");
+    let t = Telemetry::start(
+        cfg_for(&format!("http://127.0.0.1:{port}"), "http/json"),
+        None,
+        "0",
+    );
     scripted_run(&t);
     let started = std::time::Instant::now();
     t.shutdown(Duration::from_secs(2)).await;
@@ -766,30 +899,64 @@ fn a_closed_sessions_cumulative_series_go_once_their_final_values_are_out() {
 
 #[test]
 fn refusals_are_read_off_the_loops_own_messages() {
-    assert_eq!(refusal_of("ERROR: tool 'bash' denied by user"), Some(Refusal::User));
-    assert_eq!(refusal_of("ERROR: user-scope subagent creation denied by user"), Some(Refusal::User));
+    assert_eq!(
+        refusal_of("ERROR: tool 'bash' denied by user"),
+        Some(Refusal::User)
+    );
+    assert_eq!(
+        refusal_of("ERROR: user-scope subagent creation denied by user"),
+        Some(Refusal::User)
+    );
     assert_eq!(
         refusal_of("ERROR: tool 'x' unavailable in plan_mode_read_only (plan mode is read-only)"),
         Some(Refusal::Config)
     );
-    assert_eq!(refusal_of("ERROR: tool 'x' denied: because"), Some(Refusal::Hook));
+    assert_eq!(
+        refusal_of("ERROR: tool 'x' denied: because"),
+        Some(Refusal::Hook)
+    );
     assert_eq!(refusal_of("ERROR: No such file"), None);
-    assert_eq!(refusal_of("denied by user"), None, "only a loop-produced ERROR result");
+    assert_eq!(
+        refusal_of("denied by user"),
+        None,
+        "only a loop-produced ERROR result"
+    );
 }
 
 #[test]
 fn every_exported_metric_is_described() {
     let state = fold(
         cfg_with(false, false),
-        Some(Box::new(|_, _| Some(TokenRates { prompt_usd: 1.0, completion_usd: 1.0, cache_read_usd: None, cache_write_usd: None }))),
-        &[provenance(None, "s"), StreamEvent::Step { index: 1, max: 0 }, usage(1, 1, 0, 0)],
+        Some(Box::new(|_, _| {
+            Some(TokenRates {
+                prompt_usd: 1.0,
+                completion_usd: 1.0,
+                cache_read_usd: None,
+                cache_write_usd: None,
+            })
+        })),
+        &[
+            provenance(None, "s"),
+            StreamEvent::Step { index: 1, max: 0 },
+            usage(1, 1, 0, 0),
+        ],
     );
     for metric in state.metrics(3, 5) {
-        assert!(!metric.description.is_empty() && !metric.unit.is_empty(), "{}", metric.name);
+        assert!(
+            !metric.description.is_empty() && !metric.unit.is_empty(),
+            "{}",
+            metric.name
+        );
     }
-    let dropped = state.metrics(3, 5).into_iter().find(|m| m.name == "jan_agent.telemetry.dropped");
+    let dropped = state
+        .metrics(3, 5)
+        .into_iter()
+        .find(|m| m.name == "jan_agent.telemetry.dropped");
     assert_eq!(dropped.unwrap().points[0].value, PointValue::Int(5));
-    assert!(state.metrics(3, 0).iter().all(|m| m.name != "jan_agent.telemetry.dropped"));
+    assert!(state
+        .metrics(3, 0)
+        .iter()
+        .all(|m| m.name != "jan_agent.telemetry.dropped"));
 }
 
 #[test]
@@ -799,22 +966,36 @@ fn refusals_classify_the_messages_the_loop_builds() {
         TOO_COMPLEX_REFUSED,
     };
     // Built the way loop.rs builds them, from the same constants.
-    assert_eq!(refusal_of(&format!("ERROR: tool 'bash' {DENIED_BY_USER}")), Some(Refusal::User));
     assert_eq!(
-        refusal_of(&format!("ERROR: tool 'bash' {DENIED_BY_POLICY} (see [tools] deny in x)")),
+        refusal_of(&format!("ERROR: tool 'bash' {DENIED_BY_USER}")),
+        Some(Refusal::User)
+    );
+    assert_eq!(
+        refusal_of(&format!(
+            "ERROR: tool 'bash' {DENIED_BY_POLICY} (see [tools] deny in x)"
+        )),
         Some(Refusal::Config)
     );
     assert_eq!(
-        refusal_of(&format!("ERROR: tool 'read' {HIDDEN_PATH_REFUSED} (~/.jan) holds")),
+        refusal_of(&format!(
+            "ERROR: tool 'read' {HIDDEN_PATH_REFUSED} (~/.jan) holds"
+        )),
         Some(Refusal::Config)
     );
     assert_eq!(
-        refusal_of(&format!("ERROR: tool 'edit' {PLAN_MODE_UNAVAILABLE} (plan mode is read-only)")),
+        refusal_of(&format!(
+            "ERROR: tool 'edit' {PLAN_MODE_UNAVAILABLE} (plan mode is read-only)"
+        )),
         Some(Refusal::Config)
     );
-    assert_eq!(refusal_of(&format!("ERROR: tool 'x' {HOOK_DENIED}nope")), Some(Refusal::Hook));
     assert_eq!(
-        refusal_of(&format!("ERROR: tool 'bash' was {TOO_COMPLEX_REFUSED} to check")),
+        refusal_of(&format!("ERROR: tool 'x' {HOOK_DENIED}nope")),
+        Some(Refusal::Hook)
+    );
+    assert_eq!(
+        refusal_of(&format!(
+            "ERROR: tool 'bash' was {TOO_COMPLEX_REFUSED} to check"
+        )),
         Some(Refusal::Config)
     );
 }
@@ -827,7 +1008,11 @@ fn overlapping_sessions_keep_their_own_prompt_id() {
         state.apply(
             Instant::now(),
             1,
-            Signal::RunStart { session: Some(s.into()), run_id: None, prompt: Some((1, None)) },
+            Signal::RunStart {
+                session: Some(s.into()),
+                run_id: None,
+                prompt: Some((1, None)),
+            },
         )
     };
     start(&mut state, "sess-a");
@@ -848,9 +1033,15 @@ fn overlapping_sessions_keep_their_own_prompt_id() {
             .and_then(|l| attr(l, "prompt.id"))
             .cloned()
     };
-    let request = logs.iter().find(|l| l.event_name == "jan_agent.api_request").unwrap();
+    let request = logs
+        .iter()
+        .find(|l| l.event_name == "jan_agent.api_request")
+        .unwrap();
     assert_ne!(prompt("sess-a"), prompt("sess-b"));
-    assert_eq!(attr(request, "session.id"), Some(&AnyValue::Str("sess-a".into())));
+    assert_eq!(
+        attr(request, "session.id"),
+        Some(&AnyValue::Str("sess-a".into()))
+    );
     assert_eq!(attr(request, "prompt.id").cloned(), prompt("sess-a"));
 }
 
@@ -859,12 +1050,15 @@ fn api_error_messages_are_redacted() {
     let cfg = cfg_with(false, false);
     let event = StreamEvent::Error {
         code: "upstream".into(),
-        message: "401: invalid key sk-abcdefghijklmnop1234 (Authorization: Bearer abc.def.ghi12345) \
+        message:
+            "401: invalid key sk-abcdefghijklmnop1234 (Authorization: Bearer abc.def.ghi12345) \
                   url https://x/v1?api_key=supersecret99&x=1"
-            .into(),
+                .into(),
     };
-    let Some(Signal::Event { event: EventSignal::Error { message, .. }, .. }) =
-        classify(&cfg, &event, None)
+    let Some(Signal::Event {
+        event: EventSignal::Error { message, .. },
+        ..
+    }) = classify(&cfg, &event, None)
     else {
         panic!("error should classify");
     };
@@ -880,19 +1074,38 @@ fn cfg_traced(extra: &[(&'static str, &'static str)]) -> Config {
     let extra: Vec<(&str, &str)> = extra.to_vec();
     let env = move |key: &str| {
         if key == config::ENABLE_ENV || key == "OTEL_TRACES_EXPORTER" {
-            return Some(if key == config::ENABLE_ENV { "1" } else { "otlp" }.to_string());
+            return Some(
+                if key == config::ENABLE_ENV {
+                    "1"
+                } else {
+                    "otlp"
+                }
+                .to_string(),
+            );
         }
-        extra.iter().find(|(k, _)| *k == key).map(|(_, v)| v.to_string())
+        extra
+            .iter()
+            .find(|(k, _)| *k == key)
+            .map(|(_, v)| v.to_string())
     };
     config::resolve(&env, None, None).unwrap()
 }
 
 fn tool_call(id: &str, name: &str) -> StreamEvent {
-    StreamEvent::ToolCall { id: id.into(), name: name.into(), args: json!({"command": "echo hi"}) }
+    StreamEvent::ToolCall {
+        id: id.into(),
+        name: name.into(),
+        args: json!({"command": "echo hi"}),
+    }
 }
 
 fn tool_result(id: &str, is_error: bool) -> StreamEvent {
-    StreamEvent::ToolResult { id: id.into(), content: "hi".into(), is_error, diff: None }
+    StreamEvent::ToolResult {
+        id: id.into(),
+        content: "hi".into(),
+        is_error,
+        diff: None,
+    }
 }
 
 /// One whole turn: prompt, a request that calls a tool, the tool, a final
@@ -914,7 +1127,11 @@ fn traced_turn(cfg: Config) -> State {
     state.apply(
         Instant::now(),
         9,
-        Signal::RunEnd { session: Some("sess-1".into()), run_id: None, elapsed: Duration::from_secs(1) },
+        Signal::RunEnd {
+            session: Some("sess-1".into()),
+            run_id: None,
+            elapsed: Duration::from_secs(1),
+        },
     );
     state
 }
@@ -926,7 +1143,10 @@ fn span_attr<'a>(span: &'a Span, key: &str) -> Option<&'a AnyValue> {
 #[test]
 fn traces_are_off_unless_asked_for() {
     let mut state = traced_turn(cfg_with(true, true));
-    assert!(state.take_spans().is_empty(), "metrics/logs opt-in must not produce spans");
+    assert!(
+        state.take_spans().is_empty(),
+        "metrics/logs opt-in must not produce spans"
+    );
 }
 
 #[test]
@@ -935,10 +1155,18 @@ fn a_turn_is_one_trace_rooted_at_its_interaction() {
     let names: Vec<&str> = spans.iter().map(|s| s.name.as_str()).collect();
     assert_eq!(
         names,
-        vec!["jan_agent.llm_request", "jan_agent.tool", "jan_agent.llm_request", "jan_agent.interaction"]
+        vec![
+            "jan_agent.llm_request",
+            "jan_agent.tool",
+            "jan_agent.llm_request",
+            "jan_agent.interaction"
+        ]
     );
     let root = spans.last().unwrap();
-    assert_eq!(root.parent_span_id, None, "no TRACEPARENT: the interaction is the root");
+    assert_eq!(
+        root.parent_span_id, None,
+        "no TRACEPARENT: the interaction is the root"
+    );
     for child in &spans[..3] {
         assert_eq!(child.trace_id, root.trace_id);
         assert_eq!(child.parent_span_id, Some(root.span_id), "{}", child.name);
@@ -954,15 +1182,36 @@ fn llm_request_spans_carry_genai_usage() {
     let spans = traced_turn(cfg_traced(&[])).take_spans();
     let llm = &spans[0];
     assert_eq!(llm.kind, encode::SPAN_KIND_CLIENT);
-    assert_eq!(span_attr(llm, "gen_ai.operation.name"), Some(&AnyValue::Str("chat".into())));
-    assert_eq!(span_attr(llm, "gen_ai.request.model"), Some(&AnyValue::Str("stub-model".into())));
-    assert_eq!(span_attr(llm, "gen_ai.system"), Some(&AnyValue::Str("stub".into())));
+    assert_eq!(
+        span_attr(llm, "gen_ai.operation.name"),
+        Some(&AnyValue::Str("chat".into()))
+    );
+    assert_eq!(
+        span_attr(llm, "gen_ai.request.model"),
+        Some(&AnyValue::Str("stub-model".into()))
+    );
+    assert_eq!(
+        span_attr(llm, "gen_ai.system"),
+        Some(&AnyValue::Str("stub".into()))
+    );
     // Of 100 prompt tokens, 40 were cache reads and 5 cache writes.
     assert_eq!(span_attr(llm, "input_tokens"), Some(&AnyValue::Int(55)));
-    assert_eq!(span_attr(llm, "gen_ai.usage.input_tokens"), Some(&AnyValue::Int(100)));
-    assert_eq!(span_attr(llm, "gen_ai.usage.output_tokens"), Some(&AnyValue::Int(10)));
-    assert_eq!(span_attr(llm, "cache_read_tokens"), Some(&AnyValue::Int(40)));
-    assert_eq!(span_attr(llm, "cache_creation_tokens"), Some(&AnyValue::Int(5)));
+    assert_eq!(
+        span_attr(llm, "gen_ai.usage.input_tokens"),
+        Some(&AnyValue::Int(100))
+    );
+    assert_eq!(
+        span_attr(llm, "gen_ai.usage.output_tokens"),
+        Some(&AnyValue::Int(10))
+    );
+    assert_eq!(
+        span_attr(llm, "cache_read_tokens"),
+        Some(&AnyValue::Int(40))
+    );
+    assert_eq!(
+        span_attr(llm, "cache_creation_tokens"),
+        Some(&AnyValue::Int(5))
+    );
     assert_eq!(llm.error, None);
 }
 
@@ -975,9 +1224,18 @@ fn tool_spans_join_to_the_call_and_record_failure() {
     );
     let spans = state.take_spans();
     let tool = spans.iter().find(|s| s.name == "jan_agent.tool").unwrap();
-    assert_eq!(span_attr(tool, "tool_use_id"), Some(&AnyValue::Str("call-9".into())));
-    assert_eq!(span_attr(tool, "gen_ai.tool.call.id"), Some(&AnyValue::Str("call-9".into())));
-    assert_eq!(span_attr(tool, "tool_name"), Some(&AnyValue::Str("bash".into())));
+    assert_eq!(
+        span_attr(tool, "tool_use_id"),
+        Some(&AnyValue::Str("call-9".into()))
+    );
+    assert_eq!(
+        span_attr(tool, "gen_ai.tool.call.id"),
+        Some(&AnyValue::Str("call-9".into()))
+    );
+    assert_eq!(
+        span_attr(tool, "tool_name"),
+        Some(&AnyValue::Str("bash".into()))
+    );
     assert_eq!(span_attr(tool, "success"), Some(&AnyValue::Bool(false)));
     assert!(tool.error.is_some(), "a failed tool sets status ERROR");
 }
@@ -986,17 +1244,31 @@ fn tool_spans_join_to_the_call_and_record_failure() {
 fn span_content_is_gated() {
     let spans = traced_turn(cfg_traced(&[])).take_spans();
     let root = spans.last().unwrap();
-    assert_eq!(span_attr(root, "user_prompt"), Some(&AnyValue::Str("<REDACTED>".into())));
-    assert_eq!(span_attr(root, "user_prompt_length"), Some(&AnyValue::Int(11)));
+    assert_eq!(
+        span_attr(root, "user_prompt"),
+        Some(&AnyValue::Str("<REDACTED>".into()))
+    );
+    assert_eq!(
+        span_attr(root, "user_prompt_length"),
+        Some(&AnyValue::Int(11))
+    );
     let tool = spans.iter().find(|s| s.name == "jan_agent.tool").unwrap();
     assert_eq!(span_attr(tool, "tool_parameters"), None);
 
-    let spans = traced_turn(cfg_traced(&[("OTEL_LOG_USER_PROMPTS", "1"), ("OTEL_LOG_TOOL_DETAILS", "1")]))
-        .take_spans();
+    let spans = traced_turn(cfg_traced(&[
+        ("OTEL_LOG_USER_PROMPTS", "1"),
+        ("OTEL_LOG_TOOL_DETAILS", "1"),
+    ]))
+    .take_spans();
     let root = spans.last().unwrap();
-    assert_eq!(span_attr(root, "user_prompt"), Some(&AnyValue::Str("secret plan".into())));
+    assert_eq!(
+        span_attr(root, "user_prompt"),
+        Some(&AnyValue::Str("secret plan".into()))
+    );
     let tool = spans.iter().find(|s| s.name == "jan_agent.tool").unwrap();
-    assert!(matches!(span_attr(tool, "tool_parameters"), Some(AnyValue::Str(a)) if a.contains("echo hi")));
+    assert!(
+        matches!(span_attr(tool, "tool_parameters"), Some(AnyValue::Str(a)) if a.contains("echo hi"))
+    );
 }
 
 #[test]
@@ -1007,8 +1279,14 @@ fn traceparent_makes_the_interaction_a_child_of_the_caller() {
     )]))
     .take_spans();
     let root = spans.last().unwrap();
-    assert_eq!(hex::encode(root.trace_id), "4bf92f3577b34da6a3ce929d0e0e4736");
-    assert_eq!(root.parent_span_id.map(hex::encode).as_deref(), Some("00f067aa0ba902b7"));
+    assert_eq!(
+        hex::encode(root.trace_id),
+        "4bf92f3577b34da6a3ce929d0e0e4736"
+    );
+    assert_eq!(
+        root.parent_span_id.map(hex::encode).as_deref(),
+        Some("00f067aa0ba902b7")
+    );
     assert!(spans.iter().all(|s| s.trace_id == root.trace_id));
 }
 
@@ -1019,13 +1297,22 @@ fn a_failed_request_is_an_error_span() {
         None,
         &[
             provenance(None, "sess-1"),
-            StreamEvent::Error { code: "upstream".into(), message: "429 key sk-abcdefghijklmnop1234".into() },
+            StreamEvent::Error {
+                code: "upstream".into(),
+                message: "429 key sk-abcdefghijklmnop1234".into(),
+            },
         ],
     );
     let spans = state.take_spans();
-    let llm = spans.iter().find(|s| s.name == "jan_agent.llm_request").unwrap();
+    let llm = spans
+        .iter()
+        .find(|s| s.name == "jan_agent.llm_request")
+        .unwrap();
     let message = llm.error.as_deref().unwrap();
-    assert!(message.contains("429") && !message.contains("sk-abcdefghijklmnop1234"), "{message}");
+    assert!(
+        message.contains("429") && !message.contains("sk-abcdefghijklmnop1234"),
+        "{message}"
+    );
     assert_eq!(span_attr(llm, "success"), Some(&AnyValue::Bool(false)));
 }
 
@@ -1052,13 +1339,26 @@ fn subagent_spans_nest_under_the_parents_interaction() {
     state.apply(
         Instant::now(),
         9,
-        Signal::RunEnd { session: Some("sess-1".into()), run_id: None, elapsed: Duration::from_secs(1) },
+        Signal::RunEnd {
+            session: Some("sess-1".into()),
+            run_id: None,
+            elapsed: Duration::from_secs(1),
+        },
     );
     let spans = state.take_spans();
-    let root = spans.iter().find(|s| s.name == "jan_agent.interaction").unwrap();
-    let llm = spans.iter().find(|s| s.name == "jan_agent.llm_request").unwrap();
+    let root = spans
+        .iter()
+        .find(|s| s.name == "jan_agent.interaction")
+        .unwrap();
+    let llm = spans
+        .iter()
+        .find(|s| s.name == "jan_agent.llm_request")
+        .unwrap();
     assert_eq!(llm.parent_span_id, Some(root.span_id));
-    assert_eq!(span_attr(llm, "agent_id"), Some(&AnyValue::Str("r1".into())));
+    assert_eq!(
+        span_attr(llm, "agent_id"),
+        Some(&AnyValue::Str("r1".into()))
+    );
 }
 
 #[tokio::test]
@@ -1067,12 +1367,18 @@ async fn a_traced_run_posts_spans_to_v1_traces() {
         let (url, seen) = collector(false).await;
         let mut cfg = cfg_for(&url, protocol);
         let base = cfg.metrics.clone().unwrap();
-        cfg.traces = Some(config::Target { url: format!("{url}/v1/traces"), ..base });
+        cfg.traces = Some(config::Target {
+            url: format!("{url}/v1/traces"),
+            ..base
+        });
         let t = Telemetry::start(cfg, None, "0.0.0-test");
         scripted_run(&t);
         t.shutdown(Duration::from_secs(5)).await;
         let seen = seen.lock().unwrap().clone();
-        let (_, body) = seen.iter().find(|(p, _)| p == "/v1/traces").unwrap_or_else(|| panic!("{protocol}: no traces POST"));
+        let (_, body) = seen
+            .iter()
+            .find(|(p, _)| p == "/v1/traces")
+            .unwrap_or_else(|| panic!("{protocol}: no traces POST"));
         if protocol == "http/json" {
             let v: Value = serde_json::from_slice(body).unwrap();
             let names: Vec<&str> = v["resourceSpans"][0]["scopeSpans"][0]["spans"]
@@ -1081,7 +1387,10 @@ async fn a_traced_run_posts_spans_to_v1_traces() {
                 .iter()
                 .map(|s| s["name"].as_str().unwrap())
                 .collect();
-            assert_eq!(names, vec!["jan_agent.llm_request", "jan_agent.interaction"]);
+            assert_eq!(
+                names,
+                vec!["jan_agent.llm_request", "jan_agent.interaction"]
+            );
         } else {
             assert!(body.windows(21).any(|w| w == b"jan_agent.interaction"));
         }
@@ -1131,7 +1440,12 @@ const CLAUDE_CODE: &[(&str, Kind, Jan)] = &[
 #[test]
 fn every_claude_code_signal_has_a_jan_equivalent_or_a_reason() {
     let pricer: Pricer = Box::new(|_, _| {
-        Some(TokenRates { prompt_usd: 1e-6, completion_usd: 1e-6, cache_read_usd: None, cache_write_usd: None })
+        Some(TokenRates {
+            prompt_usd: 1e-6,
+            completion_usd: 1e-6,
+            cache_read_usd: None,
+            cache_write_usd: None,
+        })
     });
     let cfg = Arc::new(cfg_traced(&[]));
     let mut state = State::new(Arc::clone(&cfg), Some(pricer));
@@ -1143,18 +1457,32 @@ fn every_claude_code_signal_has_a_jan_equivalent_or_a_reason() {
     state.apply(
         Instant::now(),
         1,
-        Signal::RunStart { session: Some("sess-1".into()), run_id: None, prompt: Some((3, None)) },
+        Signal::RunStart {
+            session: Some("sess-1".into()),
+            run_id: None,
+            prompt: Some((3, None)),
+        },
     );
     feed(&mut state, provenance(None, "sess-1"));
     feed(&mut state, usage(10, 2, 4, 1));
     feed(&mut state, tool_call("c1", "edit"));
     feed(&mut state, tool_result("c1", false));
     feed(&mut state, provenance(None, "sess-1"));
-    feed(&mut state, StreamEvent::Error { code: "upstream".into(), message: "boom".into() });
+    feed(
+        &mut state,
+        StreamEvent::Error {
+            code: "upstream".into(),
+            message: "boom".into(),
+        },
+    );
     state.apply(
         Instant::now(),
         5,
-        Signal::RunEnd { session: Some("sess-1".into()), run_id: None, elapsed: Duration::from_secs(2) },
+        Signal::RunEnd {
+            session: Some("sess-1".into()),
+            run_id: None,
+            elapsed: Duration::from_secs(2),
+        },
     );
     let metrics = state.metrics(9, 0);
     let spans = state.take_spans();
@@ -1167,7 +1495,11 @@ fn every_claude_code_signal_has_a_jan_equivalent_or_a_reason() {
             Kind::Metric => metrics
                 .iter()
                 .filter(|m| m.name == *ours)
-                .flat_map(|m| m.points.iter().map(|p| p.attrs.iter().map(|(k, _)| k.clone()).collect()))
+                .flat_map(|m| {
+                    m.points
+                        .iter()
+                        .map(|p| p.attrs.iter().map(|(k, _)| k.clone()).collect())
+                })
                 .collect(),
             Kind::Event => logs
                 .iter()
@@ -1190,7 +1522,11 @@ fn every_claude_code_signal_has_a_jan_equivalent_or_a_reason() {
             }
         }
     }
-    assert!(missing.is_empty(), "Claude Code parity gaps:\n{}", missing.join("\n"));
+    assert!(
+        missing.is_empty(),
+        "Claude Code parity gaps:\n{}",
+        missing.join("\n")
+    );
     for (theirs, _, jan) in CLAUDE_CODE {
         if let Jan::Unsupported(why) = jan {
             assert!(!why.is_empty(), "{theirs} needs a reason");
@@ -1203,10 +1539,17 @@ fn a_turn_carries_its_runs_session() {
     let state = fold(
         cfg_with(false, false),
         None,
-        &[provenance(None, "sess-1"), StreamEvent::Step { index: 1, max: 0 }],
+        &[
+            provenance(None, "sess-1"),
+            StreamEvent::Step { index: 1, max: 0 },
+        ],
     );
     assert_eq!(
-        point(&state, "jan_agent.turn.count", &[("agent", "main"), ("session.id", "sess-1")]),
+        point(
+            &state,
+            "jan_agent.turn.count",
+            &[("agent", "main"), ("session.id", "sess-1")]
+        ),
         Some(PointValue::Int(1))
     );
 }
@@ -1222,12 +1565,20 @@ fn delta_drops_wait_for_a_session_to_carry_them() {
     start_run(&mut state, "sess-1");
     let metrics = state.metrics(200, 4);
     assert_eq!(
-        point_in(&metrics, "jan_agent.telemetry.dropped", &[("session.id", "sess-1")]).map(|p| p.0),
+        point_in(
+            &metrics,
+            "jan_agent.telemetry.dropped",
+            &[("session.id", "sess-1")]
+        )
+        .map(|p| p.0),
         Some(PointValue::Int(4)),
         "the held drops go out with the first session"
     );
     let _ = state.exported(200, 4);
-    assert!(state.metrics(300, 4).iter().all(|m| m.name != "jan_agent.telemetry.dropped"));
+    assert!(state
+        .metrics(300, 4)
+        .iter()
+        .all(|m| m.name != "jan_agent.telemetry.dropped"));
 }
 
 #[test]
@@ -1236,12 +1587,23 @@ fn a_failed_delta_export_puts_its_window_back() {
     let mut state = State::new(Arc::clone(&cfg), None);
     let started = state.last_export_nanos;
     start_run(&mut state, "sess-1");
-    feed(&mut state, &cfg, &[provenance(None, "sess-1"), usage(10, 1, 0, 0)]);
+    feed(
+        &mut state,
+        &cfg,
+        &[provenance(None, "sess-1"), usage(10, 1, 0, 0)],
+    );
     let input = [("type", "input"), ("session.id", "sess-1")];
-    assert_eq!(point_in(&state.metrics(100, 2), "jan_agent.token.usage", &input).map(|p| p.0), Some(PointValue::Int(10)));
+    assert_eq!(
+        point_in(&state.metrics(100, 2), "jan_agent.token.usage", &input).map(|p| p.0),
+        Some(PointValue::Int(10))
+    );
     let taken = state.exported(100, 2);
     // More accrues while the export is in flight, then the export fails.
-    feed(&mut state, &cfg, &[provenance(None, "sess-1"), usage(5, 0, 0, 0)]);
+    feed(
+        &mut state,
+        &cfg,
+        &[provenance(None, "sess-1"), usage(5, 0, 0, 0)],
+    );
     state.export_failed(taken);
     let retry = state.metrics(200, 2);
     assert_eq!(
@@ -1254,7 +1616,10 @@ fn a_failed_delta_export_puts_its_window_back() {
         Some(PointValue::Int(2)),
         "drops the failed export carried are reported again"
     );
-    assert!(retry.iter().any(|m| m.name == "jan_agent.session.count"), "nothing the failed window held is lost");
+    assert!(
+        retry.iter().any(|m| m.name == "jan_agent.session.count"),
+        "nothing the failed window held is lost"
+    );
 }
 
 #[test]
@@ -1262,15 +1627,36 @@ fn a_failed_cumulative_export_keeps_a_closed_sessions_final_values() {
     let cfg = Arc::new(cfg_temporality("cumulative"));
     let mut state = State::new(Arc::clone(&cfg), None);
     start_run(&mut state, "sess-a");
-    feed(&mut state, &cfg, &[provenance(None, "sess-a"), usage(10, 1, 0, 0)]);
-    state.apply(Instant::now(), 3, Signal::SessionClosed { session: "sess-a".into() });
+    feed(
+        &mut state,
+        &cfg,
+        &[provenance(None, "sess-a"), usage(10, 1, 0, 0)],
+    );
+    state.apply(
+        Instant::now(),
+        3,
+        Signal::SessionClosed {
+            session: "sess-a".into(),
+        },
+    );
     let has_a = |metrics: &[Metric]| {
-        point_in(metrics, "jan_agent.token.usage", &[("type", "input"), ("session.id", "sess-a")]).is_some()
+        point_in(
+            metrics,
+            "jan_agent.token.usage",
+            &[("type", "input"), ("session.id", "sess-a")],
+        )
+        .is_some()
     };
     let taken = state.exported(100, 0);
-    assert!(!has_a(&state.metrics(150, 0)), "evicted once handed to an export");
+    assert!(
+        !has_a(&state.metrics(150, 0)),
+        "evicted once handed to an export"
+    );
     state.export_failed(taken);
-    assert!(has_a(&state.metrics(200, 0)), "back until an export actually carries it");
+    assert!(
+        has_a(&state.metrics(200, 0)),
+        "back until an export actually carries it"
+    );
     let _ = state.exported(200, 0);
     assert!(!has_a(&state.metrics(300, 0)));
 }

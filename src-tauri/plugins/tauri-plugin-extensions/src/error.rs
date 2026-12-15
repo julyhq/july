@@ -260,6 +260,9 @@ mod tests {
     #[test]
     fn serializes_as_kind_and_message() {
         let value = serde_json::to_value(Error::Denied("no".into())).unwrap();
-        assert_eq!(value, serde_json::json!({ "kind": "denied", "message": "no" }));
+        assert_eq!(
+            value,
+            serde_json::json!({ "kind": "denied", "message": "no" })
+        );
     }
 }

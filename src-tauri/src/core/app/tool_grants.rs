@@ -91,8 +91,14 @@ mod tests {
         let grants = from_legacy(raw).unwrap();
         assert!(grants.allow_all_mcp);
         assert_eq!(grants.servers.into_iter().collect::<Vec<_>>(), ["fs"]);
-        assert_eq!(grants.tools.into_iter().collect::<Vec<_>>(), ["ext:acme/notes"]);
+        assert_eq!(
+            grants.tools.into_iter().collect::<Vec<_>>(),
+            ["ext:acme/notes"]
+        );
         assert!(from_legacy("not json").is_none());
-        assert_eq!(from_legacy(r#"{"version":0}"#), Some(SavedGrants::default()));
+        assert_eq!(
+            from_legacy(r#"{"version":0}"#),
+            Some(SavedGrants::default())
+        );
     }
 }

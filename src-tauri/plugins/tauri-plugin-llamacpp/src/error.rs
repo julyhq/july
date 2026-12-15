@@ -165,17 +165,13 @@ const DRIVER_TOO_OLD_MARKERS: [&str; 8] = [
 ];
 
 fn is_missing_library(lower: &str) -> bool {
-    MISSING_LIBRARY_MARKERS
-        .iter()
-        .any(|m| lower.contains(m))
+    MISSING_LIBRARY_MARKERS.iter().any(|m| lower.contains(m))
 }
 
 /// True for a lowercased engine line that says the NVIDIA/Vulkan driver is too
 /// old for the engine.
 pub fn is_driver_too_old(lower: &str) -> bool {
-    DRIVER_TOO_OLD_MARKERS
-        .iter()
-        .any(|m| lower.contains(m))
+    DRIVER_TOO_OLD_MARKERS.iter().any(|m| lower.contains(m))
 }
 
 fn looks_like_library(name: &str) -> bool {
@@ -364,8 +360,14 @@ mod tests {
             "/home/u/.local/share/Jan/data/llamacpp/backends/b9145/linux-cuda-12-common_cpus-x64/build/bin/llama-server: \
              error while loading shared libraries: libcudart.so.12: cannot open shared object file: No such file or directory",
         );
-        assert!(matches!(err.code, ErrorCode::MissingSharedLibrary), "{err:?}");
-        assert_eq!(err.missing_libraries.as_deref(), Some(&["libcudart.so.12".to_string()][..]));
+        assert!(
+            matches!(err.code, ErrorCode::MissingSharedLibrary),
+            "{err:?}"
+        );
+        assert_eq!(
+            err.missing_libraries.as_deref(),
+            Some(&["libcudart.so.12".to_string()][..])
+        );
     }
 
     #[test]
@@ -374,8 +376,14 @@ mod tests {
             "ggml_backend_load_best: failed to load backend from /opt/jan/libggml-cuda.so: \
              libcublas.so.12: cannot open shared object file: No such file or directory",
         );
-        assert!(matches!(err.code, ErrorCode::MissingSharedLibrary), "{err:?}");
-        assert_eq!(err.missing_libraries.as_deref(), Some(&["libcublas.so.12".to_string()][..]));
+        assert!(
+            matches!(err.code, ErrorCode::MissingSharedLibrary),
+            "{err:?}"
+        );
+        assert_eq!(
+            err.missing_libraries.as_deref(),
+            Some(&["libcublas.so.12".to_string()][..])
+        );
     }
 
     #[test]
@@ -385,8 +393,14 @@ mod tests {
              Referenced from: /Applications/Jan.app/Contents/Resources/bin/llama-server\n  \
              Reason: tried: '/usr/lib/libggml-metal.dylib' (no such file)",
         );
-        assert!(matches!(err.code, ErrorCode::MissingSharedLibrary), "{err:?}");
-        assert_eq!(err.missing_libraries.as_deref(), Some(&["libggml-metal.dylib".to_string()][..]));
+        assert!(
+            matches!(err.code, ErrorCode::MissingSharedLibrary),
+            "{err:?}"
+        );
+        assert_eq!(
+            err.missing_libraries.as_deref(),
+            Some(&["libggml-metal.dylib".to_string()][..])
+        );
     }
 
     #[test]
@@ -395,8 +409,14 @@ mod tests {
             "The code execution cannot proceed because cudart64_12.dll was not found. \
              Reinstalling the program may fix this problem.",
         );
-        assert!(matches!(err.code, ErrorCode::MissingSharedLibrary), "{err:?}");
-        assert_eq!(err.missing_libraries.as_deref(), Some(&["cudart64_12.dll".to_string()][..]));
+        assert!(
+            matches!(err.code, ErrorCode::MissingSharedLibrary),
+            "{err:?}"
+        );
+        assert_eq!(
+            err.missing_libraries.as_deref(),
+            Some(&["cudart64_12.dll".to_string()][..])
+        );
     }
 
     #[test]
@@ -416,7 +436,10 @@ mod tests {
     #[test]
     fn classifies_a_windows_module_error_without_a_name() {
         let err = classify("LoadLibrary failed: The specified module could not be found.");
-        assert!(matches!(err.code, ErrorCode::MissingSharedLibrary), "{err:?}");
+        assert!(
+            matches!(err.code, ErrorCode::MissingSharedLibrary),
+            "{err:?}"
+        );
         assert!(err.missing_libraries.is_none(), "{err:?}");
     }
 
@@ -434,7 +457,10 @@ mod tests {
             "cudaErrorUnsupportedPtxVersion",
         ] {
             let err = classify(stderr);
-            assert!(matches!(err.code, ErrorCode::GpuDriverTooOld), "{stderr} -> {err:?}");
+            assert!(
+                matches!(err.code, ErrorCode::GpuDriverTooOld),
+                "{stderr} -> {err:?}"
+            );
         }
     }
 
@@ -465,7 +491,10 @@ mod tests {
     #[test]
     fn does_not_treat_a_missing_model_file_as_a_missing_library() {
         let err = classify("gguf_init_from_file: model.gguf was not found");
-        assert!(!matches!(err.code, ErrorCode::MissingSharedLibrary), "{err:?}");
+        assert!(
+            !matches!(err.code, ErrorCode::MissingSharedLibrary),
+            "{err:?}"
+        );
     }
 
     // A plain path ending in .so must not be mistaken for the missing library.

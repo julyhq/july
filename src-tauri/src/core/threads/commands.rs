@@ -166,7 +166,9 @@ fn thread_extra_path(
     name: &str,
 ) -> Result<std::path::PathBuf, String> {
     if !THREAD_EXTRA_NAMES.contains(&name) {
-        return Err(format!("{PERMANENT_PREFIX}Unsupported thread extra: {name:?}"));
+        return Err(format!(
+            "{PERMANENT_PREFIX}Unsupported thread extra: {name:?}"
+        ));
     }
     Ok(get_thread_dir(data_folder, thread_id)?.join(format!("{name}.json")))
 }

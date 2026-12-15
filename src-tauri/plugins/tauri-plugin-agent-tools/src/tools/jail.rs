@@ -168,7 +168,8 @@ impl Policy {
     /// [`Self::cache_mask`] when a bind contains it and it must be masked
     /// again after that bind.
     fn cache_under_a_bind(&self) -> Option<PathBuf> {
-        self.cache_mask().filter(|cache| self.hide_under_a_bind(cache))
+        self.cache_mask()
+            .filter(|cache| self.hide_under_a_bind(cache))
     }
 
     /// The user's cargo config, when the package cache offers one.
@@ -378,7 +379,11 @@ fn bwrap_private(policy: &Policy, path: &Path) -> bool {
         [literal, resolved]
     };
     let path = lexical_normalize(path);
-    let covers = |dest: &str| spellings(Path::new(dest)).iter().any(|d| path.starts_with(d));
+    let covers = |dest: &str| {
+        spellings(Path::new(dest))
+            .iter()
+            .any(|d| path.starts_with(d))
+    };
     let mut private = false;
     let mut i = 0;
     while i < args.len() {
@@ -722,7 +727,11 @@ pub fn bwrap_args(policy: &Policy, cfg: &ShellConfig) -> Vec<String> {
         let dir = dir.to_string_lossy();
         push(&mut args, &["--bind", &dir, &dir]);
     }
-    let bind = if policy.workspace_readonly { "--ro-bind" } else { "--bind" };
+    let bind = if policy.workspace_readonly {
+        "--ro-bind"
+    } else {
+        "--bind"
+    };
     push(&mut args, &[bind, &ws, &ws]);
     // A workspace containing the Jan cache root (running in `$HOME`) has just
     // shown every project's cache again: mask it once more, then bind this
@@ -738,7 +747,10 @@ pub fn bwrap_args(policy: &Policy, cfg: &ShellConfig) -> Vec<String> {
         // A read-only workspace that contains the scratch or the package
         // cache (a reader working in `$HOME`) would otherwise make them
         // read-only too.
-        for dir in policy.own_path_dirs().filter(|d| d.starts_with(&policy.workspace)) {
+        for dir in policy
+            .own_path_dirs()
+            .filter(|d| d.starts_with(&policy.workspace))
+        {
             let dir = dir.to_string_lossy();
             push(&mut args, &["--bind", &dir, &dir]);
         }
@@ -757,12 +769,22 @@ pub fn bwrap_args(policy: &Policy, cfg: &ShellConfig) -> Vec<String> {
             push(&mut args, &["--bind", &cargo, &cargo]);
         }
         let host = config.host.to_string_lossy();
-        push(&mut args, &["--ro-bind", &host, &config.copy.to_string_lossy()]);
-        push(&mut args, &["--ro-bind", &host, &config.legacy().to_string_lossy()]);
+        push(
+            &mut args,
+            &["--ro-bind", &host, &config.copy.to_string_lossy()],
+        );
+        push(
+            &mut args,
+            &["--ro-bind", &host, &config.legacy().to_string_lossy()],
+        );
     }
     // And again after, when a bind contains it (running in `$HOME`): the
     // workspace bind would otherwise shadow the mask above and re-expose it.
-    if let Some(hide) = policy.hide_root.as_deref().filter(|h| policy.hide_under_a_bind(h)) {
+    if let Some(hide) = policy
+        .hide_root
+        .as_deref()
+        .filter(|h| policy.hide_under_a_bind(h))
+    {
         push(&mut args, &["--tmpfs", &hide.to_string_lossy()]);
     }
     // Last, after every bind: a remount covers only its own mount, so the
@@ -843,7 +865,12 @@ impl SeatbeltPaths {
             .workspace_readonly
             .then_some(&policy.workspace)
             .into_iter()
-            .chain(policy.read_roots.iter().filter(|r| !policy.write_roots.contains(r)));
+            .chain(
+                policy
+                    .read_roots
+                    .iter()
+                    .filter(|r| !policy.write_roots.contains(r)),
+            );
         let mut deny_write: Vec<PathBuf> = Vec::new();
         for root in readonly {
             for form in std::iter::once(root.clone()).chain(real_form(root)) {
@@ -853,7 +880,9 @@ impl SeatbeltPaths {
             }
         }
         let forms = |path: &Path| -> Vec<PathBuf> {
-            std::iter::once(path.to_path_buf()).chain(real_form(path)).collect()
+            std::iter::once(path.to_path_buf())
+                .chain(real_form(path))
+                .collect()
         };
         // The legacy name usually does not exist, so its resolved form comes
         // from its folder's.
@@ -1660,7 +1689,10 @@ mod tests {
         ));
         let bind = text.find(&format!("--bind {ws} {ws}")).expect("bind");
         let last = text.rfind(&format!("--tmpfs {hide}")).expect("mask");
-        assert!(bind < last, "the mask must follow the workspace bind: {text}");
+        assert!(
+            bind < last,
+            "the mask must follow the workspace bind: {text}"
+        );
     }
 
     /// A Jan worktree lives under the home: the mask goes before the workspace
@@ -1684,7 +1716,8 @@ mod tests {
     fn seatbelt_orders_the_jan_home_deny_by_where_the_workspace_is() {
         let deny = "(deny file-read* (subpath (param \"HIDE_ROOT\")))";
         let allow = "(allow file-read* (subpath (param \"WORKSPACE\")))";
-        let home = Policy::new(Path::new("/Users/u"), false).with_hide_root(Path::new("/Users/u/.jan"));
+        let home =
+            Policy::new(Path::new("/Users/u"), false).with_hide_root(Path::new("/Users/u/.jan"));
         let p = seatbelt_policy(&home);
         assert!(p.find(allow).unwrap() < p.find(deny).unwrap(), "{p}");
         assert!(p.contains("(deny file-write* (subpath (param \"HIDE_ROOT\")))"));
@@ -1715,7 +1748,10 @@ mod tests {
         assert!(seatbelt_policy(&policy()).contains(write));
         let p = seatbelt_policy(&policy().with_workspace_readonly(true));
         assert!(!p.contains(write), "{p}");
-        assert!(p.contains("(allow file-read* (subpath (param \"WORKSPACE\")))"), "{p}");
+        assert!(
+            p.contains("(allow file-read* (subpath (param \"WORKSPACE\")))"),
+            "{p}"
+        );
     }
 
     #[test]
@@ -2042,10 +2078,16 @@ mod tests {
         assert!(default.contains("--tmpfs /tmp"), "{default}");
         assert!(!default.contains(&scratch_bind), "{default}");
 
-        let bound = joined(&bwrap_args(&policy().with_scratch_root(Path::new(scratch)), &cfg()));
+        let bound = joined(&bwrap_args(
+            &policy().with_scratch_root(Path::new(scratch)),
+            &cfg(),
+        ));
         assert!(bound.contains("--tmpfs /tmp"), "{bound}");
         assert!(bound.contains(&scratch_bind), "{bound}");
-        assert!(!bound.contains(&format!("--bind {scratch} /tmp")), "{bound}");
+        assert!(
+            !bound.contains(&format!("--bind {scratch} /tmp")),
+            "{bound}"
+        );
     }
 
     /// The scratch lives under `~/.cache`, so its bind must come after every
@@ -2068,13 +2110,22 @@ mod tests {
         let s = scratch.to_string_lossy();
         let h = home.to_string_lossy();
         let at = text.find(&format!("--bind {s} {s}")).expect(&text);
-        assert!(text.find(&format!("--tmpfs {h} ")).expect(&text) < at, "{text}");
+        assert!(
+            text.find(&format!("--tmpfs {h} ")).expect(&text) < at,
+            "{text}"
+        );
         assert!(text.find("--tmpfs /data").expect(&text) < at, "{text}");
-        let hide_at = text.find(&format!("--tmpfs {}", hide.to_string_lossy())).expect(&text);
+        let hide_at = text
+            .find(&format!("--tmpfs {}", hide.to_string_lossy()))
+            .expect(&text);
         assert!(hide_at < at, "{text}");
         let ws_at = text.find(&format!("--bind {h} {h}")).expect(&text);
         assert!(at < ws_at, "{text}");
-        assert!(text.rfind(&format!("--tmpfs {}", hide.to_string_lossy())).unwrap() > ws_at);
+        assert!(
+            text.rfind(&format!("--tmpfs {}", hide.to_string_lossy()))
+                .unwrap()
+                > ws_at
+        );
     }
 
     /// A read-only workspace that contains the scratch (a reader working in
@@ -2111,16 +2162,20 @@ mod tests {
     #[test]
     fn bwrap_binds_the_pkg_cache_and_the_cargo_config_read_only() {
         let pkg = "/home/u/.cache/jan/p-1/pkg";
-        let p = Policy::new(Path::new("/home/u/proj"), true)
-            .with_pkg_cache(&pkg_cache(pkg, true));
+        let p = Policy::new(Path::new("/home/u/proj"), true).with_pkg_cache(&pkg_cache(pkg, true));
         let text = joined(&bwrap_args(&p, &cfg()));
         let bind = text.find(&format!("--bind {pkg} {pkg}")).expect(&text);
         let mask = text.find("--tmpfs /home/u/.cache/jan ").expect(&text);
-        assert!(mask < bind, "other projects' caches are masked first: {text}");
+        assert!(
+            mask < bind,
+            "other projects' caches are masked first: {text}"
+        );
         let ws = text.find("--bind /home/u/proj /home/u/proj").expect(&text);
         assert!(bind < ws, "{text}");
         let ro = text
-            .find(&format!("--ro-bind /home/u/.cargo/config.toml {pkg}/cargo/config.toml"))
+            .find(&format!(
+                "--ro-bind /home/u/.cargo/config.toml {pkg}/cargo/config.toml"
+            ))
             .expect(&text);
         assert!(ro > ws, "{text}");
 
@@ -2150,12 +2205,18 @@ mod tests {
             .with_scratch_root(&scratch);
         let text = joined(&bwrap_args(&p, &cfg()));
         let mask = text.find(&format!("--tmpfs {root_s} ")).expect(&text);
-        let bind = text.rfind(&format!("--bind {scratch_s} {scratch_s}")).expect(&text);
+        let bind = text
+            .rfind(&format!("--bind {scratch_s} {scratch_s}"))
+            .expect(&text);
         assert!(mask < bind, "the run's own scratch is bound back: {text}");
-        assert_eq!(text.matches(&format!("--tmpfs {root_s} ")).count(), 2, "{text}");
+        assert_eq!(
+            text.matches(&format!("--tmpfs {root_s} ")).count(),
+            2,
+            "{text}"
+        );
 
-        let elsewhere = Policy::new(Path::new("/w"), false)
-            .with_scratch_root(Path::new("/var/tmp/s1"));
+        let elsewhere =
+            Policy::new(Path::new("/w"), false).with_scratch_root(Path::new("/var/tmp/s1"));
         assert!(!joined(&bwrap_args(&elsewhere, &cfg())).contains(&root_s));
     }
 
@@ -2173,7 +2234,9 @@ mod tests {
         let text = joined(&bwrap_args(&p, &cfg()));
         let ws = text.find("--ro-bind /home/u /home/u").expect(&text);
         let rebind = text.rfind(&format!("--bind {pkg} {pkg}")).expect(&text);
-        let ro = text.rfind(&format!("{pkg}/cargo/config.toml")).expect(&text);
+        let ro = text
+            .rfind(&format!("{pkg}/cargo/config.toml"))
+            .expect(&text);
         assert!(ws < rebind && rebind < ro, "{text}");
     }
 
@@ -2195,7 +2258,9 @@ mod tests {
         assert!(ws < pin, "{text}");
         for name in ["config.toml", "config"] {
             let ro = text
-                .find(&format!("--ro-bind /home/u/.cargo/config.toml {cargo}/{name} "))
+                .find(&format!(
+                    "--ro-bind /home/u/.cargo/config.toml {cargo}/{name} "
+                ))
                 .unwrap_or_else(|| panic!("{name} not read-only: {text}"));
             assert!(pin < ro, "{text}");
         }
@@ -2223,7 +2288,9 @@ mod tests {
             let rebind = text.rfind(&format!("--bind {dir} {dir} ")).expect(&text);
             assert!(remask < rebind, "{dir}: {text}");
         }
-        let config = text.rfind(&format!("{pkg}/cargo/config.toml")).expect(&text);
+        let config = text
+            .rfind(&format!("{pkg}/cargo/config.toml"))
+            .expect(&text);
         assert!(remask < config, "{text}");
 
         // A workspace beside the cache root needs no second mask.
@@ -2231,7 +2298,11 @@ mod tests {
             &Policy::new(Path::new("/home/u/proj"), true).with_pkg_cache(&pkg_cache(pkg, true)),
             &cfg(),
         ));
-        assert_eq!(apart.matches("--tmpfs /home/u/.cache/jan ").count(), 1, "{apart}");
+        assert_eq!(
+            apart.matches("--tmpfs /home/u/.cache/jan ").count(),
+            1,
+            "{apart}"
+        );
     }
 
     /// Seatbelt's equivalent: with the cache root inside the workspace, it is
@@ -2259,15 +2330,24 @@ mod tests {
             "(allow file-write* (subpath (param \"PKG\")))",
             "(allow file-write* (subpath (param \"SCRATCH\")))",
         ] {
-            assert!(deny < profile.rfind(allow).expect(&profile), "{allow}: {profile}");
+            assert!(
+                deny < profile.rfind(allow).expect(&profile),
+                "{allow}: {profile}"
+            );
         }
         let cargo = profile
             .rfind("(deny file-write* (literal (param \"CARGO_CONFIG_0\")))")
             .expect(&profile);
-        assert!(profile.rfind("(param \"PKG\")").unwrap() < cargo, "{profile}");
+        assert!(
+            profile.rfind("(param \"PKG\")").unwrap() < cargo,
+            "{profile}"
+        );
 
         let apart = seatbelt_policy(&policy().with_pkg_cache(&pkg_cache(pkg, true)));
-        assert!(!apart.contains("(deny file-write* (subpath (param \"CACHE_MASK_0\")))"), "{apart}");
+        assert!(
+            !apart.contains("(deny file-write* (subpath (param \"CACHE_MASK_0\")))"),
+            "{apart}"
+        );
     }
 
     /// The cache root's read deny would also refuse a `stat` of the folders
@@ -2293,9 +2373,12 @@ mod tests {
             .collect();
         assert_eq!(ancestors, want, "{args:?}");
         let profile = &args[1];
-        let deny = profile.find("(deny file-read* (subpath (param \"CACHE_MASK_0\")))").unwrap();
+        let deny = profile
+            .find("(deny file-read* (subpath (param \"CACHE_MASK_0\")))")
+            .unwrap();
         for i in 0..want.len() {
-            let allow = format!("(allow file-read-metadata (literal (param \"CACHE_ANCESTOR_{i}\")))");
+            let allow =
+                format!("(allow file-read-metadata (literal (param \"CACHE_ANCESTOR_{i}\")))");
             assert!(deny < profile.find(&allow).expect(profile), "{profile}");
         }
     }
@@ -2318,15 +2401,22 @@ mod tests {
             .expect(&profile);
         assert!(allow < deny, "{profile}");
         let args = seatbelt_args(&p, &cfg());
-        assert!(args.iter().any(|a| *a == format!("-DPKG={pkg}")), "{args:?}");
         assert!(
-            args.iter().any(|a| *a == format!("-DCARGO_CONFIG_0={pkg}/cargo/config.toml")),
+            args.iter().any(|a| *a == format!("-DPKG={pkg}")),
+            "{args:?}"
+        );
+        assert!(
+            args.iter()
+                .any(|a| *a == format!("-DCARGO_CONFIG_0={pkg}/cargo/config.toml")),
             "{args:?}"
         );
         assert!(!args[1].contains(pkg), "path must not be inlined");
 
         let none = seatbelt_policy(&policy());
-        assert!(!none.contains("PKG") && !none.contains("CARGO_CONFIG"), "{none}");
+        assert!(
+            !none.contains("PKG") && !none.contains("CARGO_CONFIG"),
+            "{none}"
+        );
     }
 
     #[test]
@@ -2389,17 +2479,35 @@ mod tests {
         let p = seatbelt_policy(&ro);
         let deny = "(deny file-write* (subpath (param \"DENY_WRITE_0\")))";
         let at = p.find(deny).expect(&p);
-        assert!(p.find("(allow file-write* (subpath \"/private/tmp\"))").unwrap() < at, "{p}");
-        assert!(p.contains("(deny file-write* (subpath (param \"DENY_WRITE_1\")))"), "{p}");
+        assert!(
+            p.find("(allow file-write* (subpath \"/private/tmp\"))")
+                .unwrap()
+                < at,
+            "{p}"
+        );
+        assert!(
+            p.contains("(deny file-write* (subpath (param \"DENY_WRITE_1\")))"),
+            "{p}"
+        );
         let args = seatbelt_args(&ro, &cfg());
-        assert!(args.iter().any(|a| a == "-DDENY_WRITE_0=/private/tmp/checkout"), "{args:?}");
-        assert!(args.iter().any(|a| a == "-DDENY_WRITE_1=/private/tmp/worktrees"), "{args:?}");
+        assert!(
+            args.iter()
+                .any(|a| a == "-DDENY_WRITE_0=/private/tmp/checkout"),
+            "{args:?}"
+        );
+        assert!(
+            args.iter()
+                .any(|a| a == "-DDENY_WRITE_1=/private/tmp/worktrees"),
+            "{args:?}"
+        );
         // A writable workspace, and a read root also marked writable, get none.
         let rw = Policy::new(ws, false)
             .with_read_roots(vec![PathBuf::from("/r")])
             .with_write_roots(vec![PathBuf::from("/r")]);
         assert!(!seatbelt_policy(&rw).contains("DENY_WRITE"));
-        assert!(!seatbelt_args(&rw, &cfg()).iter().any(|a| a.contains("DENY_WRITE")));
+        assert!(!seatbelt_args(&rw, &cfg())
+            .iter()
+            .any(|a| a.contains("DENY_WRITE")));
     }
 
     /// The scratch and the write roots stay writable even inside a read-only
@@ -2409,18 +2517,31 @@ mod tests {
         let ro = Policy::new(Path::new("/Users/u"), false)
             .with_workspace_readonly(true)
             .with_scratch_root(Path::new("/Users/u/.jan/scratch/s1"))
-            .with_write_roots(vec![PathBuf::from("/Users/u/.jan/worktrees/r/cargo-target")]);
+            .with_write_roots(vec![PathBuf::from(
+                "/Users/u/.jan/worktrees/r/cargo-target",
+            )]);
         let p = seatbelt_policy(&ro);
         let deny = p.find("(param \"DENY_WRITE_0\")").expect(&p);
-        assert!(deny < p.find("(allow file-write* (subpath (param \"SCRATCH\")))").unwrap(), "{p}");
-        assert!(deny < p.find("(allow file-write* (subpath (param \"WRITE_ROOT_0\")))").unwrap());
+        assert!(
+            deny < p
+                .find("(allow file-write* (subpath (param \"SCRATCH\")))")
+                .unwrap(),
+            "{p}"
+        );
+        assert!(
+            deny < p
+                .find("(allow file-write* (subpath (param \"WRITE_ROOT_0\")))")
+                .unwrap()
+        );
         // A parent session in a Jan worktree reads its children's worktrees
         // beside it: that read root's denial must not cover its own checkout.
         let parent = Policy::new(Path::new("/Users/u/.jan/worktrees/r/feat"), false)
             .with_read_roots(vec![PathBuf::from("/Users/u/.jan/worktrees/r")]);
         let p = seatbelt_policy(&parent);
         let deny = p.find("(param \"DENY_WRITE_0\")").expect(&p);
-        let ws = p.find("(allow file-write* (subpath (param \"WORKSPACE\")))").unwrap();
+        let ws = p
+            .find("(allow file-write* (subpath (param \"WORKSPACE\")))")
+            .unwrap();
         assert!(deny < ws, "{p}");
     }
 
@@ -2445,15 +2566,32 @@ mod tests {
         let args = seatbelt_args(&ro, &cfg());
         let has = |arg: String| args.contains(&arg);
         assert!(has(format!("-DDENY_WRITE_0={}", ws.display())), "{args:?}");
-        assert!(has(format!("-DDENY_WRITE_1={}", real.join("ws").display())), "{args:?}");
-        assert!(p.contains("(deny file-write* (subpath (param \"DENY_WRITE_1\")))"), "{p}");
-        assert!(has(format!("-DSCRATCH_REAL={}", real.join("scratch").display())), "{args:?}");
-        assert!(p.contains("(allow file-write* (subpath (param \"SCRATCH_REAL\")))"), "{p}");
-        assert!(p.contains("(allow file-read* (subpath (param \"SCRATCH_REAL\")))"), "{p}");
+        assert!(
+            has(format!("-DDENY_WRITE_1={}", real.join("ws").display())),
+            "{args:?}"
+        );
+        assert!(
+            p.contains("(deny file-write* (subpath (param \"DENY_WRITE_1\")))"),
+            "{p}"
+        );
+        assert!(
+            has(format!("-DSCRATCH_REAL={}", real.join("scratch").display())),
+            "{args:?}"
+        );
+        assert!(
+            p.contains("(allow file-write* (subpath (param \"SCRATCH_REAL\")))"),
+            "{p}"
+        );
+        assert!(
+            p.contains("(allow file-read* (subpath (param \"SCRATCH_REAL\")))"),
+            "{p}"
+        );
         // Unresolvable or already resolved: one form, and no stray parameter.
         let plain = policy().with_scratch_root(Path::new("/var/scratch/jan-agent-s1"));
         assert!(!seatbelt_policy(&plain).contains("SCRATCH_REAL"));
-        assert!(!seatbelt_args(&plain, &cfg()).iter().any(|a| a.contains("SCRATCH_REAL")));
+        assert!(!seatbelt_args(&plain, &cfg())
+            .iter()
+            .any(|a| a.contains("SCRATCH_REAL")));
         let _ = std::fs::remove_dir_all(&base);
     }
 
@@ -2469,10 +2607,16 @@ mod tests {
             .with_read_roots(vec![PathBuf::from("/tmp/worktrees")]);
         let text = joined(&bwrap_args(&ro, &cfg()));
         let tmp = text.find("--tmpfs /tmp").expect(&text);
-        let scratch = text.find("--bind /tmp/scratch-s1 /tmp/scratch-s1").expect(&text);
+        let scratch = text
+            .find("--bind /tmp/scratch-s1 /tmp/scratch-s1")
+            .expect(&text);
         let checkout = text.find(&format!("--ro-bind {ws} {ws}")).expect(&text);
         assert!(tmp < scratch && scratch < checkout, "{text}");
-        assert!(tmp < text.find("--ro-bind /tmp/worktrees /tmp/worktrees").unwrap());
+        assert!(
+            tmp < text
+                .find("--ro-bind /tmp/worktrees /tmp/worktrees")
+                .unwrap()
+        );
         assert!(!text.contains(&format!("--bind {ws} ")), "{text}");
     }
 
@@ -2492,7 +2636,9 @@ mod tests {
     #[test]
     fn seatbelt_never_grants_writes_to_the_host_temp_dir() {
         let tmp = std::env::temp_dir();
-        let forms: Vec<PathBuf> = std::iter::once(tmp.clone()).chain(real_form(&tmp)).collect();
+        let forms: Vec<PathBuf> = std::iter::once(tmp.clone())
+            .chain(real_form(&tmp))
+            .collect();
         let scratch = tmp.join(format!("jan-agent-tmpgrant-{}", std::process::id()));
         std::fs::create_dir_all(&scratch).unwrap();
         let ws = Path::new("/data/agent-workspace/threads/t1");
@@ -2520,7 +2666,10 @@ mod tests {
             }
         }
         // The scratch inside it stays writable, by its resolved name too.
-        assert!(p.contains("(allow file-write* (subpath (param \"SCRATCH\")))"), "{p}");
+        assert!(
+            p.contains("(allow file-write* (subpath (param \"SCRATCH\")))"),
+            "{p}"
+        );
         assert!(!args.iter().any(|a| a.starts_with("-DTMPDIR")), "{args:?}");
     }
 
@@ -2751,13 +2900,22 @@ mod enforcement_tests {
         // Write through `$TMPDIR` in the first call, then read it back in a
         // second, separate sandboxed process: a scratch pad that outlives a
         // single bash invocation.
-        let (ok, out) = run_policy(policy.clone(), &ws, "echo persistent > \"$TMPDIR/scratch.txt\"").await;
+        let (ok, out) = run_policy(
+            policy.clone(),
+            &ws,
+            "echo persistent > \"$TMPDIR/scratch.txt\"",
+        )
+        .await;
         assert!(ok, "scratch write must succeed: {out}");
         let (ok, out) = run_policy(policy, &ws, "cat \"$TMPDIR/scratch.txt\"").await;
         let on_host = std::fs::read_to_string(scratch.join("scratch.txt")).unwrap_or_default();
         let _ = std::fs::remove_dir_all(&ws);
         let _ = std::fs::remove_dir_all(&scratch);
-        assert_eq!(on_host.trim(), "persistent", "the file is at the same path on the host");
+        assert_eq!(
+            on_host.trim(),
+            "persistent",
+            "the file is at the same path on the host"
+        );
         assert!(ok, "scratch read must succeed: {out}");
         assert!(
             out.contains("persistent"),
@@ -2940,8 +3098,13 @@ mod enforcement_tests {
         // denial below could come from anything but the mask.
         let unmasked = Policy::new(&ws, false).with_home_readonly(true);
         let (_, out) = run_policy(unmasked, &ws, &format!("cat {}", other.to_string_lossy())).await;
-        assert!(out.contains("OTHER_PROJECT"), "control: the cache root must be readable: {out}");
-        let policy = Policy::new(&ws, false).with_home_readonly(true).with_pkg_cache(&mine);
+        assert!(
+            out.contains("OTHER_PROJECT"),
+            "control: the cache root must be readable: {out}"
+        );
+        let policy = Policy::new(&ws, false)
+            .with_home_readonly(true)
+            .with_pkg_cache(&mine);
 
         let (ok, out) = run_policy(
             policy.clone(),
@@ -2951,9 +3114,15 @@ mod enforcement_tests {
         )
         .await;
         assert!(ok, "package cache writes must succeed: {out}");
-        assert!(out.contains("# user config"), "config must be readable: {out}");
+        assert!(
+            out.contains("# user config"),
+            "config must be readable: {out}"
+        );
         let cached = mine.root.join("cargo/registry/x");
-        assert_eq!(std::fs::read_to_string(&cached).unwrap_or_default().trim(), "cached");
+        assert_eq!(
+            std::fs::read_to_string(&cached).unwrap_or_default().trim(),
+            "cached"
+        );
 
         let (_, out) = run_policy(
             policy.clone(),
@@ -2966,9 +3135,15 @@ mod enforcement_tests {
         let copy = std::fs::read_to_string(mine.root.join("cargo/config.toml")).unwrap();
         assert_eq!(host_config, "# user config\n", "{out}");
         if backend() == Backend::Bubblewrap {
-            assert_eq!(copy, "# user config\n", "the config must stay read-only: {out}");
+            assert_eq!(
+                copy, "# user config\n",
+                "the config must stay read-only: {out}"
+            );
         }
-        assert!(!out.contains("credentials"), "no credentials in CARGO_HOME: {out}");
+        assert!(
+            !out.contains("credentials"),
+            "no credentials in CARGO_HOME: {out}"
+        );
 
         // Neither the legacy name nor a fresh cargo folder can carry a config
         // of the shell's own.
@@ -2981,35 +3156,52 @@ mod enforcement_tests {
         )
         .await;
         if backend() == Backend::Bubblewrap {
-            assert!(!out.contains("[build]"), "cargo read a planted config: {out}");
+            assert!(
+                !out.contains("[build]"),
+                "cargo read a planted config: {out}"
+            );
             assert!(!mine.root.join("cargo.moved").exists(), "{out}");
-            let legacy = std::fs::read_to_string(mine.root.join("cargo/config")).unwrap_or_default();
+            let legacy =
+                std::fs::read_to_string(mine.root.join("cargo/config")).unwrap_or_default();
             assert!(legacy.is_empty(), "{legacy}: {out}");
         }
 
         let (ok, out) = run_policy(policy, &ws, &format!("cat {}", other.to_string_lossy())).await;
-        assert!(!ok && !out.contains("OTHER_PROJECT"), "another project's cache: {out}");
+        assert!(
+            !ok && !out.contains("OTHER_PROJECT"),
+            "another project's cache: {out}"
+        );
 
         // A user with no cargo config gets an empty one, which lives under
         // the masked cache root and must still mount (bubblewrap reads bind
         // sources from the host's view).
-        let bare = Policy::new(&ws, false).with_home_readonly(true).with_pkg_cache(&theirs);
+        let bare = Policy::new(&ws, false)
+            .with_home_readonly(true)
+            .with_pkg_cache(&theirs);
         let (ok, out) = run_policy(bare, &ws, "cat \"$CARGO_HOME/config.toml\" && echo READ").await;
         assert!(ok && out.contains("READ"), "empty config: {out}");
 
         // A workspace holding the cache root (running in `$HOME`) still hides
         // the other project's cache, and this run's own stays writable.
-        let around = Policy::new(&base, false).with_home_readonly(true).with_pkg_cache(&mine);
+        let around = Policy::new(&base, false)
+            .with_home_readonly(true)
+            .with_pkg_cache(&mine);
         let (_, out) = run_policy(
             around,
             &base,
-            &format!("cat {}; echo mine > \"$CARGO_HOME/registry/z\"", other.to_string_lossy()),
+            &format!(
+                "cat {}; echo mine > \"$CARGO_HOME/registry/z\"",
+                other.to_string_lossy()
+            ),
         )
         .await;
         let wrote = mine.root.join("cargo/registry/z").is_file();
         let _ = std::fs::remove_dir_all(&ws);
         let _ = std::fs::remove_dir_all(&base);
-        assert!(!out.contains("OTHER_PROJECT"), "workspace around the cache root: {out}");
+        assert!(
+            !out.contains("OTHER_PROJECT"),
+            "workspace around the cache root: {out}"
+        );
         assert!(wrote, "this run's cache must stay writable: {out}");
     }
 

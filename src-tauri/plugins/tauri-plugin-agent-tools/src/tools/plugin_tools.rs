@@ -443,7 +443,10 @@ mod tests {
             &ctx(&root, &store, &empty),
         )
         .await;
-        assert!(out.contains("output truncated"), "no truncation note: {out:.200}");
+        assert!(
+            out.contains("output truncated"),
+            "no truncation note: {out:.200}"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 

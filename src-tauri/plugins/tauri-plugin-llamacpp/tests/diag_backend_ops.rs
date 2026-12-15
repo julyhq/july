@@ -11,10 +11,17 @@ use tauri_plugin_llamacpp::engine::diag::{
 };
 use tauri_plugin_llamacpp::engine::Engine;
 
-fn run(req: &DiagRunRequest) -> (Result<bool, tauri_plugin_llamacpp::engine::EngineError>, Vec<String>) {
+fn run(
+    req: &DiagRunRequest,
+) -> (
+    Result<bool, tauri_plugin_llamacpp::engine::EngineError>,
+    Vec<String>,
+) {
     tauri_plugin_llamacpp::engine::load_backend_modules();
     let lines = Mutex::new(Vec::new());
-    let outcome = Engine::diag_run(req, &|line: &str| lines.lock().unwrap().push(line.to_string()));
+    let outcome = Engine::diag_run(req, &|line: &str| {
+        lines.lock().unwrap().push(line.to_string())
+    });
     (outcome, lines.into_inner().unwrap())
 }
 
@@ -46,12 +53,22 @@ fn the_cpu_backend_passes_a_tiny_add_run_and_every_event_parses() {
     assert!(tally.ok > 0, "no case ran: {lines:#?}");
     assert_eq!(tally.failed, 0, "{lines:#?}");
     assert!(
-        matches!(events.last(), Some(DiagEvent::Done { ok: true, error: None })),
+        matches!(
+            events.last(),
+            Some(DiagEvent::Done {
+                ok: true,
+                error: None
+            })
+        ),
         "the stream must end with done: {lines:#?}"
     );
-    assert!(events
-        .iter()
-        .any(|e| matches!(e, DiagEvent::OverallSummary { all_passed: true, .. })));
+    assert!(events.iter().any(|e| matches!(
+        e,
+        DiagEvent::OverallSummary {
+            all_passed: true,
+            ..
+        }
+    )));
 }
 
 #[test]
@@ -61,7 +78,16 @@ fn an_unknown_backend_is_reported_not_run() {
     let (outcome, lines) = run(&req);
     assert!(outcome.is_err(), "{outcome:?}");
     let last = DiagEvent::parse(lines.last().expect("a done event")).unwrap();
-    assert!(matches!(last, DiagEvent::Done { ok: false, error: Some(_) }), "{last:?}");
+    assert!(
+        matches!(
+            last,
+            DiagEvent::Done {
+                ok: false,
+                error: Some(_)
+            }
+        ),
+        "{last:?}"
+    );
 }
 
 #[test]
@@ -79,7 +105,10 @@ fn the_op_listing_counts_real_cases_per_family() {
     let ops: Vec<DiagOp> = serde_json::from_str(&json).expect("ops json parses");
     let add = ops.iter().find(|o| o.op == "ADD").expect("ADD is listed");
     assert!(add.cases > 0, "ADD has no cases");
-    assert!(ops.iter().any(|o| o.cases == 0), "untested ops are listed with 0");
+    assert!(
+        ops.iter().any(|o| o.cases == 0),
+        "untested ops are listed with 0"
+    );
 }
 
 #[test]

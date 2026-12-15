@@ -254,7 +254,11 @@ mod tests {
         let data = tmp.path().join("data");
         fs::create_dir_all(&data).unwrap();
 
-        for uri in ["file:/../..", "file://../outside", "file:/a/../../../outside"] {
+        for uri in [
+            "file:/../..",
+            "file://../outside",
+            "file:/a/../../../outside",
+        ] {
             assert!(
                 resolve_path_within_jan_data_folder(&data, uri).is_err(),
                 "{uri} should be rejected"

@@ -779,9 +779,17 @@ async fn test_thread_commands_refuse_ids_outside_threads_dir() {
     fs::write(outside.path().join("keep.txt"), "x").unwrap();
     let abs = outside.path().to_string_lossy().to_string();
 
-    for id in ["../victim".to_string(), "..\\victim".to_string(), abs.clone()] {
-        assert!(delete_thread(app.handle().clone(), id.clone()).await.is_err());
-        assert!(list_messages(app.handle().clone(), id.clone()).await.is_err());
+    for id in [
+        "../victim".to_string(),
+        "..\\victim".to_string(),
+        abs.clone(),
+    ] {
+        assert!(delete_thread(app.handle().clone(), id.clone())
+            .await
+            .is_err());
+        assert!(list_messages(app.handle().clone(), id.clone())
+            .await
+            .is_err());
         assert!(get_thread_assistant(app.handle().clone(), id.clone())
             .await
             .is_err());
@@ -805,9 +813,11 @@ async fn test_thread_commands_refuse_ids_outside_threads_dir() {
                 .await
                 .is_err()
         );
-        assert!(create_message(app.handle().clone(), create_test_message(&id, "hi"))
-            .await
-            .is_err());
+        assert!(
+            create_message(app.handle().clone(), create_test_message(&id, "hi"))
+                .await
+                .is_err()
+        );
         assert!(modify_message(
             app.handle().clone(),
             json!({"id": "m", "thread_id": id, "role": "user"})
@@ -863,7 +873,9 @@ async fn test_write_thread_extra_and_messages_missing_thread_use_stable_error_co
         .unwrap_err();
     assert!(err.starts_with("thread_missing:"), "{err}");
     let data_folder = get_jan_data_folder_path(app.handle().clone());
-    assert!(!get_thread_dir(&data_folder, "ghost-extra").unwrap().exists());
+    assert!(!get_thread_dir(&data_folder, "ghost-extra")
+        .unwrap()
+        .exists());
 }
 
 #[tokio::test]
@@ -904,7 +916,10 @@ async fn test_modify_thread_waits_for_the_thread_lock() {
     let handle = app.handle().clone();
     let pending = tokio::spawn(async move { modify_thread(handle, thread).await });
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    assert!(!pending.is_finished(), "modify_thread must take the thread lock");
+    assert!(
+        !pending.is_finished(),
+        "modify_thread must take the thread lock"
+    );
     drop(guard);
     pending.await.unwrap().unwrap();
 }
@@ -921,7 +936,10 @@ async fn test_delete_thread_waits_for_the_thread_lock() {
     let handle = app.handle().clone();
     let pending = tokio::spawn(async move { delete_thread(handle, "locked-delete".into()).await });
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    assert!(!pending.is_finished(), "delete_thread must take the thread lock");
+    assert!(
+        !pending.is_finished(),
+        "delete_thread must take the thread lock"
+    );
     drop(guard);
     pending.await.unwrap().unwrap();
 }
@@ -1016,7 +1034,13 @@ async fn test_delete_thread_with_an_undeletable_file_still_removes_the_thread() 
         std::fs::read_dir(&threads)
             .unwrap()
             .map(|e| e.unwrap().path())
-            .filter(|p| p.file_name().unwrap().to_str().unwrap().starts_with(DELETING_PREFIX))
+            .filter(|p| {
+                p.file_name()
+                    .unwrap()
+                    .to_str()
+                    .unwrap()
+                    .starts_with(DELETING_PREFIX)
+            })
             .collect::<Vec<_>>()
     };
     let stuck = leftovers();
@@ -1026,8 +1050,11 @@ async fn test_delete_thread_with_an_undeletable_file_still_removes_the_thread() 
     assert!(listed.iter().all(|t| t["id"] != "stuck-thread"));
 
     // Once the file can be removed, the next listing finishes the delete.
-    std::fs::set_permissions(stuck[0].join("inner"), std::fs::Permissions::from_mode(0o700))
-        .unwrap();
+    std::fs::set_permissions(
+        stuck[0].join("inner"),
+        std::fs::Permissions::from_mode(0o700),
+    )
+    .unwrap();
     list_threads(app.handle().clone()).await.unwrap();
     assert!(leftovers().is_empty());
 
@@ -1149,7 +1176,9 @@ async fn test_write_thread_extra_creates_the_directory_only_on_request() {
     .await
     .unwrap_err();
     assert!(err.contains("thread.json"), "{err}");
-    assert!(!get_thread_dir(&data_folder, "ghost-thread").unwrap().exists());
+    assert!(!get_thread_dir(&data_folder, "ghost-thread")
+        .unwrap()
+        .exists());
 
     // The migration opts in: the sidecar lands first, thread.json is the commit marker.
     write_thread_extra(
@@ -1161,7 +1190,9 @@ async fn test_write_thread_extra_creates_the_directory_only_on_request() {
     )
     .await
     .unwrap();
-    assert!(get_thread_dir(&data_folder, "ghost-thread").unwrap().exists());
+    assert!(get_thread_dir(&data_folder, "ghost-thread")
+        .unwrap()
+        .exists());
 
     // A directory holding only the sidecar is not a thread yet.
     let listed = list_threads(app.handle().clone()).await.unwrap();
@@ -1327,15 +1358,22 @@ async fn test_replace_thread_messages_creates_the_directory_only_on_request() {
     .await
     .unwrap_err();
     assert!(err.contains("thread.json"), "{err}");
-    assert!(!get_thread_dir(&data_folder, "late-thread").unwrap().exists());
+    assert!(!get_thread_dir(&data_folder, "late-thread")
+        .unwrap()
+        .exists());
 
     // Once the thread is committed a plain replace is allowed.
     let mut thread = create_test_thread("Late");
     thread["id"] = json!("late-thread");
     create_thread(app.handle().clone(), thread).await.unwrap();
-    replace_thread_messages(app.handle().clone(), "late-thread".into(), batch.clone(), None)
-        .await
-        .unwrap();
+    replace_thread_messages(
+        app.handle().clone(),
+        "late-thread".into(),
+        batch.clone(),
+        None,
+    )
+    .await
+    .unwrap();
     let listed = list_messages(app.handle().clone(), "late-thread".into())
         .await
         .unwrap();
@@ -1414,14 +1452,10 @@ async fn test_thread_extra_and_messages_roundtrip_non_representable_doubles() {
     )
     .await
     .unwrap();
-    let back = read_thread_extra(
-        app.handle().clone(),
-        "float-thread".into(),
-        "cowork".into(),
-    )
-    .await
-    .unwrap()
-    .unwrap();
+    let back = read_thread_extra(app.handle().clone(), "float-thread".into(), "cowork".into())
+        .await
+        .unwrap()
+        .unwrap();
     for (got, want) in back["usage"].as_array().unwrap().iter().zip(&doubles) {
         assert_eq!(got.as_f64().unwrap().to_bits(), want.to_bits());
     }
@@ -1580,11 +1614,21 @@ async fn test_permanent_refusals_carry_the_stable_prefix() {
     let handle = || app.handle().clone();
 
     // Invalid id, through the validator and through a command.
-    assert!(validate_thread_id("a/b").unwrap_err().starts_with(PERMANENT_PREFIX));
-    assert!(validate_thread_id("").unwrap_err().starts_with(PERMANENT_PREFIX));
-    let err = write_thread_extra(handle(), "../x".into(), "cowork".into(), json!({}), Some(true))
-        .await
-        .unwrap_err();
+    assert!(validate_thread_id("a/b")
+        .unwrap_err()
+        .starts_with(PERMANENT_PREFIX));
+    assert!(validate_thread_id("")
+        .unwrap_err()
+        .starts_with(PERMANENT_PREFIX));
+    let err = write_thread_extra(
+        handle(),
+        "../x".into(),
+        "cowork".into(),
+        json!({}),
+        Some(true),
+    )
+    .await
+    .unwrap_err();
     assert!(err.starts_with(PERMANENT_PREFIX), "{err}");
 
     // An unknown sidecar name.

@@ -56,7 +56,10 @@ impl Session {
             if seqs.iter().all(|s| tail.contains(s)) {
                 return;
             }
-            assert!(Instant::now() < deadline, "timed out waiting for {what}: {text:?}");
+            assert!(
+                Instant::now() < deadline,
+                "timed out waiting for {what}: {text:?}"
+            );
             std::thread::sleep(Duration::from_millis(50));
         }
     }
@@ -71,7 +74,11 @@ impl Session {
                 WaitStatus::StillAlive => {}
                 other => panic!("jan did not stop: {other:?}: {:?}", self.text()),
             }
-            assert!(Instant::now() < deadline, "jan never stopped: {:?}", self.text());
+            assert!(
+                Instant::now() < deadline,
+                "jan never stopped: {:?}",
+                self.text()
+            );
             std::thread::sleep(Duration::from_millis(50));
         }
     }
@@ -100,13 +107,21 @@ impl Session {
         let before = self.text().len();
         stop();
         let signal = self.wait_stopped();
-        self.wait_for(before, &LEAVE, &format!("{what}: modes restored before stopping"));
+        self.wait_for(
+            before,
+            &LEAVE,
+            &format!("{what}: modes restored before stopping"),
+        );
         if cooked_while_stopped {
             assert!(!self.raw(), "{what}: the shell got a raw-mode terminal");
         }
         let stopped_at = self.text().len();
         kill(self.pid, Signal::SIGCONT).expect("SIGCONT");
-        self.wait_for(stopped_at, &ENTER, &format!("{what}: modes re-entered on resume"));
+        self.wait_for(
+            stopped_at,
+            &ENTER,
+            &format!("{what}: modes re-entered on resume"),
+        );
         let deadline = Instant::now() + DEADLINE;
         while !self.raw() {
             assert!(Instant::now() < deadline, "{what}: raw mode not re-enabled");
@@ -213,7 +228,11 @@ fn ctrl_z_and_sigtstp_suspend_and_resume_cleanly() {
         || kill(session.pid, Signal::SIGTSTP).expect("SIGTSTP"),
         "external SIGTSTP",
     );
-    assert!(session.alive(), "jan exited after resuming: {:?}", session.text());
+    assert!(
+        session.alive(),
+        "jan exited after resuming: {:?}",
+        session.text()
+    );
 }
 
 /// A read from the background (another group took the terminal's foreground)
@@ -234,9 +253,17 @@ fn sigttin_restores_the_modes_and_resume_re_arms_them() {
             &format!("SIGTTIN #{round}"),
             false,
         );
-        assert_eq!(signal, Signal::SIGTTIN, "round {round}: stopped for the real reason");
+        assert_eq!(
+            signal,
+            Signal::SIGTTIN,
+            "round {round}: stopped for the real reason"
+        );
     }
-    assert!(session.alive(), "jan exited after resuming: {:?}", session.text());
+    assert!(
+        session.alive(),
+        "jan exited after resuming: {:?}",
+        session.text()
+    );
 }
 
 /// With no job-control shell above it nothing would ever send SIGCONT, so
@@ -255,9 +282,17 @@ fn ctrl_z_in_an_orphaned_group_refuses_instead_of_stopping() {
     master.write_all(b"\x1a").expect("type Ctrl-Z");
     let deadline = Instant::now() + DEADLINE;
     while !session.text()[before..].contains("could not suspend") {
-        assert!(Instant::now() < deadline, "no refusal: {:?}", session.text());
+        assert!(
+            Instant::now() < deadline,
+            "no refusal: {:?}",
+            session.text()
+        );
         std::thread::sleep(Duration::from_millis(50));
     }
-    assert!(session.alive(), "jan stopped or exited: {:?}", session.text());
+    assert!(
+        session.alive(),
+        "jan stopped or exited: {:?}",
+        session.text()
+    );
     assert!(session.raw(), "the TUI kept the terminal");
 }

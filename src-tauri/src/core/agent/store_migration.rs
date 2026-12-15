@@ -237,7 +237,10 @@ mod tests {
                 leftover: vec![]
             }
         );
-        assert_eq!(std::fs::read_to_string(store.join("memory/note.md")).unwrap(), "remember");
+        assert_eq!(
+            std::fs::read_to_string(store.join("memory/note.md")).unwrap(),
+            "remember"
+        );
         assert!(store.join("threads/t1.json").is_file());
         assert!(store.join("agent.toml").is_file());
         assert!(!project.join(".jan").exists());
@@ -270,7 +273,10 @@ mod tests {
 
         let out = migrate_on_launch(&project, &store, None);
         assert!(matches!(out, Outcome::Conflict { .. }));
-        assert_eq!(std::fs::read_to_string(store.join("agent.toml")).unwrap(), "new");
+        assert_eq!(
+            std::fs::read_to_string(store.join("agent.toml")).unwrap(),
+            "new"
+        );
         assert!(project.join(".jan/agent/agent.toml").is_file());
         assert!(out.message().unwrap().contains("both"));
     }
@@ -314,7 +320,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join(".jan")).unwrap();
         let store = dir.path().join("home/projects/p-1");
-        assert_eq!(migrate_on_launch(dir.path(), &store, None), Outcome::Skipped);
+        assert_eq!(
+            migrate_on_launch(dir.path(), &store, None),
+            Outcome::Skipped
+        );
         assert!(dir.path().join(".jan").is_dir());
     }
 

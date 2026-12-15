@@ -145,9 +145,21 @@ mod tests {
     fn scheme_credentials_and_local_port() {
         assert!(allowed("network:a.com", "https://a.com/x", None));
         assert!(!allowed("network:a.com", "http://a.com/x", None));
-        assert!(allowed("network:127.0.0.1", "http://127.0.0.1:8080/", Some(1337)));
-        assert!(!allowed("network:127.0.0.1", "http://127.0.0.1:1337/", Some(1337)));
-        assert!(!allowed("network:*", "http://localhost:1337/v1", Some(1337)));
+        assert!(allowed(
+            "network:127.0.0.1",
+            "http://127.0.0.1:8080/",
+            Some(1337)
+        ));
+        assert!(!allowed(
+            "network:127.0.0.1",
+            "http://127.0.0.1:1337/",
+            Some(1337)
+        ));
+        assert!(!allowed(
+            "network:*",
+            "http://localhost:1337/v1",
+            Some(1337)
+        ));
         assert!(!allowed("network:localhost", "http://localhost/", Some(80)));
         assert!(!allowed("network:a.com", "https://u:p@a.com/", None));
         assert!(!allowed("ui:notify", "https://a.com/", None));

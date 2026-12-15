@@ -305,24 +305,48 @@ mod tests {
         let skipped =
             DiagEvent::parse(r#"{"event":"backend_init","index":0,"total":2,"name":"CPU","skipped":true,"skip_reason":"Skipping"}"#)
                 .unwrap();
-        assert!(matches!(skipped, DiagEvent::BackendInit { skipped: true, memory_free_mb: None, .. }));
+        assert!(matches!(
+            skipped,
+            DiagEvent::BackendInit {
+                skipped: true,
+                memory_free_mb: None,
+                ..
+            }
+        ));
 
         let live = DiagEvent::parse(
             r#"{"event":"backend_init","index":1,"total":2,"name":"CUDA0","skipped":false,"description":"RTX","memory_total_mb":24576,"memory_free_mb":20000}"#,
         )
         .unwrap();
-        assert!(matches!(live, DiagEvent::BackendInit { memory_total_mb: Some(24576), .. }));
+        assert!(matches!(
+            live,
+            DiagEvent::BackendInit {
+                memory_total_mb: Some(24576),
+                ..
+            }
+        ));
     }
 
     #[test]
     fn the_stream_terminators_parse() {
         assert_eq!(
-            DiagEvent::parse(r#"{"event":"done","ok":false,"error":"no ggml device named X"}"#).unwrap(),
-            DiagEvent::Done { ok: false, error: Some("no ggml device named X".into()) }
+            DiagEvent::parse(r#"{"event":"done","ok":false,"error":"no ggml device named X"}"#)
+                .unwrap(),
+            DiagEvent::Done {
+                ok: false,
+                error: Some("no ggml device named X".into())
+            }
         );
         assert_eq!(
-            DiagEvent::parse(r#"{"event":"overall_summary","passed":1,"total":1,"all_passed":true}"#).unwrap(),
-            DiagEvent::OverallSummary { passed: 1, total: 1, all_passed: true }
+            DiagEvent::parse(
+                r#"{"event":"overall_summary","passed":1,"total":1,"all_passed":true}"#
+            )
+            .unwrap(),
+            DiagEvent::OverallSummary {
+                passed: 1,
+                total: 1,
+                all_passed: true
+            }
         );
     }
 
@@ -355,11 +379,21 @@ mod tests {
             line("fail"),
             line("not_supported"),
             line("skipped"),
-            DiagEvent::Summary { passed: 2, total: 3 },
+            DiagEvent::Summary {
+                passed: 2,
+                total: 3,
+            },
         ] {
             t.record(&e);
         }
-        assert_eq!(t, DiagTally { ok: 2, failed: 1, not_supported: 1 });
+        assert_eq!(
+            t,
+            DiagTally {
+                ok: 2,
+                failed: 1,
+                not_supported: 1
+            }
+        );
     }
 
     #[test]
@@ -391,8 +425,15 @@ mod tests {
 
     #[test]
     fn the_op_and_backend_listings_parse() {
-        let ops: Vec<DiagOp> = serde_json::from_str(r#"[{"op":"ADD","cases":120},{"op":"FOO","cases":0}]"#).unwrap();
-        assert_eq!(ops[0], DiagOp { op: "ADD".into(), cases: 120 });
+        let ops: Vec<DiagOp> =
+            serde_json::from_str(r#"[{"op":"ADD","cases":120},{"op":"FOO","cases":0}]"#).unwrap();
+        assert_eq!(
+            ops[0],
+            DiagOp {
+                op: "ADD".into(),
+                cases: 120
+            }
+        );
 
         let b: Vec<DiagBackend> = serde_json::from_str(
             r#"[{"name":"CUDA0","description":"RTX 3090","type":"gpu","reg":"CUDA"},{"name":"X","description":"","type":"npu","reg":"X"}]"#,

@@ -72,8 +72,8 @@ pub fn plan(
             .unwrap_or(std::cmp::Ordering::Equal)
     });
 
-    let cutoff = (policy.retention_days > 0)
-        .then(|| now_secs - f64::from(policy.retention_days) * 86_400.0);
+    let cutoff =
+        (policy.retention_days > 0).then(|| now_secs - f64::from(policy.retention_days) * 86_400.0);
     let mut condemned: HashSet<&str> = HashSet::new();
     for (rank, thread) in order.iter().enumerate() {
         let Some(id) = id_of(thread) else { continue };
@@ -308,8 +308,14 @@ mod tests {
         let mut threads = floor();
         threads.push(json!({ "id": "stampless", "metadata": {} }));
         threads.push(json!({ "id": "created-only", "created": NOW - 400.0 * DAY }));
-        assert_eq!(plan(&threads, NOW, policy(90, 0), &none()), vec!["created-only"]);
-        assert_eq!(plan(&threads, NOW, policy(0, 1), &none()), vec!["created-only"]);
+        assert_eq!(
+            plan(&threads, NOW, policy(90, 0), &none()),
+            vec!["created-only"]
+        );
+        assert_eq!(
+            plan(&threads, NOW, policy(0, 1), &none()),
+            vec!["created-only"]
+        );
     }
 
     #[test]
@@ -320,10 +326,8 @@ mod tests {
 
     #[test]
     fn an_unreadable_thread_metadata_file_is_left_alone() {
-        let base = std::env::temp_dir().join(format!(
-            "jan-housekeeping-corrupt-{}",
-            std::process::id()
-        ));
+        let base =
+            std::env::temp_dir().join(format!("jan-housekeeping-corrupt-{}", std::process::id()));
         let dir = crate::core::threads::utils::get_thread_dir(&base, "broken").unwrap();
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
@@ -358,7 +362,11 @@ mod tests {
         for id in &ids {
             let dir = crate::core::threads::utils::get_thread_dir(&base, id).unwrap();
             std::fs::create_dir_all(&dir).unwrap();
-            let updated = if id == "stale" { now - 400.0 * DAY } else { now };
+            let updated = if id == "stale" {
+                now - 400.0 * DAY
+            } else {
+                now
+            };
             std::fs::write(
                 dir.join(crate::core::threads::constants::THREADS_FILE),
                 json!({ "id": id, "updated": updated }).to_string(),
@@ -366,8 +374,12 @@ mod tests {
             .unwrap();
         }
         assert_eq!(run(&base, policy(90, 0), &none()), 1);
-        assert!(!crate::core::threads::utils::get_thread_dir(&base, "stale").unwrap().exists());
-        assert!(crate::core::threads::utils::get_thread_dir(&base, "keep0").unwrap().exists());
+        assert!(!crate::core::threads::utils::get_thread_dir(&base, "stale")
+            .unwrap()
+            .exists());
+        assert!(crate::core::threads::utils::get_thread_dir(&base, "keep0")
+            .unwrap()
+            .exists());
         let _ = std::fs::remove_dir_all(&base);
     }
 }

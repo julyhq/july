@@ -396,9 +396,13 @@ mod tests {
     fn transitions_dedupe_and_reset_spinner() {
         let off = || BellMode::Off;
         let mut reporter = AgentStatusReporter::new();
-        assert!(reporter.transition(AgentStatusState::Done, None, off).is_some());
+        assert!(reporter
+            .transition(AgentStatusState::Done, None, off)
+            .is_some());
         // Same state again: nothing to emit.
-        assert!(reporter.transition(AgentStatusState::Done, None, off).is_none());
+        assert!(reporter
+            .transition(AgentStatusState::Done, None, off)
+            .is_none());
         assert!(reporter
             .transition(AgentStatusState::Working, None, off)
             .is_some());
@@ -409,7 +413,9 @@ mod tests {
             title_sequence(AgentStatusState::Working, reporter.spinner_frame),
             "\x1b]2;⠙ Jan\x07"
         );
-        assert!(reporter.transition(AgentStatusState::Done, None, off).is_some());
+        assert!(reporter
+            .transition(AgentStatusState::Done, None, off)
+            .is_some());
         assert_eq!(reporter.spinner_frame, 0);
     }
 
@@ -437,14 +443,14 @@ mod tests {
     fn bell_rings_only_on_the_transitions_its_mode_names() {
         use AgentStatusState as S;
         let session = [
-            (S::Done, None),            // startup
-            (S::Working, None),         // turn starts
-            (S::Blocked, None),         // permission prompt
-            (S::Working, None),         // approved
-            (S::Waiting, Some("a?")),   // ask
-            (S::Waiting, Some("b?")),   // a second question
-            (S::Working, None),         // answered
-            (S::Done, None),            // turn ends
+            (S::Done, None),          // startup
+            (S::Working, None),       // turn starts
+            (S::Blocked, None),       // permission prompt
+            (S::Working, None),       // approved
+            (S::Waiting, Some("a?")), // ask
+            (S::Waiting, Some("b?")), // a second question
+            (S::Working, None),       // answered
+            (S::Done, None),          // turn ends
         ];
         let attention = [false, false, true, false, true, true, false, false];
         let always = [false, false, true, false, true, true, false, true];

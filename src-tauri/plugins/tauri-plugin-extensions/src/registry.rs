@@ -204,7 +204,10 @@ pub fn remove_legacy(root: &Path) {
     // under its id.
     let scope = root.join(LEGACY_SCOPE_DIR);
     match fs::remove_dir_all(&scope) {
-        Ok(()) => log::info!("removed the pre-runtime extensions folder {}", scope.display()),
+        Ok(()) => log::info!(
+            "removed the pre-runtime extensions folder {}",
+            scope.display()
+        ),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => log::warn!("cannot remove {}: {e}", scope.display()),
     }
@@ -298,7 +301,10 @@ mod tests {
         assert_eq!(entry["active"], "0.2.0");
         assert_eq!(entry["previous"], "0.1.0");
         assert_eq!(entry["entrySha512"], "sha512-BB==");
-        assert_eq!(entry["source"], json!({ "kind": "bundle", "fileName": "hello-0.2.0.tgz", "sha512": "sha512-AA==" }));
+        assert_eq!(
+            entry["source"],
+            json!({ "kind": "bundle", "fileName": "hello-0.2.0.tgz", "sha512": "sha512-AA==" })
+        );
         assert_eq!(entry["verified"], false);
         assert_eq!(entry["installedAt"], "2026-10-23T10:00:00Z");
     }
@@ -329,7 +335,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let legacy = json!([{ "name": "@janhq/assistant-extension", "active": true }]);
         fs::write(path(dir.path()), serde_json::to_vec(&legacy).unwrap()).unwrap();
-        let old = dir.path().join(LEGACY_SCOPE_DIR).join("assistant-extension").join("dist");
+        let old = dir
+            .path()
+            .join(LEGACY_SCOPE_DIR)
+            .join("assistant-extension")
+            .join("dist");
         fs::create_dir_all(&old).unwrap();
         fs::write(old.join("index.js"), b"x").unwrap();
         fs::create_dir_all(dir.path().join("acme.hello")).unwrap();

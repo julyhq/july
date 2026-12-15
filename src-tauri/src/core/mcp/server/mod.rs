@@ -256,7 +256,10 @@ impl JanToolServer {
         match decision {
             Decision::Allow => {}
             Decision::HardDeny(DenyReason::Policy) => {
-                return (format!("ERROR: tool '{name}' is denied by policy"), Vec::new())
+                return (
+                    format!("ERROR: tool '{name}' is denied by policy"),
+                    Vec::new(),
+                )
             }
             Decision::HardDeny(DenyReason::TooComplex) => {
                 return (
@@ -281,7 +284,7 @@ impl JanToolServer {
                         &offered,
                     ),
                     Vec::new(),
-                )
+                );
             }
             // An in-project write or a shell command: the opt-in that made the
             // tool servable is the approval, so run it. `is_served` already

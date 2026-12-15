@@ -805,11 +805,7 @@ mod tests {
         let cwd = r"C:\Users\u\project";
         let git = r"C:\Program Files\Git\cmd";
         // Matched regardless of case, slash direction and trailing separator.
-        let path = [
-            r"c:\users\U\appdata\local\jan\",
-            "C:/Users/u/project",
-            git,
-        ];
+        let path = [r"c:\users\U\appdata\local\jan\", "C:/Users/u/project", git];
         assert_eq!(
             pick(&path, &[app, cwd], &[path[0], path[1], git]),
             Some(PathBuf::from(git).join("git.exe"))
@@ -819,7 +815,10 @@ mod tests {
 
     #[test]
     fn git_exe_ignores_relative_path_entries() {
-        assert_eq!(pick(&[".", r"bin", r"\bin"], &[], &[".", "bin", r"\bin"]), None);
+        assert_eq!(
+            pick(&[".", r"bin", r"\bin"], &[], &[".", "bin", r"\bin"]),
+            None
+        );
         assert_eq!(
             pick(&[r"\\server\share\git"], &[], &[r"\\server\share\git"]),
             Some(PathBuf::from(r"\\server\share\git").join("git.exe"))
@@ -954,7 +953,11 @@ mod tests {
     fn find_rocm_paths_returns_existing_dirs() {
         let rp = find_rocm_paths();
         for p in rp.lib_paths.iter().chain(rp.bin_paths.iter()) {
-            assert!(Path::new(p).exists(), "Returned ROCm path should exist: {}", p);
+            assert!(
+                Path::new(p).exists(),
+                "Returned ROCm path should exist: {}",
+                p
+            );
         }
     }
 

@@ -109,7 +109,20 @@ pub fn parse_rfc3339(s: &str) -> Option<(i64, u32)> {
     }
     let (year, month, day) = (digits(year)?, digits(month)?, digits(day)?);
     let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-    let month_days = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    let month_days = [
+        31,
+        if leap { 29 } else { 28 },
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
     if !(1..=12).contains(&month) || day < 1 || day > month_days[(month - 1) as usize] {
         return None;
     }
@@ -135,7 +148,11 @@ pub fn parse_rfc3339(s: &str) -> Option<(i64, u32)> {
         None => (time, None),
     };
     let mut clock_parts = clock.split(':');
-    let (h, m, sec) = (clock_parts.next()?, clock_parts.next()?, clock_parts.next()?);
+    let (h, m, sec) = (
+        clock_parts.next()?,
+        clock_parts.next()?,
+        clock_parts.next()?,
+    );
     if clock_parts.next().is_some() || h.len() != 2 || m.len() != 2 || sec.len() != 2 {
         return None;
     }
@@ -178,7 +195,10 @@ pub fn random_id() -> String {
 
 /// Whether `id` looks like a [`random_id`].
 pub fn is_random_id(id: &str) -> bool {
-    id.len() == 32 && id.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    id.len() == 32
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 #[cfg(test)]
@@ -195,10 +215,22 @@ mod tests {
     #[test]
     fn parses_rfc3339_as_instants() {
         assert_eq!(parse_rfc3339("1970-01-01T00:00:00Z"), Some((0, 0)));
-        assert_eq!(parse_rfc3339("2026-10-23T08:34:56Z"), Some((1_792_744_496, 0)));
-        assert_eq!(parse_rfc3339("2000-02-29T00:00:00Z"), Some((951_782_400, 0)));
-        assert_eq!(parse_rfc3339("2026-10-23T10:34:56.5+02:00"), Some((1_792_744_496, 500_000_000)));
-        assert_eq!(parse_rfc3339("2026-10-23T07:34:56-01:00"), Some((1_792_744_496, 0)));
+        assert_eq!(
+            parse_rfc3339("2026-10-23T08:34:56Z"),
+            Some((1_792_744_496, 0))
+        );
+        assert_eq!(
+            parse_rfc3339("2000-02-29T00:00:00Z"),
+            Some((951_782_400, 0))
+        );
+        assert_eq!(
+            parse_rfc3339("2026-10-23T10:34:56.5+02:00"),
+            Some((1_792_744_496, 500_000_000))
+        );
+        assert_eq!(
+            parse_rfc3339("2026-10-23T07:34:56-01:00"),
+            Some((1_792_744_496, 0))
+        );
         for bad in [
             "",
             "x",
@@ -232,7 +264,10 @@ mod tests {
         write_json_atomic(&path, &serde_json::json!({ "a": 2 })).unwrap();
         let text = fs::read_to_string(&path).unwrap();
         assert!(text.contains("\"a\": 2"));
-        let names: Vec<_> = fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
+        let names: Vec<_> = fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
         assert_eq!(names, vec![std::ffi::OsString::from("x.json")]);
     }
 }

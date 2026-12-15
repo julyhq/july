@@ -96,8 +96,11 @@ pub(crate) fn init(animations: bool) {
 /// whenever the tool is missing or says nothing usable.
 fn os_prefers_reduced_motion() -> Option<bool> {
     if cfg!(target_os = "macos") {
-        read_command("defaults", &["read", "com.apple.universalaccess", "reduceMotion"])
-            .and_then(|out| macos_reduce_motion(&out))
+        read_command(
+            "defaults",
+            &["read", "com.apple.universalaccess", "reduceMotion"],
+        )
+        .and_then(|out| macos_reduce_motion(&out))
     } else if cfg!(all(unix, not(target_os = "macos"))) {
         read_command(
             "gsettings",
@@ -275,9 +278,11 @@ pub(super) fn shimmer(
         return vec![Span::styled(text.to_string(), style)];
     }
     let len = text.chars().count();
-    runs(text.chars().enumerate().map(|(i, c)| {
-        (c, crest_style(i, len, style, tint, t, theme))
-    }))
+    runs(
+        text.chars()
+            .enumerate()
+            .map(|(i, c)| (c, crest_style(i, len, style, tint, t, theme))),
+    )
 }
 
 /// Sweep every span of `lines` styled exactly `target` as one continuous text,
@@ -330,7 +335,10 @@ pub(super) fn runs(chars: impl Iterator<Item = (char, Style)>) -> Vec<Span<'stat
     let mut current: Option<Style> = None;
     for (c, style) in chars {
         if current.is_some_and(|s| s != style) {
-            out.push(Span::styled(std::mem::take(&mut text), current.unwrap_or_default()));
+            out.push(Span::styled(
+                std::mem::take(&mut text),
+                current.unwrap_or_default(),
+            ));
         }
         current = Some(style);
         text.push(c);
@@ -345,7 +353,10 @@ pub(super) fn runs(chars: impl Iterator<Item = (char, Style)>) -> Vec<Span<'stat
 mod tests {
     use super::*;
 
-    const DARK_TC: Theme = Theme { light: false, depth: ColorDepth::Truecolor };
+    const DARK_TC: Theme = Theme {
+        light: false,
+        depth: ColorDepth::Truecolor,
+    };
 
     fn text_of(spans: &[Span<'static>]) -> String {
         spans.iter().map(|s| s.content.as_ref()).collect()
@@ -360,8 +371,14 @@ mod tests {
 
     #[test]
     fn the_config_switch_maps_to_a_mode() {
-        assert_eq!(MotionMode::from_animations_enabled(true), MotionMode::Animated);
-        assert_eq!(MotionMode::from_animations_enabled(false), MotionMode::Reduced);
+        assert_eq!(
+            MotionMode::from_animations_enabled(true),
+            MotionMode::Animated
+        );
+        assert_eq!(
+            MotionMode::from_animations_enabled(false),
+            MotionMode::Reduced
+        );
     }
 
     #[test]
@@ -384,7 +401,10 @@ mod tests {
     fn reduced_motion_holds_the_throbber_still() {
         let frames: Vec<&str> = (0..12).map(|f| spinner(f, MotionMode::Reduced)).collect();
         assert!(frames.iter().all(|g| *g == STATIC_GLYPH), "{frames:?}");
-        assert_ne!(spinner(0, MotionMode::Animated), spinner(1, MotionMode::Animated));
+        assert_ne!(
+            spinner(0, MotionMode::Animated),
+            spinner(1, MotionMode::Animated)
+        );
     }
 
     /// The same time always yields the same frame, and the crest moves as
@@ -393,11 +413,22 @@ mod tests {
     fn the_sweep_is_a_pure_function_of_time() {
         let style = Style::new().cyan();
         let at = |ms: u64| {
-            shimmer("working", style, Tint::Accent, Duration::from_millis(ms), MotionMode::Animated, DARK_TC)
+            shimmer(
+                "working",
+                style,
+                Tint::Accent,
+                Duration::from_millis(ms),
+                MotionMode::Animated,
+                DARK_TC,
+            )
         };
         assert_eq!(at(700), at(700), "deterministic");
         assert_eq!(at(700), at(700 + SWEEP.as_millis() as u64), "periodic");
-        assert_ne!(per_char_styles(&at(500)), per_char_styles(&at(900)), "the crest moves");
+        assert_ne!(
+            per_char_styles(&at(500)),
+            per_char_styles(&at(900)),
+            "the crest moves"
+        );
     }
 
     /// Colour only: the text is intact at every point of the sweep.
@@ -429,11 +460,22 @@ mod tests {
         assert!((0..8).all(|i| crest(i, 8, Duration::ZERO) == 0.0));
 
         let style = Style::new().cyan();
-        let spans = shimmer("abcdefgh", style, Tint::Accent, t, MotionMode::Animated, DARK_TC);
+        let spans = shimmer(
+            "abcdefgh",
+            style,
+            Tint::Accent,
+            t,
+            MotionMode::Animated,
+            DARK_TC,
+        );
         let styles = per_char_styles(&spans);
         assert_eq!(styles[0], style, "outside the crest");
         assert_ne!(styles[4], style, "under the crest");
-        assert!(matches!(styles[4].fg, Some(Color::Rgb(..))), "{:?}", styles[4]);
+        assert!(
+            matches!(styles[4].fg, Some(Color::Rgb(..))),
+            "{:?}",
+            styles[4]
+        );
     }
 
     /// The crest lifts DIM so the brightening is visible on dimmed text.
@@ -441,7 +483,14 @@ mod tests {
     fn the_crest_lifts_dim() {
         let style = Style::new().dim().italic();
         let t = Duration::from_millis(1000);
-        let spans = shimmer("abcdefgh", style, Tint::Muted, t, MotionMode::Animated, DARK_TC);
+        let spans = shimmer(
+            "abcdefgh",
+            style,
+            Tint::Muted,
+            t,
+            MotionMode::Animated,
+            DARK_TC,
+        );
         let crest_style = per_char_styles(&spans)[4];
         assert!(!crest_style.add_modifier.contains(Modifier::DIM));
         assert!(crest_style.add_modifier.contains(Modifier::ITALIC));
@@ -465,7 +514,10 @@ mod tests {
 
     #[test]
     fn a_16_colour_terminal_renders_the_static_style() {
-        let theme = Theme { light: false, depth: ColorDepth::Ansi16 };
+        let theme = Theme {
+            light: false,
+            depth: ColorDepth::Ansi16,
+        };
         let style = Style::new().cyan();
         let spans = shimmer(
             "working",
@@ -481,7 +533,10 @@ mod tests {
     /// 256 colours still sweep, with every crest colour fitted to the palette.
     #[test]
     fn a_256_colour_sweep_emits_no_rgb() {
-        let theme = Theme { light: true, depth: ColorDepth::Ansi256 };
+        let theme = Theme {
+            light: true,
+            depth: ColorDepth::Ansi256,
+        };
         let spans = shimmer(
             "abcdefgh",
             Style::new(),
@@ -491,7 +546,9 @@ mod tests {
             theme,
         );
         assert!(spans.len() > 1, "still animates");
-        assert!(spans.iter().all(|s| !matches!(s.style.fg, Some(Color::Rgb(..)))));
+        assert!(spans
+            .iter()
+            .all(|s| !matches!(s.style.fg, Some(Color::Rgb(..)))));
     }
 
     /// A wrapped label sweeps as one text: only spans in the target style
@@ -501,24 +558,51 @@ mod tests {
         let label = Style::new().cyan().dim();
         let gutter = Style::new().dark_gray();
         let lines = vec![
-            Line::from(vec![Span::styled("| ", gutter), Span::styled("abcd", label)]),
-            Line::from(vec![Span::styled("| ", gutter), Span::styled("efgh", label)]),
+            Line::from(vec![
+                Span::styled("| ", gutter),
+                Span::styled("abcd", label),
+            ]),
+            Line::from(vec![
+                Span::styled("| ", gutter),
+                Span::styled("efgh", label),
+            ]),
         ];
         let t = Duration::from_millis(1000); // head at char 4: the second row
-        let out = shimmer_styled(lines.clone(), label, Tint::Accent, t, MotionMode::Animated, DARK_TC);
+        let out = shimmer_styled(
+            lines.clone(),
+            label,
+            Tint::Accent,
+            t,
+            MotionMode::Animated,
+            DARK_TC,
+        );
         for (a, b) in lines.iter().zip(&out) {
             assert_eq!(text_of(&a.spans), text_of(&b.spans));
             assert_eq!(b.spans[0].style, gutter, "gutter untouched");
         }
-        assert_ne!(per_char_styles(&out[1].spans[1..])[0], label, "crest on row two");
+        assert_ne!(
+            per_char_styles(&out[1].spans[1..])[0],
+            label,
+            "crest on row two"
+        );
 
-        let still = shimmer_styled(lines.clone(), label, Tint::Accent, t, MotionMode::Reduced, DARK_TC);
+        let still = shimmer_styled(
+            lines.clone(),
+            label,
+            Tint::Accent,
+            t,
+            MotionMode::Reduced,
+            DARK_TC,
+        );
         assert_eq!(still, lines);
     }
 
     #[test]
     fn frame_time_follows_the_throbber_cadence() {
         assert_eq!(frame_time(0), Duration::ZERO);
-        assert_eq!(frame_time(10), Duration::from_millis(10 * super::super::SPINNER_ADVANCE_MS));
+        assert_eq!(
+            frame_time(10),
+            Duration::from_millis(10 * super::super::SPINNER_ADVANCE_MS)
+        );
     }
 }

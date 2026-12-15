@@ -168,9 +168,9 @@ fn panic_after_raw_mode_leaves_the_terminal_clean() {
         ("synchronized update ended", "\x1b[?2026l"),
     ];
     for (label, seq) in restored {
-        let at = text.rfind(seq).unwrap_or_else(|| {
-            panic!("expected the panic hook to have {label} ({seq:?}): {text}")
-        });
+        let at = text
+            .rfind(seq)
+            .unwrap_or_else(|| panic!("expected the panic hook to have {label} ({seq:?}): {text}"));
         assert!(
             at > last_enable_at,
             "{label} ({seq:?}) must follow the last startup mode, not precede it: {text}"

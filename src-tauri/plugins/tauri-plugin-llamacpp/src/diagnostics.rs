@@ -108,10 +108,7 @@ pub fn cap_log(lines: &[String], max_bytes: usize, already_truncated: bool) -> (
         kept += 1;
     }
     let start = lines.len() - kept;
-    (
-        lines[start..].join("\n"),
-        already_truncated || start > 0,
-    )
+    (lines[start..].join("\n"), already_truncated || start > 0)
 }
 
 /// llama.cpp's name for a `general.file_type` value (`enum llama_ftype`).

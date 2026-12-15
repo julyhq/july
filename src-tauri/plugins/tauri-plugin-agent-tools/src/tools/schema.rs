@@ -364,10 +364,20 @@ mod tests {
             for (before, after) in plain.iter().zip(&offered) {
                 if before["function"]["name"] == crate::tools::SHELL_TOOL {
                     let text = after["function"]["description"].as_str().unwrap();
-                    assert!(text.contains("notified automatically when it finishes"), "{text}");
+                    assert!(
+                        text.contains("notified automatically when it finishes"),
+                        "{text}"
+                    );
                     assert!(text.contains("do not poll"), "{text}");
-                    assert!(text.contains("output with no exit line means it succeeded"), "{text}");
-                    assert_eq!(text.contains("directory persists"), persistent_cwd, "{text}");
+                    assert!(
+                        text.contains("output with no exit line means it succeeded"),
+                        "{text}"
+                    );
+                    assert_eq!(
+                        text.contains("directory persists"),
+                        persistent_cwd,
+                        "{text}"
+                    );
                 } else {
                     assert_eq!(before, after);
                 }
@@ -388,9 +398,15 @@ mod tests {
                 let props = &after["function"]["parameters"]["properties"];
                 assert_eq!(props["escalate"]["type"], "boolean");
                 assert_eq!(props["justification"]["type"], "string");
-                assert!(after["function"]["description"].as_str().unwrap().contains("escalate: true"));
+                assert!(after["function"]["description"]
+                    .as_str()
+                    .unwrap()
+                    .contains("escalate: true"));
                 // Still optional: an ordinary call needs only `command`.
-                assert_eq!(after["function"]["parameters"]["required"], json!(["command"]));
+                assert_eq!(
+                    after["function"]["parameters"]["required"],
+                    json!(["command"])
+                );
             } else {
                 assert_eq!(before, after);
             }
@@ -429,8 +445,7 @@ mod tests {
             .map(|s| s["function"]["name"].as_str().unwrap().to_string())
             .collect();
         names.sort();
-        let mut expected: Vec<String> =
-            BUILTIN_TOOLS.iter().map(|t| t.name.to_string()).collect();
+        let mut expected: Vec<String> = BUILTIN_TOOLS.iter().map(|t| t.name.to_string()).collect();
         expected.sort();
         assert_eq!(names, expected);
     }
@@ -449,7 +464,10 @@ mod tests {
         let params = &write["function"]["parameters"];
         assert_eq!(params["required"], json!(["name", "content"]));
         assert_eq!(params["properties"]["scope"]["type"], "string");
-        assert_eq!(params["properties"]["scope"]["enum"], json!(["project", "user"]));
+        assert_eq!(
+            params["properties"]["scope"]["enum"],
+            json!(["project", "user"])
+        );
         let once = serde_json::to_string(&builtin_tool_schemas()).unwrap();
         let twice = serde_json::to_string(&builtin_tool_schemas()).unwrap();
         assert_eq!(once, twice);
@@ -460,10 +478,16 @@ mod tests {
     #[test]
     fn memory_is_one_tool_with_six_ops_and_the_reconcile_rule() {
         let schemas = builtin_tool_schemas();
-        let names: Vec<&str> = schemas.iter().filter_map(|s| s["function"]["name"].as_str()).collect();
+        let names: Vec<&str> = schemas
+            .iter()
+            .filter_map(|s| s["function"]["name"].as_str())
+            .collect();
         assert!(names.contains(&"memory"));
         assert!(!names.iter().any(|n| n.starts_with("memory_")), "{names:?}");
-        let memory = schemas.iter().find(|s| s["function"]["name"] == "memory").unwrap();
+        let memory = schemas
+            .iter()
+            .find(|s| s["function"]["name"] == "memory")
+            .unwrap();
         let params = &memory["function"]["parameters"];
         assert_eq!(params["required"], json!(["op"]));
         assert_eq!(
@@ -472,7 +496,12 @@ mod tests {
         );
         assert!(params["properties"]["to"].is_object(), "move takes `to`");
         let description = memory["function"]["description"].as_str().unwrap();
-        for rule in ["`search` or `view`", "`delete` the old one", "`status: done`", "no op asks the user"] {
+        for rule in [
+            "`search` or `view`",
+            "`delete` the old one",
+            "`status: done`",
+            "no op asks the user",
+        ] {
             assert!(description.contains(rule), "{rule}: {description}");
         }
     }
@@ -510,7 +539,10 @@ mod tests {
         // `path` is optional everywhere (it defaults to the root); `pattern` is
         // required exactly where the handler errors without it.
         assert!(by_name("ls")["function"]["parameters"]["properties"]["path"].is_object());
-        assert_eq!(by_name("ls")["function"]["parameters"]["required"], json!([]));
+        assert_eq!(
+            by_name("ls")["function"]["parameters"]["required"],
+            json!([])
+        );
         for tool in ["find", "grep"] {
             let s = by_name(tool);
             assert_eq!(

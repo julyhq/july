@@ -110,7 +110,12 @@ fn rotation_offer(entry: &IndexSourceEntry, fetched: &FetchedIndex) -> Option<St
 /// it is fresh with [`accept_index`]. Every read of an index goes through
 /// here: the catalog, staging an install and a key rotation.
 async fn fetch(state: &ExtensionsState, entry: &IndexSourceEntry) -> Result<FetchedIndex> {
-    let fetched = index::fetch_index(&state.document_http, &entry.url, entry.public_key.as_deref()).await?;
+    let fetched = index::fetch_index(
+        &state.document_http,
+        &entry.url,
+        entry.public_key.as_deref(),
+    )
+    .await?;
     accept_index(state, entry, &fetched, unix_now())?;
     Ok(fetched)
 }
@@ -122,7 +127,12 @@ async fn fetch(state: &ExtensionsState, entry: &IndexSourceEntry) -> Result<Fetc
 /// `sources.json`. An equal one is the same index fetched again and is
 /// accepted. An unsigned index is not checked: whoever serves it can write
 /// any date into it.
-pub fn accept_index(state: &ExtensionsState, entry: &IndexSourceEntry, fetched: &FetchedIndex, now: u64) -> Result<()> {
+pub fn accept_index(
+    state: &ExtensionsState,
+    entry: &IndexSourceEntry,
+    fetched: &FetchedIndex,
+    now: u64,
+) -> Result<()> {
     if !fetched.signed {
         return Ok(());
     }

@@ -238,13 +238,29 @@ mod tests {
         use ratatui::style::{Color, Modifier};
         use syntect::highlighting::Color as SynColor;
         let s = SynStyle {
-            foreground: SynColor { r: 191, g: 97, b: 106, a: 0xff },
+            foreground: SynColor {
+                r: 191,
+                g: 97,
+                b: 106,
+                a: 0xff,
+            },
             background: SynColor::BLACK,
             font_style: FontStyle::BOLD,
         };
-        let at = |depth| convert_in(s, Theme { light: false, depth });
+        let at = |depth| {
+            convert_in(
+                s,
+                Theme {
+                    light: false,
+                    depth,
+                },
+            )
+        };
         assert_eq!(at(ColorDepth::Truecolor).fg, Some(Color::Rgb(191, 97, 106)));
-        assert!(matches!(at(ColorDepth::Ansi256).fg, Some(Color::Indexed(_))));
+        assert!(matches!(
+            at(ColorDepth::Ansi256).fg,
+            Some(Color::Indexed(_))
+        ));
         // 16 colours keep the font style but leave the token in the default fg.
         let plain = at(ColorDepth::Ansi16);
         assert_eq!(plain.fg, None);

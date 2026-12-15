@@ -66,7 +66,11 @@ fn strip_provider_qualifier(mut model_id: &str) -> &str {
 /// snapshot is not a minor version, so an 8-digit segment ends the parse.
 fn claude_generation(version: &str) -> (u32, u32) {
     let mut parts = version.split('-').map(|p| {
-        if p.len() >= 8 { None } else { p.parse::<u32>().ok() }
+        if p.len() >= 8 {
+            None
+        } else {
+            p.parse::<u32>().ok()
+        }
     });
     let major = parts.next().flatten().unwrap_or(0);
     let minor = parts.next().flatten().unwrap_or(0);
@@ -90,10 +94,7 @@ fn catalog_window(model_id: &str) -> Option<u64> {
     }
 
     // Codex variants are matched before the base gpt-5.x rows they contain.
-    if model_id == "gpt-5.1-codex"
-        || model_id == "gpt-5.2-codex"
-        || model_id == "gpt-5.3-codex"
-    {
+    if model_id == "gpt-5.1-codex" || model_id == "gpt-5.2-codex" || model_id == "gpt-5.3-codex" {
         return Some(272_000);
     }
     if model_id == "gpt-5.1" || model_id == "gpt-5.2" {
@@ -234,9 +235,15 @@ mod tests {
     #[test]
     fn provider_qualifier_does_not_change_resolution() {
         let bare = resolve_context_window("claude-sonnet-4-6", None, None);
-        assert_eq!(resolve_context_window("anthropic/claude-sonnet-4-6", None, None), bare);
+        assert_eq!(
+            resolve_context_window("anthropic/claude-sonnet-4-6", None, None),
+            bare
+        );
         // A gateway route nests its upstream's qualifier inside its own.
-        assert_eq!(resolve_context_window("tokamak/anthropic/claude-sonnet-4-6", None, None), bare);
+        assert_eq!(
+            resolve_context_window("tokamak/anthropic/claude-sonnet-4-6", None, None),
+            bare
+        );
         // Only known qualifiers are peeled: an unknown one stops the walk.
         assert_eq!(
             resolve_context_window("tokamak/azure/claude-sonnet-4-6", None, None).source,

@@ -155,7 +155,10 @@ pub(crate) enum InputLine {
 
 /// A `tool_result`'s `content`: a plain string, or a content-part array.
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
-#[serde(untagged, expecting = "'content' to be a string or a content-part array")]
+#[serde(
+    untagged,
+    expecting = "'content' to be a string or a content-part array"
+)]
 pub(crate) enum ToolResultContent {
     Text(String),
     Parts(Vec<serde_json::Value>),
@@ -328,7 +331,9 @@ pub(crate) fn check_content_parts(parts: &[serde_json::Value], label: &str) -> R
         }
     }
     if !has_text && images == 0 {
-        return Err(format!("'{label}' content carries neither text nor an image"));
+        return Err(format!(
+            "'{label}' content carries neither text nor an image"
+        ));
     }
     Ok(())
 }
@@ -577,7 +582,10 @@ mod tests {
                 serde_json::json!([{ "type": "audio" }]),
                 "unsupported content part 'audio'",
             ),
-            (serde_json::json!(7), "'content' to be a string or a content-part array"),
+            (
+                serde_json::json!(7),
+                "'content' to be a string or a content-part array",
+            ),
         ] {
             let err = parse_input_line(&result(content.clone())).expect_err("refused");
             assert!(err.contains(marker), "{content}: {err} lacks {marker}");
@@ -607,9 +615,7 @@ mod tests {
                 "user" => r#"{"type":"user","text":"hello"}"#,
                 "abort" => r#"{"type":"abort"}"#,
                 "permission" => r#"{"type":"permission","request_id":"p1","decision":"deny"}"#,
-                "tool_result" => {
-                    r#"{"type":"tool_result","request_id":"h1","content":"done"}"#
-                }
+                "tool_result" => r#"{"type":"tool_result","request_id":"h1","content":"done"}"#,
                 other => panic!("'{other}' is advertised but has no sample line here"),
             };
             assert!(
@@ -658,8 +664,14 @@ mod tests {
                 r#"{"type":"user","content":[{"type":"text","text":"  "}]}"#,
                 "carries neither text nor an image",
             ),
-            (r#"{"type":"permission","decision":"deny"}"#, "missing field `request_id`"),
-            (r#"{"type":"permission","request_id":"p"}"#, "missing field `decision`"),
+            (
+                r#"{"type":"permission","decision":"deny"}"#,
+                "missing field `request_id`",
+            ),
+            (
+                r#"{"type":"permission","request_id":"p"}"#,
+                "missing field `decision`",
+            ),
             (
                 r#"{"type":"permission","request_id":"p","decision":"maybe"}"#,
                 "unknown variant `maybe`, expected one of `allow_once`, `allow_always`, `deny`",

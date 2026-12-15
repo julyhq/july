@@ -111,8 +111,7 @@ async fn capture<R: Runtime>(
             .visible(true)
             .on_page_load(move |_window, payload| {
                 // Not the blank page the window starts on (Windows).
-                if payload.event() == PageLoadEvent::Finished && payload.url().scheme() != "about"
-                {
+                if payload.event() == PageLoadEvent::Finished && payload.url().scheme() != "about" {
                     if let Ok(mut guard) = signal.lock() {
                         if let Some(tx) = guard.take() {
                             let _ = tx.send(());
@@ -164,9 +163,9 @@ fn frame_allowed(label: &str, uri: &str) -> bool {
     };
     match url.scheme() {
         "about" => matches!(url.path(), "blank" | "srcdoc"),
-        "file" => url.to_file_path().is_ok_and(|path| {
-            crate::screenshot_pages::SCREENSHOT_PAGES.allows(label, &path)
-        }),
+        "file" => url
+            .to_file_path()
+            .is_ok_and(|path| crate::screenshot_pages::SCREENSHOT_PAGES.allows(label, &path)),
         _ => false,
     }
 }
@@ -369,7 +368,10 @@ fn take_snapshot(
     let mtm = match MainThreadMarker::new() {
         Some(m) => m,
         None => {
-            deliver(&slot, Err("webview snapshot not on main thread".to_string()));
+            deliver(
+                &slot,
+                Err("webview snapshot not on main thread".to_string()),
+            );
             return;
         }
     };
@@ -419,8 +421,9 @@ fn nsimage_to_png(
         .ok_or_else(|| "cannot build bitmap rep from snapshot".to_string())?;
     let props: objc2::rc::Retained<NSDictionary<NSBitmapImageRepPropertyKey, AnyObject>> =
         NSDictionary::new();
-    let data = unsafe { rep.representationUsingType_properties(NSBitmapImageFileType::PNG, &props) }
-        .ok_or_else(|| "PNG encode of snapshot failed".to_string())?;
+    let data =
+        unsafe { rep.representationUsingType_properties(NSBitmapImageFileType::PNG, &props) }
+            .ok_or_else(|| "PNG encode of snapshot failed".to_string())?;
     Ok(data.to_vec())
 }
 
@@ -438,8 +441,8 @@ fn take_snapshot(
     _height: u64,
     slot: SnapshotSlot,
 ) {
-    use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG;
     use webview2_com::CapturePreviewCompletedHandler;
+    use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG;
     use windows::Win32::UI::Shell::SHCreateMemStream;
 
     let controller = platform.controller();
@@ -474,9 +477,7 @@ fn take_snapshot(
 
 /// Drain an in-memory `IStream` that WebView2 filled with PNG bytes.
 #[cfg(target_os = "windows")]
-unsafe fn read_stream(
-    stream: &windows::Win32::System::Com::IStream,
-) -> Result<Vec<u8>, String> {
+unsafe fn read_stream(stream: &windows::Win32::System::Com::IStream) -> Result<Vec<u8>, String> {
     use windows::Win32::System::Com::{STATFLAG_NONAME, STATSTG, STREAM_SEEK_SET};
 
     stream
@@ -523,7 +524,8 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let page = dir.join("chart.html");
         std::fs::write(&page, "<svg></svg>").unwrap();
-        let other = std::env::temp_dir().join(format!("jan-shot-frames-{}-key", std::process::id()));
+        let other =
+            std::env::temp_dir().join(format!("jan-shot-frames-{}-key", std::process::id()));
         std::fs::write(&other, "secret").unwrap();
         let label = "jan-shot-frame-test";
         let page_url = tauri::Url::from_file_path(page.canonicalize().unwrap()).unwrap();

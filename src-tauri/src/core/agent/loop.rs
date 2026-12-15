@@ -303,7 +303,11 @@ pub(crate) type OnComplete<'a> = dyn Fn(&ToolOutcome) + Send + Sync + 'a;
 /// What a host tool call produced: the text summary, the content parts that
 /// replace it on the wire when the host sent any, and the display-only details.
 #[cfg(feature = "cli")]
-type HostCallResult = (String, Option<Vec<serde_json::Value>>, Option<serde_json::Value>);
+type HostCallResult = (
+    String,
+    Option<Vec<serde_json::Value>>,
+    Option<serde_json::Value>,
+);
 
 /// The gate class of one host tool call, from its declared capability and
 /// whether the host owns the gate.
@@ -476,11 +480,7 @@ fn publish_monitors(
 /// Hand `on_complete` every outcome pushed onto `out` since the last call.
 /// `announced` is the high-water mark; `out` is append-only until the batch is
 /// put back in call order, so an index is enough to know what is new.
-fn announce_new(
-    out: &[ToolOutcome],
-    announced: &mut usize,
-    on_complete: &OnComplete<'_>,
-) {
+fn announce_new(out: &[ToolOutcome], announced: &mut usize, on_complete: &OnComplete<'_>) {
     for outcome in &out[*announced..] {
         on_complete(outcome);
     }
@@ -644,7 +644,10 @@ impl ModelInvoker for HttpModelInvoker {
     }
 
     fn reasoning_rejected(&self, model_id: &str) {
-        crate::core::agent::reasoning_routes::remember(self.provenance.provider.as_deref(), model_id);
+        crate::core::agent::reasoning_routes::remember(
+            self.provenance.provider.as_deref(),
+            model_id,
+        );
     }
 
     async fn invoke(
@@ -689,14 +692,12 @@ impl ModelInvoker for HttpModelInvoker {
         // the run's stream rather than to `events`: a side call passes a private
         // sink for its own summary or verdict text, and dropping the record
         // there would leave the requests a run actually paid for unreported.
-        let _ = self
-            .provenance_events
-            .as_ref()
-            .unwrap_or(events)
-            .send(crate::core::agent::provenance::of_request(
+        let _ = self.provenance_events.as_ref().unwrap_or(events).send(
+            crate::core::agent::provenance::of_request(
                 &normalized,
                 self.provenance.as_identity(self.session_id.as_deref()),
-            ));
+            ),
+        );
         let completion = if let Some(converter) = &self.converter {
             crate::core::agent::upstream::stream_converted_chat_completions(
                 &self.converter_client,
@@ -945,7 +946,12 @@ impl RunWorkspace {
         match scope {
             Some(scope) => Self {
                 read_only: scope.read_only,
-                read_roots: scope.write_roots.iter().chain(&scope.read_roots).cloned().collect(),
+                read_roots: scope
+                    .write_roots
+                    .iter()
+                    .chain(&scope.read_roots)
+                    .cloned()
+                    .collect(),
                 write_roots: scope.write_roots.clone(),
             },
             None => Self {
@@ -1124,7 +1130,9 @@ fn resolve_run_settings(
         sandbox,
         escalation: resolve_escalation(
             sandbox,
-            escalation_flag.or(settings.allow_escalation).unwrap_or(false),
+            escalation_flag
+                .or(settings.allow_escalation)
+                .unwrap_or(false),
         ),
         env_passthrough: resolve_env_passthrough(settings.env_passthrough),
         env_set: resolve_env_set(settings.env_set),
@@ -1352,26 +1360,27 @@ impl CompositeToolInvoker {
             ))
             .with_skill_user_root(self.memory_home.as_deref())
             .with_memory_change_budget(self.memory_change_budget.as_deref());
-        let ctx = ctx.with_network(self.allow_network)
-        .with_home_readonly(self.allow_home_read)
-        .with_sandbox(self.sandbox)
-        .with_workspace_readonly(self.workspace.read_only)
-        .with_read_roots(&self.workspace.read_roots)
-        .with_write_roots(&self.workspace.write_roots)
-        .with_escalation(self.escalation.offered())
-        .with_hidden_root(self.hidden_root.as_deref())
-        .with_scratch_root(&self.scratch_root)
-        .with_pkg_cache(self.pkg_cache.as_ref())
-        .with_env_passthrough(&self.env_passthrough)
-        .with_env_set(&self.env_set)
-        .with_web_search(self.web_search.as_ref())
-        .with_hooks(
-            &self.hooks,
-            self.run_mode == crate::core::agent::plan::RunMode::Plan,
-            Some(self.hook_sink()),
-        )
-        .with_shell_done_sink(self.shell_done_sink())
-        .with_thread_id(self.shell_owner.as_deref());
+        let ctx = ctx
+            .with_network(self.allow_network)
+            .with_home_readonly(self.allow_home_read)
+            .with_sandbox(self.sandbox)
+            .with_workspace_readonly(self.workspace.read_only)
+            .with_read_roots(&self.workspace.read_roots)
+            .with_write_roots(&self.workspace.write_roots)
+            .with_escalation(self.escalation.offered())
+            .with_hidden_root(self.hidden_root.as_deref())
+            .with_scratch_root(&self.scratch_root)
+            .with_pkg_cache(self.pkg_cache.as_ref())
+            .with_env_passthrough(&self.env_passthrough)
+            .with_env_set(&self.env_set)
+            .with_web_search(self.web_search.as_ref())
+            .with_hooks(
+                &self.hooks,
+                self.run_mode == crate::core::agent::plan::RunMode::Plan,
+                Some(self.hook_sink()),
+            )
+            .with_shell_done_sink(self.shell_done_sink())
+            .with_thread_id(self.shell_owner.as_deref());
         let ctx = match &self.shell_cwd {
             Some(cwd) => ctx.with_shell_cwd(cwd.clone()),
             None => ctx,
@@ -1512,7 +1521,10 @@ impl CompositeToolInvoker {
                         // ordinary exec prompt shows: the command alone does not
                         // say which tree an `rm -rf build` would hit.
                         path: self.held_shell_cwd(tool),
-                        command: args.get("command").and_then(|v| v.as_str()).map(String::from),
+                        command: args
+                            .get("command")
+                            .and_then(|v| v.as_str())
+                            .map(String::from),
                         diff: None,
                         prompt_kind: "escalate".to_string(),
                         offers_always: false,
@@ -1657,7 +1669,11 @@ impl CompositeToolInvoker {
     #[cfg(feature = "cli")]
     async fn call_host_tool(&self, name: &str, args: &serde_json::Value) -> HostCallResult {
         let Some(tool) = self.host_tools.get(name) else {
-            return (format!("ERROR: host tool '{name}' is not registered"), None, None);
+            return (
+                format!("ERROR: host tool '{name}' is not registered"),
+                None,
+                None,
+            );
         };
         // The same hook bracket the plugin path fires, for the same reason: a
         // host tool is still a tool call, and a PreToolUse policy that could
@@ -1717,7 +1733,10 @@ impl CompositeToolInvoker {
             Ok(Err(crate::core::agent::host_tools::HostToolError::Cancelled)) => {
                 self.host_tool_requests.lock().await.remove(&request_id);
                 (
-                    format!("ERROR: host tool '{}' was cancelled before it answered", tool.name),
+                    format!(
+                        "ERROR: host tool '{}' was cancelled before it answered",
+                        tool.name
+                    ),
                     None,
                     None,
                 )
@@ -1726,7 +1745,10 @@ impl CompositeToolInvoker {
             Ok(Err(crate::core::agent::host_tools::HostToolError::ClientGone)) | Err(_) => {
                 self.host_tool_requests.lock().await.remove(&request_id);
                 (
-                    format!("ERROR: host tool '{}' was not answered: the client is gone", tool.name),
+                    format!(
+                        "ERROR: host tool '{}' was not answered: the client is gone",
+                        tool.name
+                    ),
                     None,
                     None,
                 )
@@ -1852,8 +1874,7 @@ impl CompositeToolInvoker {
     async fn handle_subagent_tool(&self, name: &str, args: &serde_json::Value) -> String {
         use crate::core::agent::subagent::{
             await_subagent, format_subagent_list, parse_await_args, parse_create_args,
-            spawn_dispatch_plan, subagent_dir_for, SubagentRegistry,
-            SubagentScope,
+            spawn_dispatch_plan, subagent_dir_for, SubagentRegistry, SubagentScope,
         };
         use tauri_plugin_agent_tools::tools::spill::compose_subagent_result;
         let Some(ctx) = &self.subagents else {
@@ -1901,11 +1922,11 @@ impl CompositeToolInvoker {
                 }
             }
             "message_subagent" => {
-                let (target, message) =
-                    match crate::core::agent::subagent::parse_message_args(args) {
-                        Ok(v) => v,
-                        Err(e) => return format!("ERROR: {e}"),
-                    };
+                let (target, message) = match crate::core::agent::subagent::parse_message_args(args)
+                {
+                    Ok(v) => v,
+                    Err(e) => return format!("ERROR: {e}"),
+                };
                 match crate::core::agent::subagent::message_subagent(&ctx.bg, &target, &message) {
                     Ok(s) => s.into_text(),
                     Err(e) => format!("ERROR: {e}"),
@@ -2292,7 +2313,10 @@ impl CompositeToolInvoker {
     /// Whether this run can call `name`: not denied, and inside its allowlist.
     fn offers(&self, name: &str) -> bool {
         !self.permissions.is_denied(name)
-            && self.allowed_names.as_ref().is_none_or(|allowed| allowed.contains(name))
+            && self
+                .allowed_names
+                .as_ref()
+                .is_none_or(|allowed| allowed.contains(name))
     }
 
     fn policy_deny_msg(&self, name: &str) -> String {
@@ -2319,7 +2343,10 @@ impl CompositeToolInvoker {
             // `escalated_shell_cwd_refusal`): the project root is always a
             // safe start, and the model is told to re-run from it.
             DenyReason::HiddenShellCwd => {
-                let held = self.shell_cwd.as_ref().and_then(|cwd| cwd.lock().unwrap().take());
+                let held = self
+                    .shell_cwd
+                    .as_ref()
+                    .and_then(|cwd| cwd.lock().unwrap().take());
                 let held = held.map_or_else(|| "(unknown)".into(), |d| d.display().to_string());
                 format!(
                     "ERROR: tool '{name}' escalation {HIDDEN_PATH_REFUSED} (~/.jan) is hidden, \
@@ -2422,7 +2449,11 @@ impl ToolInvoker for CompositeToolInvoker {
     fn harness_context(&self) -> crate::core::agent::continuation::HarnessContext {
         use crate::core::agent::continuation::{HarnessContext, Role};
         // A child is the run with a link back to the agent that dispatched it.
-        let role = if self.parent_link.is_some() { Role::Child } else { Role::Parent };
+        let role = if self.parent_link.is_some() {
+            Role::Child
+        } else {
+            Role::Parent
+        };
         let mut out = HarnessContext {
             role,
             git_status: crate::core::agent::git::workspace_status(&self.project_root),
@@ -2573,7 +2604,10 @@ impl ToolInvoker for CompositeToolInvoker {
                     .and_then(|v| v.as_str())
                     .and_then(|value| serde_json::from_str(value).ok())
                     .unwrap_or(serde_json::Value::Object(Default::default()));
-                out.push(ToolOutcome::plain(id, self.handle_message_main_agent(&args)));
+                out.push(ToolOutcome::plain(
+                    id,
+                    self.handle_message_main_agent(&args),
+                ));
                 continue;
             }
             if name == "ask" {
@@ -2676,10 +2710,7 @@ impl ToolInvoker for CompositeToolInvoker {
                     continue;
                 }
                 if self.permissions.is_denied(name) {
-                    out.push(ToolOutcome::plain(
-                        id,
-                        self.policy_deny_msg(name),
-                    ));
+                    out.push(ToolOutcome::plain(id, self.policy_deny_msg(name)));
                     continue;
                 }
                 let args: serde_json::Value = tc
@@ -2703,9 +2734,7 @@ impl ToolInvoker for CompositeToolInvoker {
                     // is the whole point of declaring one. A session grant
                     // still covers it, since the user said so explicitly.
                     HostGate::Actuator => self.approve_host_tool(name).await,
-                    HostGate::Opaque => {
-                        self.auto_approve || self.approve_host_tool(name).await
-                    }
+                    HostGate::Opaque => self.auto_approve || self.approve_host_tool(name).await,
                 };
                 if !approved {
                     out.push(ToolOutcome::plain(
@@ -2747,10 +2776,7 @@ impl ToolInvoker for CompositeToolInvoker {
                     continue;
                 }
                 if self.permissions.is_denied(name) {
-                    out.push(ToolOutcome::plain(
-                        id,
-                        self.policy_deny_msg(name),
-                    ));
+                    out.push(ToolOutcome::plain(id, self.policy_deny_msg(name)));
                     continue;
                 }
                 let args: serde_json::Value = tc
@@ -2831,10 +2857,7 @@ impl ToolInvoker for CompositeToolInvoker {
                 }
                 // Deny-listed MCP tools are never advertised, but guard anyway.
                 if self.permissions.is_denied(name) {
-                    out.push(ToolOutcome::plain(
-                        id,
-                        self.policy_deny_msg(name),
-                    ));
+                    out.push(ToolOutcome::plain(id, self.policy_deny_msg(name)));
                     continue;
                 }
                 // A name no MCP server offered this run is not a tool. Refused
@@ -2934,7 +2957,9 @@ impl ToolInvoker for CompositeToolInvoker {
                     write_roots: &self.workspace.write_roots,
                     hidden_root: self.hidden_root.as_deref(),
                 },
-                self.held_shell_cwd(tool).as_deref().map(std::path::Path::new),
+                self.held_shell_cwd(tool)
+                    .as_deref()
+                    .map(std::path::Path::new),
                 &self.permissions,
                 &snapshot,
             );
@@ -3013,9 +3038,7 @@ impl ToolInvoker for CompositeToolInvoker {
                 Decision::Allow => {
                     execute_builtin_with_diff(tool, &args, &self.streaming_tool_context(&id)).await
                 }
-                Decision::HardDeny(reason) => {
-                    (self.hard_deny_msg(name, reason), None, None)
-                }
+                Decision::HardDeny(reason) => (self.hard_deny_msg(name, reason), None, None),
                 Decision::Prompt(kind) => {
                     let capability = match tool.capability {
                         Capability::Read => "read",
@@ -4428,7 +4451,10 @@ async fn orchestrate_inner(
             // A child's workspace adds its build and cache dirs on top.
             env_set: merge_env_set(
                 settings.env_set,
-                child_scope.as_ref().map(|c| c.env_set.clone()).unwrap_or_default(),
+                child_scope
+                    .as_ref()
+                    .map(|c| c.env_set.clone())
+                    .unwrap_or_default(),
             ),
             web_search: resolve_web_search(),
             project_root: root.clone(),
@@ -4469,7 +4495,10 @@ async fn orchestrate_inner(
             // Without a session registry nothing would deliver the detached
             // command's end except a park, which holds the message just the
             // same; so the signal only applies where the session owns shells.
-            shell_detach: args.shell_detach.clone().filter(|_| session_bg_shells.is_some()),
+            shell_detach: args
+                .shell_detach
+                .clone()
+                .filter(|_| session_bg_shells.is_some()),
             shell_cwd: args.shell_cwd.clone(),
             memory_changes,
             memory_change_budget: args.memory_change_budget.clone(),
@@ -4851,7 +4880,13 @@ async fn between_turn_harness(
         "Running in the background",
         background_lines(args.bg_shells.as_deref(), args.monitors.as_deref()),
     );
-    push_session_sections(&mut harness, args.todo_registry.as_ref(), run_mode, goal_active).await;
+    push_session_sections(
+        &mut harness,
+        args.todo_registry.as_ref(),
+        run_mode,
+        goal_active,
+    )
+    .await;
     harness
 }
 
@@ -4873,12 +4908,22 @@ fn between_turn_sizing(
         Some(budget) => (budget.context_window, budget.trigger_tokens()),
         None => {
             let window = estimate_token_count(messages).max(32_000);
-            (window, trigger_tokens(window, DEFAULT_COMPACTION_RATIO, None))
+            (
+                window,
+                trigger_tokens(window, DEFAULT_COMPACTION_RATIO, None),
+            )
         }
     };
     // One trigger sizes both the tail and the state's caps, so a configured
     // ratio or reserve is honoured by `/compact` as it is by a run.
-    (Sizing { window, trigger, overhead: 0 }, tail_tokens(trigger))
+    (
+        Sizing {
+            window,
+            trigger,
+            overhead: 0,
+        },
+        tail_tokens(trigger),
+    )
 }
 
 /// Run one stateless `/goal` evaluation against `smol_model_id` (the session's
@@ -4910,11 +4955,13 @@ pub(crate) async fn side_completion(
     // Nothing streams to the user: a dropped receiver keeps the tokens internal.
     let (sink, _rx) = mpsc::unbounded_channel();
     let completion = model.invoke(request, &sink).await?;
-    Ok(crate::core::agent::upstream::extract_choice_message(&completion)
-        .and_then(|m| m.get("content"))
-        .and_then(|c| c.as_str())
-        .unwrap_or_default()
-        .to_string())
+    Ok(
+        crate::core::agent::upstream::extract_choice_message(&completion)
+            .and_then(|m| m.get("content"))
+            .and_then(|c| c.as_str())
+            .unwrap_or_default()
+            .to_string(),
+    )
 }
 
 /// The `smol` model's invoker for compaction summaries, or `None` when no smol
@@ -5053,7 +5100,12 @@ fn body_cost_ceiling(
         .and_then(|v| v.as_f64())
         .filter(|v| v.is_finite() && *v >= 0.0)?;
     let rates = json_body.get("token_rates")?;
-    let rate = |key: &str| rates.get(key).and_then(|v| v.as_f64()).filter(|v| *v >= 0.0);
+    let rate = |key: &str| {
+        rates
+            .get(key)
+            .and_then(|v| v.as_f64())
+            .filter(|v| *v >= 0.0)
+    };
     Some(crate::core::agent::session::CostCeiling {
         rates: crate::core::agent::session::TokenRates {
             prompt_usd: rate("prompt_usd")?,
@@ -5208,7 +5260,10 @@ fn workspace_lines(
         workspace.push_str(&format!("\nBranch: {branch}"));
     }
     if let Some(dir) = shell_cwd.and_then(|cwd| cwd.lock().unwrap().clone()) {
-        workspace.push_str(&format!("\nShell cwd: {} (later bash calls start there)", dir.display()));
+        workspace.push_str(&format!(
+            "\nShell cwd: {} (later bash calls start there)",
+            dir.display()
+        ));
     }
     workspace
 }
@@ -5301,23 +5356,31 @@ async fn compact(
         });
     };
     announce(CompactionPhase::Started, None, None);
-    let crate::core::agent::compaction::Continuation { state, report, reasoning_rejected } =
-        crate::core::agent::compaction::continuation_state(
-            &fitted.gathered,
-            &plan.summarize,
-            // A forced tool choice can only be answered with that tool call.
-            scope.cached.filter(|r| crate::core::agent::compaction::cacheable(r)),
-            &harness,
-            scope.sizing,
-            fitted.caps,
-            model_id,
-            model,
-        )
-        .await;
+    let crate::core::agent::compaction::Continuation {
+        state,
+        report,
+        reasoning_rejected,
+    } = crate::core::agent::compaction::continuation_state(
+        &fitted.gathered,
+        &plan.summarize,
+        // A forced tool choice can only be answered with that tool call.
+        scope
+            .cached
+            .filter(|r| crate::core::agent::compaction::cacheable(r)),
+        &harness,
+        scope.sizing,
+        fitted.caps,
+        model_id,
+        model,
+    )
+    .await;
     budget.record_side_request(&report.usage);
     transcript.record_compaction(state, plan.covers);
     announce(CompactionPhase::Finished, Some(summarized), Some(report));
-    Some(Compacted { messages: summarized, reasoning_rejected })
+    Some(Compacted {
+        messages: summarized,
+        reasoning_rejected,
+    })
 }
 
 /// What [`compact`] did.
@@ -5972,7 +6035,10 @@ async fn run_turn_cycle(
             tools
                 .invoke_streaming(&executable, &|outcome| {
                     let is_error = emit_tool_result(events, &tool_names, outcome);
-                    announced.lock().unwrap().insert(outcome.id.clone(), is_error);
+                    announced
+                        .lock()
+                        .unwrap()
+                        .insert(outcome.id.clone(), is_error);
                 })
                 .await?
         };
@@ -6009,7 +6075,10 @@ async fn run_turn_cycle(
             if name == "todo" {
                 todo_touched_this_batch = true;
             } else if !is_error
-                && matches!(name, tauri_plugin_agent_tools::tools::SHELL_TOOL | "write" | "edit")
+                && matches!(
+                    name,
+                    tauri_plugin_agent_tools::tools::SHELL_TOOL | "write" | "edit"
+                )
             {
                 mutations_since_todo_touch += 1;
             }
@@ -6127,7 +6196,10 @@ mod tests {
         let answered = json!({"role": "assistant", "content": "done"});
         let tool = json!({"role": "tool", "tool_call_id": "c1", "content": "ok"});
         let text = |messages: &[serde_json::Value]| new_user_prompt(messages);
-        assert_eq!(text(std::slice::from_ref(&asked)).as_deref(), Some("fix the bug"));
+        assert_eq!(
+            text(std::slice::from_ref(&asked)).as_deref(),
+            Some("fix the bug")
+        );
         assert_eq!(
             text(&[asked.clone(), reminder.clone()]).as_deref(),
             Some("fix the bug"),
@@ -6196,7 +6268,11 @@ mod tests {
         let node0 = |r: &serde_json::Value| serde_json::to_string(&r["messages"][0]).unwrap();
         let tools_of = |r: &serde_json::Value| serde_json::to_string(&r["tools"]).unwrap();
         assert_eq!(node0(&req1), node0(&req2), "node 0 must be byte-stable");
-        assert_eq!(tools_of(&req1), tools_of(&req2), "tools must be byte-stable");
+        assert_eq!(
+            tools_of(&req1),
+            tools_of(&req2),
+            "tools must be byte-stable"
+        );
         assert_ne!(
             req1["messages"].as_array().unwrap().last(),
             req2["messages"].as_array().unwrap().last(),
@@ -6509,14 +6585,14 @@ mod tests {
             summarizer: None,
         };
 
-        let request =
-            json!({"model":"m","messages":[{"role":"user","content":"summarize this"}]});
+        let request = json!({"model":"m","messages":[{"role":"user","content":"summarize this"}]});
         invoker
             .invoke(&request, &side)
             .await
             .expect("the stub provider answers");
 
-        let reported: Vec<StreamEvent> = std::iter::from_fn(|| run_events.try_recv().ok()).collect();
+        let reported: Vec<StreamEvent> =
+            std::iter::from_fn(|| run_events.try_recv().ok()).collect();
         assert!(
             reported.iter().any(|event| matches!(
                 event,
@@ -6525,7 +6601,8 @@ mod tests {
             )),
             "the run stream carries the record: {reported:?}"
         );
-        let private: Vec<StreamEvent> = std::iter::from_fn(|| side_events.try_recv().ok()).collect();
+        let private: Vec<StreamEvent> =
+            std::iter::from_fn(|| side_events.try_recv().ok()).collect();
         assert!(
             !private
                 .iter()
@@ -6547,15 +6624,23 @@ mod tests {
             SECRET,
         )]));
         let placeholder = filter.hide(SECRET);
-        assert!(placeholder.starts_with("$$OPENAI_API_KEY_"), "{placeholder}");
+        assert!(
+            placeholder.starts_with("$$OPENAI_API_KEY_"),
+            "{placeholder}"
+        );
 
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let url = format!("http://{}/v1/chat/completions", listener.local_addr().unwrap());
+        let url = format!(
+            "http://{}/v1/chat/completions",
+            listener.local_addr().unwrap()
+        );
         let (seen_tx, seen_rx) = std::sync::mpsc::channel::<String>();
-        let reply_args = serde_json::json!({ "command": format!("login {placeholder}") })
-            .to_string();
+        let reply_args =
+            serde_json::json!({ "command": format!("login {placeholder}") }).to_string();
         std::thread::spawn(move || {
-            let Some(Ok(mut stream)) = listener.incoming().next() else { return };
+            let Some(Ok(mut stream)) = listener.incoming().next() else {
+                return;
+            };
             let mut reader = BufReader::new(stream.try_clone().unwrap());
             let mut length = 0usize;
             loop {
@@ -6603,18 +6688,37 @@ mod tests {
         };
         let request = json!({"model":"m","messages":[
             {"role":"user","content":format!("my key is {SECRET}")}]});
-        let completion = invoker.invoke(&request, &events).await.expect("the stub answers");
+        let completion = invoker
+            .invoke(&request, &events)
+            .await
+            .expect("the stub answers");
 
-        let wire = seen_rx.recv_timeout(std::time::Duration::from_secs(5)).expect("a request");
-        assert!(!wire.contains(SECRET), "the secret reached the provider: {wire}");
-        assert!(wire.contains(&placeholder), "the placeholder is what it saw: {wire}");
+        let wire = seen_rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("a request");
+        assert!(
+            !wire.contains(SECRET),
+            "the secret reached the provider: {wire}"
+        );
+        assert!(
+            wire.contains(&placeholder),
+            "the placeholder is what it saw: {wire}"
+        );
 
         let args = completion["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"]
             .as_str()
             .expect("a tool call came back");
         let parsed: serde_json::Value = serde_json::from_str(args).unwrap();
-        assert_eq!(parsed["command"], format!("login {SECRET}"), "the tool gets the real value");
-        assert_eq!(request["messages"][0]["content"], format!("my key is {SECRET}"), "the caller's history is untouched");
+        assert_eq!(
+            parsed["command"],
+            format!("login {SECRET}"),
+            "the tool gets the real value"
+        );
+        assert_eq!(
+            request["messages"][0]["content"],
+            format!("my key is {SECRET}"),
+            "the caller's history is untouched"
+        );
     }
 
     /// The invoker sends the custom headers of the provider that serves the
@@ -6633,7 +6737,9 @@ mod tests {
         );
         let (seen_tx, seen_rx) = std::sync::mpsc::channel::<String>();
         std::thread::spawn(move || {
-            let Ok((mut stream, _)) = listener.accept() else { return };
+            let Ok((mut stream, _)) = listener.accept() else {
+                return;
+            };
             let mut reader = BufReader::new(stream.try_clone().unwrap());
             let mut headers = String::new();
             loop {
@@ -6681,9 +6787,7 @@ mod tests {
             provider_configs: Arc::new(Mutex::new(configs)),
             converter: None,
             converter_client: converter_http_client(),
-            client_request_id: crate::core::agent::correlation::session_request_id(Some(
-                "sess-9",
-            )),
+            client_request_id: crate::core::agent::correlation::session_request_id(Some("sess-9")),
             session_id: Some("sess-9".to_string()),
             provenance: RequestIdentityOwned::default(),
             provenance_events: Some(run),
@@ -6704,10 +6808,16 @@ mod tests {
             .expect("the request reached the stub")
             .to_ascii_lowercase();
         assert!(seen.contains("\r\nx-client-name: jan-agent\r\n"), "{seen}");
-        assert!(seen.contains("\r\nx-client-request-id: jan-sess-9\r\n"), "{seen}");
+        assert!(
+            seen.contains("\r\nx-client-request-id: jan-sess-9\r\n"),
+            "{seen}"
+        );
         assert!(seen.contains("\r\nx-session-id: sess-9\r\n"), "{seen}");
         assert_eq!(seen.matches("\r\nauthorization: ").count(), 1, "{seen}");
-        assert!(seen.contains("\r\nauthorization: bearer real-key\r\n"), "{seen}");
+        assert!(
+            seen.contains("\r\nauthorization: bearer real-key\r\n"),
+            "{seen}"
+        );
         assert!(
             !seen.contains("\r\nuser-agent:"),
             "a library build sets no User-Agent; only the jan binary does: {seen}"
@@ -6801,7 +6911,10 @@ mod tests {
                 crate::core::agent::context::TODO_UPKEEP_PROMPT_ADDENDUM
             ))
         );
-        assert_eq!(turn_addendum(RunMode::Normal, false, false, &staged).await, None);
+        assert_eq!(
+            turn_addendum(RunMode::Normal, false, false, &staged).await,
+            None
+        );
     }
 
     #[tokio::test]
@@ -6823,9 +6936,15 @@ mod tests {
     fn scratch_root_is_session_keyed_and_never_lands_in_the_project() {
         let root = unique_project_root();
         // Under the project's own cache folder, whose slug is its store's.
-        let store = tauri_plugin_agent_tools::workspace::project_store_in(std::path::Path::new("/h"), &root);
+        let store = tauri_plugin_agent_tools::workspace::project_store_in(
+            std::path::Path::new("/h"),
+            &root,
+        );
         let cache = crate::core::agent::project::jan_cache_root().join(store.file_name().unwrap());
-        assert_eq!(scratch_root_for(Some("sess-1"), &root), cache.join("scratch/sess-1"));
+        assert_eq!(
+            scratch_root_for(Some("sess-1"), &root),
+            cache.join("scratch/sess-1")
+        );
         // Two sessions never share one scratch.
         assert_ne!(
             scratch_root_for(Some("sess-1"), &root),
@@ -6854,14 +6973,24 @@ mod tests {
         let cache = crate::core::agent::project::project_cache_dir(&root);
         assert_eq!(pkg_cache_for(false, false, &root).await.unwrap(), None);
         assert!(!cache.join("pkg").exists());
-        let reader = pkg_cache_for(false, true, &root).await.unwrap().expect("read-only");
+        let reader = pkg_cache_for(false, true, &root)
+            .await
+            .unwrap()
+            .expect("read-only");
         assert_eq!(reader.root, cache.join("pkg"));
-        let pkg = pkg_cache_for(true, false, &root).await.unwrap().expect("sandboxed");
+        let pkg = pkg_cache_for(true, false, &root)
+            .await
+            .unwrap()
+            .expect("sandboxed");
         assert_eq!(pkg.root, cache.join("pkg"));
         assert!(pkg.root.join("cargo").is_dir());
         assert_ne!(
             pkg.root,
-            pkg_cache_for(true, false, &unique_project_root()).await.unwrap().unwrap().root,
+            pkg_cache_for(true, false, &unique_project_root())
+                .await
+                .unwrap()
+                .unwrap()
+                .root,
             "two projects never share a package cache"
         );
     }
@@ -7350,7 +7479,11 @@ mod tests {
         let report = reports[1].as_ref().expect("the finish carries its report");
         assert_eq!(report.summary, "CONDENSED");
         assert_eq!(report.model.as_deref(), Some("m"));
-        assert!(report.input_tokens > 500, "the folded span: {}", report.input_tokens);
+        assert!(
+            report.input_tokens > 500,
+            "the folded span: {}",
+            report.input_tokens
+        );
     }
 
     /// The other half of the contract: under the trigger nothing is compacted
@@ -7557,8 +7690,12 @@ mod tests {
         let mut seen = Vec::new();
         while let Ok(ev) = rx.try_recv() {
             match ev {
-                StreamEvent::ToolResult { id, content, .. } => seen.push(format!("result {id} {content}")),
-                StreamEvent::ToolDetails { id, details } => seen.push(format!("details {id} {details}")),
+                StreamEvent::ToolResult { id, content, .. } => {
+                    seen.push(format!("result {id} {content}"))
+                }
+                StreamEvent::ToolDetails { id, details } => {
+                    seen.push(format!("details {id} {details}"))
+                }
                 _ => {}
             }
         }
@@ -7618,8 +7755,7 @@ mod tests {
         .expect("the run continues from clean history");
 
         assert_eq!(
-            completion["choices"][0]["message"]["content"],
-            "done",
+            completion["choices"][0]["message"]["content"], "done",
             "the user gets an answer, not a wedged run"
         );
         assert!(
@@ -7668,10 +7804,8 @@ mod tests {
                     for tc in m["tool_calls"].as_array().into_iter().flatten() {
                         if let Some(args) = tc["function"]["arguments"].as_str() {
                             let decoded = serde_json::from_str::<serde_json::Value>(args);
-                            let plain_object = decoded
-                                .as_ref()
-                                .map(|v| v.is_object())
-                                .unwrap_or(false);
+                            let plain_object =
+                                decoded.as_ref().map(|v| v.is_object()).unwrap_or(false);
                             if !args.trim().is_empty() && !plain_object {
                                 return Err("HTTP 422: invalid tool call arguments".to_string());
                             }
@@ -8676,7 +8810,9 @@ mod tests {
                 .as_str()
                 .is_some_and(|c| c.starts_with("You condense part of an AI agent"));
             if fallback {
-                return Ok(final_answer("## Progress\nFALLBACK\n## Current step\na\n## Next actions\nb"));
+                return Ok(final_answer(
+                    "## Progress\nFALLBACK\n## Current step\na\n## Next actions\nb",
+                ));
             }
             if last.contains("[Compaction request from the harness]") {
                 self.side.lock().unwrap().push(request.clone());
@@ -8698,7 +8834,10 @@ mod tests {
     struct BigResultTool(usize);
     #[async_trait]
     impl ToolInvoker for BigResultTool {
-        async fn invoke(&self, tool_calls: &[serde_json::Value]) -> Result<Vec<ToolOutcome>, String> {
+        async fn invoke(
+            &self,
+            tool_calls: &[serde_json::Value],
+        ) -> Result<Vec<ToolOutcome>, String> {
             Ok(tool_calls
                 .iter()
                 .map(|tc| {
@@ -8724,7 +8863,9 @@ mod tests {
         })
     }
 
-    fn published_histories(rx: &mut mpsc::UnboundedReceiver<StreamEvent>) -> Vec<Vec<serde_json::Value>> {
+    fn published_histories(
+        rx: &mut mpsc::UnboundedReceiver<StreamEvent>,
+    ) -> Vec<Vec<serde_json::Value>> {
         std::iter::from_fn(|| rx.try_recv().ok())
             .filter_map(|ev| match ev {
                 StreamEvent::MessagesUpdated { messages } => Some(messages),
@@ -8786,7 +8927,11 @@ mod tests {
             crate::core::agent::reminder::is_reminder_only(&last["content"]),
             "the instruction is a harness notice, not a user turn"
         );
-        assert_ne!(messages[messages.len() - 2]["role"], "user", "no two user messages in a row");
+        assert_ne!(
+            messages[messages.len() - 2]["role"],
+            "user",
+            "no two user messages in a row"
+        );
         // The held-back request is never sent: it is what got compacted.
         let instruction = format!(
             "\n\n{}",
@@ -8800,22 +8945,32 @@ mod tests {
         let last_text = last["content"].as_str().unwrap();
         match last_text.strip_suffix(&instruction) {
             // Folded into the volatile tail the turn was about to send.
-            Some(tail) => *held_back.last_mut().unwrap() = json!({ "role": "user", "content": tail }),
+            Some(tail) => {
+                *held_back.last_mut().unwrap() = json!({ "role": "user", "content": tail })
+            }
             // A message of its own after a tool result, which it may not join.
             None => {
                 held_back.pop();
             }
         }
         assert!(
-            turns.iter().all(|t| t["messages"].as_array().unwrap()[..] != held_back[..]),
+            turns
+                .iter()
+                .all(|t| t["messages"].as_array().unwrap()[..] != held_back[..]),
             "the over-trigger request was sent anyway"
         );
         let trigger = small_window().unwrap().trigger_tokens();
         for request in turns.iter() {
             let estimate = crate::core::agent::compaction::estimate_request_tokens(request);
-            assert!(estimate <= trigger, "a request re-overflowed: {estimate} > {trigger}");
+            assert!(
+                estimate <= trigger,
+                "a request re-overflowed: {estimate} > {trigger}"
+            );
             let body = serde_json::to_string(request).unwrap();
-            assert!(!body.contains("[Compaction request from the harness]"), "the instruction leaked");
+            assert!(
+                !body.contains("[Compaction request from the harness]"),
+                "the instruction leaked"
+            );
         }
         assert!(
             side.len() <= 3,
@@ -8828,16 +8983,28 @@ mod tests {
             .find(|m| crate::core::agent::continuation::is_state(m))
             .expect("the request after compaction carries the state");
         assert!(state["content"].as_str().unwrap().contains("the task"));
-        assert!(state["content"].as_str().unwrap().contains("## Next actions\nfix it"));
+        assert!(state["content"]
+            .as_str()
+            .unwrap()
+            .contains("## Next actions\nfix it"));
         // The tail opens on the newest complete call before the last result.
-        let after: Vec<&serde_json::Value> =
-            last.iter().skip_while(|m| !crate::core::agent::continuation::is_state(m)).skip(1).collect();
-        assert_eq!(after[0]["role"], "assistant", "the tail opens on a call: {after:?}");
+        let after: Vec<&serde_json::Value> = last
+            .iter()
+            .skip_while(|m| !crate::core::agent::continuation::is_state(m))
+            .skip(1)
+            .collect();
+        assert_eq!(
+            after[0]["role"], "assistant",
+            "the tail opens on a call: {after:?}"
+        );
         assert!(after[0].get("tool_calls").is_some());
 
         for history in published_histories(&mut rx) {
             let body = serde_json::to_string(&history).unwrap();
-            assert!(!body.contains("[Compaction request from the harness]"), "published the instruction");
+            assert!(
+                !body.contains("[Compaction request from the harness]"),
+                "published the instruction"
+            );
         }
     }
 
@@ -8850,10 +9017,19 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let mut args = crate::core::agent::subagent::tests::max_par_args(root.path());
         let bg = Arc::new(crate::core::agent::subagent::BackgroundSubagents::default());
-        bg.roster_add("explore", "sub-explore-1", "map the repo", false, Some("blackboard/explore.md".into()));
+        bg.roster_add(
+            "explore",
+            "sub-explore-1",
+            "map the repo",
+            false,
+            Some("blackboard/explore.md".into()),
+        );
         args.subagent_bg = Some(bg);
         let shells = Arc::new(crate::core::agent::bg_shell::BackgroundShells::default());
-        shells.start(tauri_plugin_agent_tools::tools::ShellBackgrounded { id: 7, timeout_secs: 30 });
+        shells.start(tauri_plugin_agent_tools::tools::ShellBackgrounded {
+            id: 7,
+            timeout_secs: 30,
+        });
         args.bg_shells = Some(shells);
         let todo = crate::core::agent::todo::new_registry();
         todo.lock()
@@ -8890,7 +9066,10 @@ mod tests {
         // Normal mode and no goal write neither section.
         let quiet =
             between_turn_harness(&args, crate::core::agent::plan::RunMode::Normal, false).await;
-        assert!(quiet.sections.iter().all(|(h, _)| h != "Mode" && h != "Goal"));
+        assert!(quiet
+            .sections
+            .iter()
+            .all(|(h, _)| h != "Mode" && h != "Goal"));
     }
 
     /// A between-turn compaction sizes its tail like a run's: by tokens, from
@@ -8910,7 +9089,10 @@ mod tests {
         };
         let messages = vec![json!({ "role": "user", "content": "hi" })];
         let (sizing, keep) = between_turn_sizing(Some(budget), &messages);
-        assert_eq!((sizing.window, sizing.trigger), (200_000, budget.trigger_tokens()));
+        assert_eq!(
+            (sizing.window, sizing.trigger),
+            (200_000, budget.trigger_tokens())
+        );
         assert_eq!(keep, tail_tokens(budget.trigger_tokens()));
         let default_trigger = trigger_tokens(32_000, DEFAULT_COMPACTION_RATIO, None);
         let (sizing, keep) = between_turn_sizing(None, &messages);
@@ -8968,15 +9150,23 @@ mod tests {
         let mut compacted = false;
         for request in turns.iter() {
             let messages = request["messages"].as_array().unwrap();
-            let Some(state) = messages.iter().find(|m| crate::core::agent::continuation::is_state(m))
+            let Some(state) = messages
+                .iter()
+                .find(|m| crate::core::agent::continuation::is_state(m))
             else {
                 continue;
             };
             compacted = true;
             let estimate = crate::core::agent::compaction::estimate_request_tokens(request);
-            assert!(estimate <= trigger, "a compacted request is over the trigger: {estimate} > {trigger}");
+            assert!(
+                estimate <= trigger,
+                "a compacted request is over the trigger: {estimate} > {trigger}"
+            );
             let text = state["content"].as_str().unwrap();
-            assert!(text.contains("TASK-HEAD") && text.contains("TASK-TAIL"), "the task's ends are kept");
+            assert!(
+                text.contains("TASK-HEAD") && text.contains("TASK-TAIL"),
+                "the task's ends are kept"
+            );
             assert!(text.contains("clipped to fit the context budget"));
         }
         assert!(compacted, "the run compacted");
@@ -9046,7 +9236,11 @@ mod tests {
         .expect("run completes");
         let compactions = model.0.side.lock().unwrap().len() as u64;
         assert!(compactions > 0, "the preflight took the cached path");
-        assert_eq!(budget.spent(), 777 * compactions, "each side request is charged");
+        assert_eq!(
+            budget.spent(),
+            777 * compactions,
+            "each side request is charged"
+        );
     }
 
     /// (#7) On a turn whose request forces a tool (the eager todo plan), the
@@ -9059,7 +9253,8 @@ mod tests {
         let (tx, _rx) = mpsc::unbounded_channel();
         let mut history = Vec::new();
         for i in 0..12 {
-            history.push(json!({ "role": "user", "content": format!("q{i} {}", "x".repeat(12_000)) }));
+            history
+                .push(json!({ "role": "user", "content": format!("q{i} {}", "x".repeat(12_000)) }));
             history.push(json!({ "role": "assistant", "content": format!("a{i}") }));
         }
         history.push(json!({ "role": "user", "content": "now plan it" }));
@@ -9100,7 +9295,10 @@ mod tests {
                 .any(crate::core::agent::continuation::is_state),
             "the first turn compacted"
         );
-        assert!(side.is_empty(), "no side request under a forced tool choice");
+        assert!(
+            side.is_empty(),
+            "no side request under a forced tool choice"
+        );
     }
 
     /// (c) A child's task -- phase handoff included -- and its parent's
@@ -9113,9 +9311,11 @@ mod tests {
         let mut transcript =
             Transcript::from_history(vec![json!({ "role": "user", "content": task })]);
         let push_round = |t: &mut Transcript, i: usize| {
-            t.record_message(json!({ "role": "assistant", "content": serde_json::Value::Null,
+            t.record_message(
+                json!({ "role": "assistant", "content": serde_json::Value::Null,
                 "tool_calls": [{ "id": format!("c{i}"), "type": "function",
-                    "function": { "name": "read", "arguments": "{\"path\":\"a\"}" } }] }));
+                    "function": { "name": "read", "arguments": "{\"path\":\"a\"}" } }] }),
+            );
             t.record_message(json!({ "role": "tool", "tool_call_id": format!("c{i}"),
                 "content": "x".repeat(1_500) }));
         };
@@ -9144,16 +9344,32 @@ mod tests {
         for i in 6..12 {
             push_round(&mut transcript, i);
         }
-        compact(&mut transcript, "m", &model, &mut budget, &tx, CompactionReason::Preflight, &scope)
-            .await
-            .expect("first compaction");
+        compact(
+            &mut transcript,
+            "m",
+            &model,
+            &mut budget,
+            &tx,
+            CompactionReason::Preflight,
+            &scope,
+        )
+        .await
+        .expect("first compaction");
         transcript.record_message(json!({ "role": "user", "content": steer_two }));
         for i in 12..18 {
             push_round(&mut transcript, i);
         }
-        compact(&mut transcript, "m", &model, &mut budget, &tx, CompactionReason::Preflight, &scope)
-            .await
-            .expect("second compaction");
+        compact(
+            &mut transcript,
+            "m",
+            &model,
+            &mut budget,
+            &tx,
+            CompactionReason::Preflight,
+            &scope,
+        )
+        .await
+        .expect("second compaction");
 
         let projected = project(&transcript, None, true);
         let states: Vec<&serde_json::Value> = projected
@@ -9163,7 +9379,10 @@ mod tests {
         assert_eq!(states.len(), 1, "one state stands for everything compacted");
         let back = crate::core::agent::continuation::parse(states[0]).unwrap();
         assert_eq!(back.task.as_deref(), Some(task));
-        assert_eq!(back.user_messages, vec![steer_one.to_string(), steer_two.to_string()]);
+        assert_eq!(
+            back.user_messages,
+            vec![steer_one.to_string(), steer_two.to_string()]
+        );
         assert!(back.model_sections.unwrap().contains("second"));
     }
 
@@ -9176,9 +9395,18 @@ mod tests {
             phases: vec![TodoPhase {
                 name: "Ship".into(),
                 tasks: vec![
-                    TodoItem { content: "write the ledger".into(), status: TodoStatus::Completed },
-                    TodoItem { content: "wire the preflight".into(), status: TodoStatus::InProgress },
-                    TodoItem { content: "old idea".into(), status: TodoStatus::Abandoned },
+                    TodoItem {
+                        content: "write the ledger".into(),
+                        status: TodoStatus::Completed,
+                    },
+                    TodoItem {
+                        content: "wire the preflight".into(),
+                        status: TodoStatus::InProgress,
+                    },
+                    TodoItem {
+                        content: "old idea".into(),
+                        status: TodoStatus::Abandoned,
+                    },
                 ],
             }],
         }));
@@ -9214,8 +9442,13 @@ mod tests {
         .unwrap();
         let projected = project(&transcript, None, true);
         let text = projected[0]["content"].as_str().unwrap();
-        assert!(text.contains("## Todo list (4 lines)\nPhase: Ship\n- [completed] write the ledger\n\
-                               - [in_progress] wire the preflight\n- [abandoned] old idea"), "{text}");
+        assert!(
+            text.contains(
+                "## Todo list (4 lines)\nPhase: Ship\n- [completed] write the ledger\n\
+                               - [in_progress] wire the preflight\n- [abandoned] old idea"
+            ),
+            "{text}"
+        );
     }
 
     /// (h) Resume: the published history reloads into the same projection,
@@ -9260,7 +9493,9 @@ mod tests {
         assert!(crate::core::agent::continuation::is_state(&published[1]));
         let resumed = Transcript::from_history(published.clone());
         assert_eq!(project(&resumed, None, true), published);
-        assert!(crate::core::agent::reminder::is_reminder_only(&published[1]["content"]));
+        assert!(crate::core::agent::reminder::is_reminder_only(
+            &published[1]["content"]
+        ));
     }
 
     /// A compaction is a paid request and has to reach the run's budget. It is
@@ -9843,15 +10078,19 @@ mod tests {
                 let body = serde_json::to_string(request).unwrap();
                 let reasoning = body.contains("reasoning_content");
                 let reject = || {
-                    Err("Upstream returned HTTP 400: property 'reasoning_content' is unsupported"
-                        .to_string())
+                    Err(
+                        "Upstream returned HTTP 400: property 'reasoning_content' is unsupported"
+                            .to_string(),
+                    )
                 };
                 if body.contains("[Compaction request from the harness]") {
                     self.side.lock().unwrap().push(request.clone());
                     if reasoning {
                         return reject();
                     }
-                    return Ok(final_answer("## Progress\np\n## Current step\na\n## Next actions\nb"));
+                    return Ok(final_answer(
+                        "## Progress\np\n## Current step\na\n## Next actions\nb",
+                    ));
                 }
                 self.turns.lock().unwrap().push(request.clone());
                 if reasoning {
@@ -9872,7 +10111,9 @@ mod tests {
                 "reasoning_content": format!("thought {i}") }));
             history.push(json!({ "role": "user", "content": format!("go on {i}") }));
         }
-        history.push(json!({ "role": "assistant", "content": "hey", "reasoning_content": "thinking" }));
+        history.push(
+            json!({ "role": "assistant", "content": "hey", "reasoning_content": "thinking" }),
+        );
         history.push(json!({ "role": "user", "content": "again" }));
         let (tx, _rx) = mpsc::unbounded_channel();
         let mut budget = SessionBudget::new(None);
@@ -9897,11 +10138,21 @@ mod tests {
         .await
         .expect("the run completes");
         assert_eq!(result["choices"][0]["message"]["content"], "done");
-        assert_eq!(model.side.lock().unwrap().len(), 2, "the side request was rejected, then retried");
-        assert_eq!(*model.rejected_turns.lock().unwrap(), 0, "the next request was rejected again");
+        assert_eq!(
+            model.side.lock().unwrap().len(),
+            2,
+            "the side request was rejected, then retried"
+        );
+        assert_eq!(
+            *model.rejected_turns.lock().unwrap(),
+            0,
+            "the next request was rejected again"
+        );
         let turns = model.turns.lock().unwrap();
         assert_eq!(turns.len(), 1);
-        assert!(!serde_json::to_string(&turns[0]).unwrap().contains("reasoning_content"));
+        assert!(!serde_json::to_string(&turns[0])
+            .unwrap()
+            .contains("reasoning_content"));
     }
 
     /// A run that never recovers from overflow still has to hand its compacted
@@ -10452,18 +10703,22 @@ mod tests {
         let root = std::env::temp_dir().join(format!(
             "jan_loop_plugin_skill_{}_{}",
             std::process::id(),
-            std::time::SystemTime::UNIX_EPOCH.elapsed().unwrap().as_nanos()
+            std::time::SystemTime::UNIX_EPOCH
+                .elapsed()
+                .unwrap()
+                .as_nanos()
         ));
         std::fs::create_dir_all(&root).unwrap();
         let dir = crate::core::agent::skills::plugins_dir(&root).join("rel/skills/prepare");
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("SKILL.md"), "---\ndescription: prep\n---\nplugin body\n")
-            .unwrap();
+        std::fs::write(
+            dir.join("SKILL.md"),
+            "---\ndescription: prep\n---\nplugin body\n",
+        )
+        .unwrap();
         let (tx, _rx) = mpsc::unbounded_channel();
         let invoker = build_prompting_invoker(root.clone(), tx, PermissionRegistry::default());
-        let call = |id: &str, name: &str, args: &str| {
-            json!({"id": id, "type": "function", "function": {"name": name, "arguments": args}})
-        };
+        let call = |id: &str, name: &str, args: &str| json!({"id": id, "type": "function", "function": {"name": name, "arguments": args}});
         let out = invoker
             .invoke(&[
                 call("l", "skill_list", "{}"),
@@ -10471,7 +10726,11 @@ mod tests {
             ])
             .await
             .unwrap();
-        assert!(out[0].content.contains("rel:prepare — prep"), "{}", out[0].content);
+        assert!(
+            out[0].content.contains("rel:prepare — prep"),
+            "{}",
+            out[0].content
+        );
         assert_eq!(out[1].content, "plugin body");
         // Through the non-concurrent context too (the one writes use).
         let (text, _) = tauri_plugin_agent_tools::tools::handlers::execute_builtin(
@@ -10671,15 +10930,39 @@ mod tests {
             r#"{"op":"delete","name":"fact"}"#,
             r#"{"op":"move","name":"fact","to":"moved"}"#,
         ] {
-            let out = invoker.invoke(&[hooked_tool_call("memory", args)]).await.unwrap();
-            assert!(out[0].content.contains(PLAN_MODE_UNAVAILABLE), "{args}: {}", out[0].content);
+            let out = invoker
+                .invoke(&[hooked_tool_call("memory", args)])
+                .await
+                .unwrap();
+            assert!(
+                out[0].content.contains(PLAN_MODE_UNAVAILABLE),
+                "{args}: {}",
+                out[0].content
+            );
         }
-        assert_eq!(std::fs::read_to_string(&note).unwrap(), "A fact", "nothing changed");
+        assert_eq!(
+            std::fs::read_to_string(&note).unwrap(),
+            "A fact",
+            "nothing changed"
+        );
         assert!(!invoker.store_root.join("memory").join("new.md").exists());
-        let view = invoker.invoke(&[hooked_tool_call("memory", r#"{"op":"view","name":"fact"}"#)]).await.unwrap();
+        let view = invoker
+            .invoke(&[hooked_tool_call("memory", r#"{"op":"view","name":"fact"}"#)])
+            .await
+            .unwrap();
         assert_eq!(view[0].content, "A fact");
-        let search = invoker.invoke(&[hooked_tool_call("memory", r#"{"op":"search","query":"fact"}"#)]).await.unwrap();
-        assert!(search[0].content.contains("`fact`"), "{}", search[0].content);
+        let search = invoker
+            .invoke(&[hooked_tool_call(
+                "memory",
+                r#"{"op":"search","query":"fact"}"#,
+            )])
+            .await
+            .unwrap();
+        assert!(
+            search[0].content.contains("`fact`"),
+            "{}",
+            search[0].content
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -10783,10 +11066,7 @@ mod tests {
         // The call goes on to the empty MCP registry and fails there, which is
         // the point: the hook did not stop it.
         let _ = invoker
-            .invoke(&[hooked_tool_call(
-                "mcp__srv__doit",
-                r#"{"path":"a.rs"}"#,
-            )])
+            .invoke(&[hooked_tool_call("mcp__srv__doit", r#"{"path":"a.rs"}"#)])
             .await;
         let written: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(&seen).expect("hook ran")).unwrap();
@@ -10904,13 +11184,15 @@ mod tests {
         crate::core::agent::host_tools::HostToolSet::declare(
             tools
                 .iter()
-                .map(|(n, capability)| crate::core::agent::host_tools::HostToolDecl {
-                    name: n.to_string(),
-                    description: String::new(),
-                    parameters: None,
-                    capability: *capability,
-                    unknown: Default::default(),
-                })
+                .map(
+                    |(n, capability)| crate::core::agent::host_tools::HostToolDecl {
+                        name: n.to_string(),
+                        description: String::new(),
+                        parameters: None,
+                        capability: *capability,
+                        unknown: Default::default(),
+                    },
+                )
                 .collect(),
         )
         .expect("the test names are valid")
@@ -11078,7 +11360,11 @@ mod tests {
             .invoke(&[hooked_tool_call("host__arm", "{}")])
             .await
             .unwrap();
-        assert!(out[0].content.contains("plan_mode_read_only"), "{}", out[0].content);
+        assert!(
+            out[0].content.contains("plan_mode_read_only"),
+            "{}",
+            out[0].content
+        );
         drop(invoker);
         let (asked, prompted) = host.await.expect("the stub host ran");
         assert_eq!(asked, ["camera"]);
@@ -11166,9 +11452,13 @@ mod tests {
                     run_id,
                     ..
                 }) => {
-                    crate::core::agent::host_tools::respond(&registry, &request_id, Ok(host_ok("seen")))
-                        .await
-                        .expect("pending in the shared registry");
+                    crate::core::agent::host_tools::respond(
+                        &registry,
+                        &request_id,
+                        Ok(host_ok("seen")),
+                    )
+                    .await
+                    .expect("pending in the shared registry");
                     (tool_name, run_id)
                 }
                 other => panic!("expected a tool_request, got {other:?}"),
@@ -11257,7 +11547,10 @@ mod tests {
         );
         // A valid call still goes through, so the refusal above was the schema.
         let out = invoker
-            .invoke(&[hooked_tool_call("host__move_arm", r#"{"joints":[1,2,3,4,5,6]}"#)])
+            .invoke(&[hooked_tool_call(
+                "host__move_arm",
+                r#"{"joints":[1,2,3,4,5,6]}"#,
+            )])
             .await
             .unwrap();
         assert_eq!(out[0].content, "done");
@@ -11278,7 +11571,10 @@ mod tests {
         assert!(wire.starts_with("host__yam_move_ee_ik_"), "{wire}");
         let (invoker, events) = host_invoker(root.clone(), set);
         let host = answering_host(&invoker, events, PermissionDecision::AllowOnce);
-        let out = invoker.invoke(&[hooked_tool_call(&wire, "{}")]).await.unwrap();
+        let out = invoker
+            .invoke(&[hooked_tool_call(&wire, "{}")])
+            .await
+            .unwrap();
         assert_eq!(out[0].content, "done");
         drop(invoker);
         let (asked, _) = host.await.expect("the stub host ran");
@@ -11346,10 +11642,7 @@ mod tests {
         );
 
         let out = invoker
-            .invoke(&[hooked_tool_call(
-                "host__observe",
-                r#"{"camera":"front"}"#,
-            )])
+            .invoke(&[hooked_tool_call("host__observe", r#"{"camera":"front"}"#)])
             .await
             .unwrap();
 
@@ -11684,8 +11977,14 @@ mod tests {
             .prefix
         };
         let with_base = build(Some("be helpful"));
-        assert!(with_base.starts_with("be helpful\n\n# Session Start"), "{with_base}");
-        assert!(with_base.contains("Session start date: 2026-09-30"), "{with_base}");
+        assert!(
+            with_base.starts_with("be helpful\n\n# Session Start"),
+            "{with_base}"
+        );
+        assert!(
+            with_base.contains("Session start date: 2026-09-30"),
+            "{with_base}"
+        );
         let alone = build(None);
         assert!(alone.starts_with("# Session Start"), "{alone}");
     }
@@ -12738,18 +13037,25 @@ mod tests {
             id: 1,
             timeout_secs: 600,
         });
-        invoker.hook_notices_queue.lock().unwrap().push(BackgroundNotice {
-            headline: None,
-            text: "hook said so".to_string(),
-            message: None,
-        });
+        invoker
+            .hook_notices_queue
+            .lock()
+            .unwrap()
+            .push(BackgroundNotice {
+                headline: None,
+                text: "hook said so".to_string(),
+                message: None,
+            });
         assert!(invoker.background_pending(), "the hook answer is owed");
         let waited = tokio::time::timeout(
             std::time::Duration::from_secs(2),
             invoker.await_background(),
         )
         .await;
-        assert!(waited.is_ok(), "the park must not wait on the running command");
+        assert!(
+            waited.is_ok(),
+            "the park must not wait on the running command"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -12832,7 +13138,10 @@ mod tests {
                 }
             }
         });
-        let out = invoker.invoke(&[escalated_shell_call(&marker)]).await.unwrap();
+        let out = invoker
+            .invoke(&[escalated_shell_call(&marker)])
+            .await
+            .unwrap();
         let (kind, always, justification, command) = responder.await.unwrap();
         assert_eq!(kind, "escalate");
         assert!(!always, "an escalation is never remembered");
@@ -12876,7 +13185,9 @@ mod tests {
         let responder = tokio::spawn(async move {
             loop {
                 match rx.recv().await {
-                    Some(StreamEvent::PermissionRequest { request_id, path, .. }) => {
+                    Some(StreamEvent::PermissionRequest {
+                        request_id, path, ..
+                    }) => {
                         if let Some(tx) = registry.lock().await.remove(&request_id) {
                             let _ = tx.send(PermissionDecision::AllowOnce);
                         }
@@ -12905,14 +13216,21 @@ mod tests {
         let sub = std::fs::canonicalize(root.join("sub")).unwrap();
         let (invoker, cwd, responder) = held_cwd_escalation(&root, sub.clone());
         let escalated = json!({ "command": "pwd -P", "escalate": true, "justification": "x" });
-        let out = invoker.invoke(&[shell_call("esc", escalated)]).await.unwrap();
+        let out = invoker
+            .invoke(&[shell_call("esc", escalated)])
+            .await
+            .unwrap();
         assert_eq!(responder.await.unwrap(), Some(sub.display().to_string()));
         assert!(
             out[0].content.starts_with(&sub.display().to_string()),
             "ran in the held directory: {}",
             out[0].content
         );
-        assert_eq!(*cwd.lock().unwrap(), Some(sub), "a plain command moves nothing");
+        assert_eq!(
+            *cwd.lock().unwrap(),
+            Some(sub),
+            "a plain command moves nothing"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -12933,9 +13251,16 @@ mod tests {
         let (invoker, cwd, responder) = held_cwd_escalation(&root, sub);
         let command = format!("cd '{}'", other.display());
         let escalated = json!({ "command": command, "escalate": true, "justification": "x" });
-        let out = invoker.invoke(&[shell_call("esc", escalated)]).await.unwrap();
+        let out = invoker
+            .invoke(&[shell_call("esc", escalated)])
+            .await
+            .unwrap();
         responder.await.unwrap();
-        assert!(out[0].content.contains("shell cwd is now"), "{}", out[0].content);
+        assert!(
+            out[0].content.contains("shell cwd is now"),
+            "{}",
+            out[0].content
+        );
         assert_eq!(*cwd.lock().unwrap(), Some(other));
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -12966,14 +13291,27 @@ mod tests {
         invoker.auto_approve = true;
         let command = format!("cd '{}'", host.display());
         let escalated = json!({ "command": command, "escalate": true, "justification": "x" });
-        let out = invoker.invoke(&[shell_call("esc", escalated)]).await.unwrap();
+        let out = invoker
+            .invoke(&[shell_call("esc", escalated)])
+            .await
+            .unwrap();
         responder.await.unwrap();
-        assert!(out[0].content.contains("shell cwd is now"), "{}", out[0].content);
+        assert!(
+            out[0].content.contains("shell cwd is now"),
+            "{}",
+            out[0].content
+        );
         assert_eq!(*cwd.lock().unwrap(), Some(host.clone()));
         let confined = json!({ "command": "touch marker" });
-        let out = invoker.invoke(&[shell_call("next", confined)]).await.unwrap();
+        let out = invoker
+            .invoke(&[shell_call("next", confined)])
+            .await
+            .unwrap();
         assert!(out[0].content.contains("was NOT run"), "{}", out[0].content);
-        assert!(!root.join("marker").exists(), "fell back to the project root");
+        assert!(
+            !root.join("marker").exists(),
+            "fell back to the project root"
+        );
         assert!(!host.join("marker").exists(), "ran on the host");
         assert_eq!(*cwd.lock().unwrap(), None, "the shell is back in the root");
         let _ = std::fs::remove_dir_all(&host);
@@ -12991,11 +13329,18 @@ mod tests {
         let root = unique_project_root();
         let gone = std::fs::canonicalize(&root).unwrap().join("gone");
         let (invoker, cwd, responder) = held_cwd_escalation(&root, gone);
-        let escalated = json!({ "command": "touch marker", "escalate": true, "justification": "x" });
-        let out = invoker.invoke(&[shell_call("esc", escalated)]).await.unwrap();
+        let escalated =
+            json!({ "command": "touch marker", "escalate": true, "justification": "x" });
+        let out = invoker
+            .invoke(&[shell_call("esc", escalated)])
+            .await
+            .unwrap();
         responder.await.unwrap();
         assert!(out[0].content.contains("was NOT run"), "{}", out[0].content);
-        assert!(!root.join("marker").exists(), "fell back to the project root");
+        assert!(
+            !root.join("marker").exists(),
+            "fell back to the project root"
+        );
         assert_eq!(*cwd.lock().unwrap(), None, "the shell is back in the root");
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -13016,12 +13361,23 @@ mod tests {
         std::fs::remove_dir(&sub).unwrap();
         std::os::unix::fs::symlink("elsewhere", &sub).unwrap();
         let (invoker, cwd, responder) = held_cwd_escalation(&root, sub);
-        let escalated = json!({ "command": "touch marker", "escalate": true, "justification": "x" });
-        let out = invoker.invoke(&[shell_call("esc", escalated)]).await.unwrap();
+        let escalated =
+            json!({ "command": "touch marker", "escalate": true, "justification": "x" });
+        let out = invoker
+            .invoke(&[shell_call("esc", escalated)])
+            .await
+            .unwrap();
         assert!(out[0].content.contains("was not run"), "{}", out[0].content);
-        assert!(out[0].content.contains("back in the project root"), "{}", out[0].content);
+        assert!(
+            out[0].content.contains("back in the project root"),
+            "{}",
+            out[0].content
+        );
         assert!(!root.join("elsewhere/marker").exists(), "followed the link");
-        assert!(!root.join("marker").exists(), "fell back to the project root");
+        assert!(
+            !root.join("marker").exists(),
+            "fell back to the project root"
+        );
         assert_eq!(*cwd.lock().unwrap(), None, "the shell is back in the root");
         responder.abort();
         let _ = std::fs::remove_dir_all(&root);
@@ -13042,10 +13398,20 @@ mod tests {
         let mut invoker = build_prompting_invoker(root.clone(), tx, registry);
         invoker.hidden_root = Some(jan);
         let deep = format!("cat {}", "a/".repeat(70_000));
-        let out = invoker.invoke(&[shell_call("c", json!({ "command": deep }))]).await.unwrap();
+        let out = invoker
+            .invoke(&[shell_call("c", json!({ "command": deep }))])
+            .await
+            .unwrap();
         let text = &out[0].content;
-        assert!(text.contains(TOO_COMPLEX_REFUSED), "{}", &text[..text.len().min(300)]);
-        assert!(!text.contains(HIDDEN_PATH_REFUSED), "not refused as naming the home");
+        assert!(
+            text.contains(TOO_COMPLEX_REFUSED),
+            "{}",
+            &text[..text.len().min(300)]
+        );
+        assert!(
+            !text.contains(HIDDEN_PATH_REFUSED),
+            "not refused as naming the home"
+        );
         assert_eq!(
             crate::core::agent::otel::refusal_of(text),
             Some(crate::core::agent::otel::Refusal::Config)
@@ -13072,10 +13438,16 @@ mod tests {
         let (mut invoker, cwd, responder) = held_cwd_escalation(&project, home.clone());
         invoker.hidden_root = Some(jan);
         let escalated = json!({ "command": "/bin/true", "escalate": true, "justification": "x" });
-        let out = invoker.invoke(&[shell_call("esc", escalated)]).await.unwrap();
+        let out = invoker
+            .invoke(&[shell_call("esc", escalated)])
+            .await
+            .unwrap();
         let text = &out[0].content;
         assert!(text.contains(HIDDEN_PATH_REFUSED), "{text}");
-        assert!(text.contains(&format!("shell cwd {} is in it", home.display())), "{text}");
+        assert!(
+            text.contains(&format!("shell cwd {} is in it", home.display())),
+            "{text}"
+        );
         assert!(text.contains("back in the project root"), "{text}");
         assert_eq!(*cwd.lock().unwrap(), None, "the shell is back in the root");
         assert!(!responder.is_finished(), "no prompt was sent");
@@ -13103,7 +13475,12 @@ mod tests {
         let responder = tokio::spawn(async move {
             loop {
                 match rx.recv().await {
-                    Some(StreamEvent::PermissionRequest { request_id, path, command, .. }) => {
+                    Some(StreamEvent::PermissionRequest {
+                        request_id,
+                        path,
+                        command,
+                        ..
+                    }) => {
                         if let Some(tx) = registry.lock().await.remove(&request_id) {
                             let _ = tx.send(PermissionDecision::Deny);
                         }
@@ -13114,7 +13491,10 @@ mod tests {
                 }
             }
         });
-        invoker.invoke(&[shell_call("plain", json!({ "command": "rm -rf build" }))]).await.unwrap();
+        invoker
+            .invoke(&[shell_call("plain", json!({ "command": "rm -rf build" }))])
+            .await
+            .unwrap();
         let (path, command) = responder.await.unwrap();
         assert_eq!(command.as_deref(), Some("rm -rf build"));
         assert_eq!(path, Some(canonical_sub.display().to_string()));
@@ -13130,7 +13510,10 @@ mod tests {
         assert!(!workspace_lines(&root, Some(&cwd)).contains("Shell cwd"));
         *cwd.lock().unwrap() = Some(root.join("sub"));
         let lines = workspace_lines(&root, Some(&cwd));
-        assert!(lines.contains(&format!("Shell cwd: {}", root.join("sub").display())), "{lines}");
+        assert!(
+            lines.contains(&format!("Shell cwd: {}", root.join("sub").display())),
+            "{lines}"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -13149,9 +13532,16 @@ mod tests {
         let responder = tokio::spawn(async move {
             respond_once(&mut rx, &registry, PermissionDecision::Deny).await;
         });
-        let out = invoker.invoke(&[escalated_shell_call(&marker)]).await.unwrap();
+        let out = invoker
+            .invoke(&[escalated_shell_call(&marker)])
+            .await
+            .unwrap();
         responder.await.unwrap();
-        assert!(out[0].content.contains("denied by user"), "{}", out[0].content);
+        assert!(
+            out[0].content.contains("denied by user"),
+            "{}",
+            out[0].content
+        );
         assert!(out[0].content.contains("--allow-escalation"));
         assert!(!marker.exists());
         let _ = std::fs::remove_dir_all(&root);
@@ -13167,11 +13557,17 @@ mod tests {
         let mut invoker = build_prompting_invoker(root.clone(), tx, PermissionRegistry::default());
         invoker.escalation = Escalation::Allow;
         invoker.auto_approve = true;
-        let out = invoker.invoke(&[escalated_shell_call(&marker)]).await.unwrap();
+        let out = invoker
+            .invoke(&[escalated_shell_call(&marker)])
+            .await
+            .unwrap();
         assert!(out[0].content.contains("[exit 0]"), "{}", out[0].content);
         assert!(marker.exists());
         while let Ok(ev) = rx.try_recv() {
-            assert!(!matches!(ev, StreamEvent::PermissionRequest { .. }), "prompted");
+            assert!(
+                !matches!(ev, StreamEvent::PermissionRequest { .. }),
+                "prompted"
+            );
         }
         let _ = std::fs::remove_file(&marker);
         let _ = std::fs::remove_dir_all(&root);
@@ -13193,7 +13589,12 @@ mod tests {
         let responder = tokio::spawn(async move {
             let mut kinds = Vec::new();
             while let Some(ev) = rx.recv().await {
-                if let StreamEvent::PermissionRequest { request_id, prompt_kind, .. } = ev {
+                if let StreamEvent::PermissionRequest {
+                    request_id,
+                    prompt_kind,
+                    ..
+                } = ev
+                {
                     kinds.push(prompt_kind);
                     if let Some(tx) = registry.lock().await.remove(&request_id) {
                         let _ = tx.send(PermissionDecision::Deny);
@@ -13202,10 +13603,17 @@ mod tests {
             }
             kinds
         });
-        let out = invoker.invoke(&[escalated_shell_call(&marker)]).await.unwrap();
+        let out = invoker
+            .invoke(&[escalated_shell_call(&marker)])
+            .await
+            .unwrap();
         drop(invoker);
         assert_eq!(responder.await.unwrap(), ["escalate"], "asked exactly once");
-        assert!(out[0].content.contains("denied by user"), "{}", out[0].content);
+        assert!(
+            out[0].content.contains("denied by user"),
+            "{}",
+            out[0].content
+        );
         assert!(!marker.exists(), "--safe was bypassed");
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -13220,12 +13628,18 @@ mod tests {
         let (tx, mut rx) = mpsc::unbounded_channel();
         let mut invoker = build_prompting_invoker(root.clone(), tx, PermissionRegistry::default());
         invoker.auto_approve = true;
-        let out = invoker.invoke(&[escalated_shell_call(&marker)]).await.unwrap();
+        let out = invoker
+            .invoke(&[escalated_shell_call(&marker)])
+            .await
+            .unwrap();
         assert!(out[0].content.starts_with("ERROR"), "{}", out[0].content);
         assert!(out[0].content.contains("was not run"));
         assert!(!marker.exists());
         while let Ok(ev) = rx.try_recv() {
-            assert!(!matches!(ev, StreamEvent::PermissionRequest { .. }), "prompted");
+            assert!(
+                !matches!(ev, StreamEvent::PermissionRequest { .. }),
+                "prompted"
+            );
         }
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -13373,7 +13787,10 @@ mod tests {
         let mut invoker = build_prompting_invoker(root.clone(), tx, registry);
         invoker.auto_approve = true;
 
-        let out = invoker.invoke(&[mcp_call("u1", "made_up_tool")]).await.unwrap();
+        let out = invoker
+            .invoke(&[mcp_call("u1", "made_up_tool")])
+            .await
+            .unwrap();
 
         assert_eq!(
             out[0].content,
@@ -13382,7 +13799,10 @@ mod tests {
         assert!(!invoker.grants.lock().unwrap().covers_mcp("made_up_tool"));
         drop(invoker);
         while let Some(ev) = rx.recv().await {
-            assert!(!matches!(ev, StreamEvent::PermissionRequest { .. }), "prompted");
+            assert!(
+                !matches!(ev, StreamEvent::PermissionRequest { .. }),
+                "prompted"
+            );
         }
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -13629,7 +14049,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         tools
             .iter()
-            .map(|t| t["function"]["name"].as_str().unwrap_or_default().to_string())
+            .map(|t| {
+                t["function"]["name"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string()
+            })
             .collect()
     }
 
@@ -13682,7 +14107,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         tools
             .iter()
-            .map(|t| t["function"]["name"].as_str().unwrap_or_default().to_string())
+            .map(|t| {
+                t["function"]["name"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string()
+            })
             .collect()
     }
 
@@ -13695,7 +14125,11 @@ mod tests {
         assert!(full.iter().any(|n| n == "read"), "{full:?}");
         assert!(!full.iter().any(|n| n.starts_with("memory")), "{full:?}");
         let asked = child_tools(Some(&["read", "memory"]), false);
-        assert_eq!(asked, vec!["read".to_string()], "allowed_tools cannot add it back");
+        assert_eq!(
+            asked,
+            vec!["read".to_string()],
+            "allowed_tools cannot add it back"
+        );
         let tidy = child_tools(None, true);
         assert!(tidy.iter().any(|n| n == "memory"), "{tidy:?}");
     }
@@ -13755,14 +14189,26 @@ mod tests {
         let sent = model.requests.lock().unwrap().clone();
         assert_eq!(sent.len(), 3);
         let text = |i: usize| serde_json::to_string(&sent[i]["messages"]).unwrap();
-        assert!(!text(0).contains("# Memory Changes"), "nothing changed yet: {}", text(0));
+        assert!(
+            !text(0).contains("# Memory Changes"),
+            "nothing changed yet: {}",
+            text(0)
+        );
         assert!(text(1).contains("# Memory Changes"), "{}", text(1));
         assert!(text(1).contains("+ build_cmd"), "{}", text(1));
         // Said once: a read-only call later does not repeat an unchanged block.
-        assert_eq!(text(2).matches("# Memory Changes").count(), 1, "{}", text(2));
+        assert_eq!(
+            text(2).matches("# Memory Changes").count(),
+            1,
+            "{}",
+            text(2)
+        );
         for request in &sent {
             let messages = request["messages"].as_array().unwrap();
-            assert_eq!(messages[0], json!({"role": "system", "content": "Stable instructions."}));
+            assert_eq!(
+                messages[0],
+                json!({"role": "system", "content": "Stable instructions."})
+            );
             let systems = messages.iter().filter(|m| m["role"] == "system").count();
             assert_eq!(systems, 1, "no second system message: {messages:?}");
         }
@@ -13800,7 +14246,10 @@ mod tests {
                     "finish_reason": "tool_calls"}]})
             };
             let chunks = [
-                call("w1", r#"{"op":"write","name":"build_cmd","title":"Build","content":"make foo"}"#),
+                call(
+                    "w1",
+                    r#"{"op":"write","name":"build_cmd","title":"Build","content":"make foo"}"#,
+                ),
                 call("v1", r#"{"op":"view","name":"build_cmd"}"#),
                 json!({"id": "s", "object": "chat.completion.chunk", "created": 1, "model": "m",
                     "choices": [{"index": 0, "delta": {"role": "assistant", "content": "done"},
@@ -13821,7 +14270,9 @@ mod tests {
                 }
                 let mut body = vec![0; size];
                 let _ = reader.read_exact(&mut body);
-                seen.lock().unwrap().push(String::from_utf8_lossy(&body).into_owned());
+                seen.lock()
+                    .unwrap()
+                    .push(String::from_utf8_lossy(&body).into_owned());
                 let chunk = &chunks[i.min(chunks.len() - 1)];
                 let answer = format!("data: {chunk}\n\ndata: [DONE]\n\n");
                 let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{answer}", answer.len());
@@ -13852,9 +14303,21 @@ mod tests {
         out.expect("run completes");
         let sent = bodies.lock().unwrap().clone();
         assert_eq!(sent.len(), 3, "{sent:?}");
-        assert!(sent[0].contains("kept"), "the prompt carries the snapshot index: {}", sent[0]);
+        assert!(
+            sent[0].contains("kept"),
+            "the prompt carries the snapshot index: {}",
+            sent[0]
+        );
         assert!(!sent[0].contains("# Memory Changes"), "{}", sent[0]);
-        let tail = |b: &str| b.chars().rev().take(600).collect::<Vec<_>>().into_iter().rev().collect::<String>();
+        let tail = |b: &str| {
+            b.chars()
+                .rev()
+                .take(600)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect::<String>()
+        };
         assert!(sent[1].contains("# Memory Changes"), "{}", tail(&sent[1]));
         assert!(sent[1].contains("+ build_cmd"), "{}", tail(&sent[1]));
     }
@@ -13947,7 +14410,11 @@ mod tests {
             .await
             .expect("a later run on the route");
         let second = sent(&bodies);
-        assert_eq!(second.len(), 1, "a known route is not rejected again: {second:?}");
+        assert_eq!(
+            second.len(),
+            1,
+            "a known route is not rejected again: {second:?}"
+        );
         assert!(!second[0].contains("reasoning_content"), "{}", second[0]);
         assert_eq!(
             first[1], second[0],
@@ -13974,8 +14441,8 @@ mod tests {
         let (tx, _rx) = mpsc::unbounded_channel();
         let mut invoker =
             build_prompting_invoker(root.clone(), tx, Arc::new(Mutex::new(HashMap::new())));
-        invoker.permissions = ToolPermissions::allow_all()
-            .with_denied(tauri_plugin_agent_tools::tools::MEMORY_TOOL);
+        invoker.permissions =
+            ToolPermissions::allow_all().with_denied(tauri_plugin_agent_tools::tools::MEMORY_TOOL);
         let call = json!({
             "id": "m1",
             "type": "function",
@@ -13984,7 +14451,10 @@ mod tests {
         let out = invoker.invoke(&[call]).await.unwrap();
         let _ = std::fs::remove_dir_all(&root);
         // Withheld by the harness, not by a deny list the child could go read.
-        assert_eq!(out[0].content, "ERROR: tool 'memory' is not available to this run");
+        assert_eq!(
+            out[0].content,
+            "ERROR: tool 'memory' is not available to this run"
+        );
     }
 
     /// A refusal for the Jan home names only the memory/skill tools this run
@@ -14004,18 +14474,34 @@ mod tests {
             "type": "function",
             "function": { "name": "read", "arguments": json!({"path": "jan-home/x"}).to_string() }
         });
-        let main = invoker.invoke(std::slice::from_ref(&call)).await.unwrap()[0].content.clone();
+        let main = invoker.invoke(std::slice::from_ref(&call)).await.unwrap()[0]
+            .content
+            .clone();
         assert!(main.contains(HIDDEN_PATH_REFUSED), "{main}");
-        assert!(main.ends_with("use: memory, skill_list, skill_read, skill_write."), "{main}");
-        invoker.permissions = ToolPermissions::allow_all()
-            .with_denied(tauri_plugin_agent_tools::tools::MEMORY_TOOL);
-        let child = invoker.invoke(std::slice::from_ref(&call)).await.unwrap()[0].content.clone();
-        assert!(child.ends_with("use: skill_list, skill_read, skill_write."), "{child}");
+        assert!(
+            main.ends_with("use: memory, skill_list, skill_read, skill_write."),
+            "{main}"
+        );
+        invoker.permissions =
+            ToolPermissions::allow_all().with_denied(tauri_plugin_agent_tools::tools::MEMORY_TOOL);
+        let child = invoker.invoke(std::slice::from_ref(&call)).await.unwrap()[0]
+            .content
+            .clone();
+        assert!(
+            child.ends_with("use: skill_list, skill_read, skill_write."),
+            "{child}"
+        );
         invoker.allowed_names = Some(["read".to_string()].into_iter().collect());
         let narrow = invoker.invoke(&[call]).await.unwrap()[0].content.clone();
         let _ = std::fs::remove_dir_all(&root);
-        assert!(!narrow.contains("memory") && !narrow.contains("skill"), "{narrow}");
-        assert!(narrow.ends_with("do not try to reach it another way."), "{narrow}");
+        assert!(
+            !narrow.contains("memory") && !narrow.contains("skill"),
+            "{narrow}"
+        );
+        assert!(
+            narrow.ends_with("do not try to reach it another way."),
+            "{narrow}"
+        );
     }
 
     /// A subagent's prompt carries no memory section: no index, no memory
@@ -14043,11 +14529,22 @@ mod tests {
             .as_prompt()
         };
         let child = build(Some("You are a reviewer."), false);
-        for absent in ["# Available Memories", "A remembered fact", "`memory` tool", "## Memory"] {
-            assert!(!child.contains(absent), "{absent} leaked into a child prompt:\n{child}");
+        for absent in [
+            "# Available Memories",
+            "A remembered fact",
+            "`memory` tool",
+            "## Memory",
+        ] {
+            assert!(
+                !child.contains(absent),
+                "{absent} leaked into a child prompt:\n{child}"
+            );
         }
         assert!(child.contains("# Skills"), "skills stay: {child}");
-        assert!(child.contains("Memory belongs to the agent that\ndispatched you"), "{child}");
+        assert!(
+            child.contains("Memory belongs to the agent that\ndispatched you"),
+            "{child}"
+        );
         let main = build(None, true);
         assert!(main.contains("# Available Memories") && main.contains("A remembered fact"));
         assert!(main.contains("Subagents have no memory"), "{main}");
@@ -14111,7 +14608,9 @@ mod tests {
         assert!(advertise(Some(&listed), &ToolPermissions::allow_all())
             .iter()
             .any(|n| n == doorbell));
-        assert!(advertise(None, &ToolPermissions::allow_all()).iter().any(|n| n == doorbell));
+        assert!(advertise(None, &ToolPermissions::allow_all())
+            .iter()
+            .any(|n| n == doorbell));
         let denied =
             ToolPermissions::new(PermissionDefault::Allow, &[], &[doorbell.to_string()], &[]);
         assert!(!advertise(None, &denied).iter().any(|n| n == doorbell));
@@ -14123,7 +14622,8 @@ mod tests {
     /// search at all. Without an allowlist they stay out.
     #[test]
     fn search_tools_are_advertised_only_when_an_allowlist_names_them() {
-        let root = std::env::temp_dir().join(format!("jan-advertise-search-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("jan-advertise-search-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         let advertised = |allowed: Option<&std::collections::HashSet<String>>| {
             let mut tools = Vec::new();
@@ -14147,9 +14647,14 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         let none = advertised(None);
-        assert!(!none.iter().any(|n| n == "grep" || n == "ls" || n == "find"), "{none:?}");
-        let allow: std::collections::HashSet<String> =
-            ["read", "ls", "find", "grep"].iter().map(|s| s.to_string()).collect();
+        assert!(
+            !none.iter().any(|n| n == "grep" || n == "ls" || n == "find"),
+            "{none:?}"
+        );
+        let allow: std::collections::HashSet<String> = ["read", "ls", "find", "grep"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         let mut named = advertised(Some(&allow));
         named.sort();
         assert_eq!(named, ["find", "grep", "ls", "read"]);
@@ -14233,7 +14738,10 @@ mod tests {
         assert!(out.contains("sub-researcher-1"), "{out}");
         // The parent named neither worker, so it is told whose workspace the
         // later one will get.
-        assert!(out.contains("writer will work in researcher's workspace"), "{out}");
+        assert!(
+            out.contains("writer will work in researcher's workspace"),
+            "{out}"
+        );
         // Every worker is named, the later phase's included, in listed order.
         assert!(
             out.contains(&crate::core::agent::subagent::worker_names_line(&[
@@ -14335,8 +14843,7 @@ mod tests {
                 queued_during_call: StdMutex::new(None),
             };
             let (tx, _rx) = mpsc::unbounded_channel();
-            let model =
-                MockModel::new(vec![tool_call_completion(), final_answer("saw both")]);
+            let model = MockModel::new(vec![tool_call_completion(), final_answer("saw both")]);
             let mut budget = SessionBudget::new(None);
 
             let result = run_turn_cycle(
@@ -14369,10 +14876,17 @@ mod tests {
             let requests = model.requests.lock().unwrap();
             assert_eq!(requests.len(), 2, "{outlive}: no extra turn for the ping");
             let first = requests[0]["messages"].to_string();
-            assert!(!first.contains("Subagent 'explore'"), "{outlive}: not delivered early");
+            assert!(
+                !first.contains("Subagent 'explore'"),
+                "{outlive}: not delivered early"
+            );
             let sent = requests[1]["messages"].as_array().unwrap();
             let n = sent.len();
-            assert_eq!(sent[n - 2]["role"], "tool", "{outlive}: result first: {sent:?}");
+            assert_eq!(
+                sent[n - 2]["role"],
+                "tool",
+                "{outlive}: result first: {sent:?}"
+            );
             assert_eq!(sent[n - 2]["tool_call_id"], "call_1");
             let last = &sent[n - 1];
             assert_eq!(last["role"], "user");
@@ -14381,7 +14895,10 @@ mod tests {
                 "{outlive}: {last}"
             );
             assert!(
-                last["content"].as_str().unwrap().contains("Subagent 'explore' (sub-explore-1)"),
+                last["content"]
+                    .as_str()
+                    .unwrap()
+                    .contains("Subagent 'explore' (sub-explore-1)"),
                 "{outlive}: {last}"
             );
             assert!(!bg.has_queued_notices(), "{outlive}: drained exactly once");
@@ -14414,8 +14931,14 @@ mod tests {
             invoker.await_background(),
         )
         .await;
-        assert!(parked.is_err(), "the empty shell wake must not end the park");
-        assert!(!invoker.bg_shells.has_pending_work(), "the shell was abandoned");
+        assert!(
+            parked.is_err(),
+            "the empty shell wake must not end the park"
+        );
+        assert!(
+            !invoker.bg_shells.has_pending_work(),
+            "the shell was abandoned"
+        );
         assert!(invoker.background_notices().is_empty(), "and said nothing");
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -14459,12 +14982,17 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         let bg = Arc::new(crate::core::agent::subagent::BackgroundSubagents::default());
         let invoker = invoker_with_registry(root.clone(), bg);
-        let missing = invoker.handle_subagent_tool("stop_subagent", &json!({})).await;
+        let missing = invoker
+            .handle_subagent_tool("stop_subagent", &json!({}))
+            .await;
         assert!(missing.starts_with("ERROR:"), "{missing}");
         let unknown = invoker
             .handle_subagent_tool("stop_subagent", &json!({ "name": "ghost" }))
             .await;
-        assert!(unknown.starts_with("ERROR:") && unknown.contains("ghost"), "{unknown}");
+        assert!(
+            unknown.starts_with("ERROR:") && unknown.contains("ghost"),
+            "{unknown}"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -14507,7 +15035,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         let names = tool_names(&tools);
         assert!(!names.iter().any(|n| n == "stop_subagent"));
-        assert!(names.iter().any(|n| n == "message_subagent"), "only the denied one goes");
+        assert!(
+            names.iter().any(|n| n == "message_subagent"),
+            "only the denied one goes"
+        );
     }
 
     /// The dispatch reply teaches the by-name verbs, not the run_id one.
@@ -14695,7 +15226,12 @@ mod tests {
             let early = tokio::time::timeout(std::time::Duration::from_secs(5), async {
                 loop {
                     match rx.recv().await {
-                        Some(StreamEvent::ToolResult { id, content, is_error, diff }) if id == "c1" => {
+                        Some(StreamEvent::ToolResult {
+                            id,
+                            content,
+                            is_error,
+                            diff,
+                        }) if id == "c1" => {
                             return Some((content, is_error, diff));
                         }
                         Some(other) => seen.push(other),
@@ -14716,8 +15252,14 @@ mod tests {
             .expect("the edit's result must arrive while the shell call is still running")
             .expect("the event channel stayed open");
         assert!(!is_error, "{content}");
-        assert!(diff.is_some_and(|d| d.contains("two")), "the diff rides the early result");
-        assert_eq!(std::fs::read_to_string(root.join("a.txt")).unwrap(), "two\n");
+        assert!(
+            diff.is_some_and(|d| d.contains("two")),
+            "the diff rides the early result"
+        );
+        assert_eq!(
+            std::fs::read_to_string(root.join("a.txt")).unwrap(),
+            "two\n"
+        );
 
         // Everything else: one ToolResult per id (the c1 above is the one for
         // that id), and the transcript still answers the calls in call order.
@@ -14732,15 +15274,24 @@ mod tests {
                 _ => {}
             }
         }
-        assert_eq!(results, ["c2"], "c1 was announced once, early, and not again");
-        let tool_messages: Vec<&serde_json::Value> =
-            last_history.iter().filter(|m| m["role"] == "tool").collect();
+        assert_eq!(
+            results,
+            ["c2"],
+            "c1 was announced once, early, and not again"
+        );
+        let tool_messages: Vec<&serde_json::Value> = last_history
+            .iter()
+            .filter(|m| m["role"] == "tool")
+            .collect();
         let ids: Vec<&str> = tool_messages
             .iter()
             .map(|m| m["tool_call_id"].as_str().unwrap())
             .collect();
         assert_eq!(ids, ["c1", "c2"], "recorded in call order");
-        assert!(tool_messages[1]["content"].as_str().unwrap().contains("finished"));
+        assert!(tool_messages[1]["content"]
+            .as_str()
+            .unwrap()
+            .contains("finished"));
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -14770,10 +15321,14 @@ mod tests {
             .invoke_streaming(
                 &[
                     call("r", "read", json!({ "path": "b.txt" })),
-                    call("e", "edit", json!({
-                        "path": "a.txt",
-                        "edits": [{ "old_string": "one", "new_string": "two" }]
-                    })),
+                    call(
+                        "e",
+                        "edit",
+                        json!({
+                            "path": "a.txt",
+                            "edits": [{ "old_string": "one", "new_string": "two" }]
+                        }),
+                    ),
                 ],
                 &|outcome| heard.lock().unwrap().push(outcome.id.clone()),
             )
@@ -14831,7 +15386,9 @@ mod tests {
             let boundary = requests.recv().await.unwrap();
             boundary
                 .reply
-                .send(vec![json!({"role": "user", "content": "stop and look at this"})])
+                .send(vec![
+                    json!({"role": "user", "content": "stop and look at this"}),
+                ])
                 .unwrap();
             detach.send_replace(false);
             while let Some(request) = requests.recv().await {
@@ -14865,7 +15422,9 @@ mod tests {
                 tauri_plugin_agent_tools::tools::proc::kill(shell.pid);
             }
         }
-        finished.expect("the message must not wait out the command").unwrap();
+        finished
+            .expect("the message must not wait out the command")
+            .unwrap();
         {
             let sent = model.requests.lock().unwrap();
             assert_eq!(sent.len(), 2);
@@ -14879,9 +15438,15 @@ mod tests {
                 "{handoff}"
             );
             assert!(handoff.contains("notified automatically"), "{handoff}");
-            assert_eq!(messages[messages.len() - 1]["content"], "stop and look at this");
+            assert_eq!(
+                messages[messages.len() - 1]["content"],
+                "stop and look at this"
+            );
         }
-        assert!(invoker.bg_shells.has_pending_work(), "the command's end is owed");
+        assert!(
+            invoker.bg_shells.has_pending_work(),
+            "the command's end is owed"
+        );
         drop(steering);
         consumer.await.unwrap();
         let _ = std::fs::remove_dir_all(&root);
@@ -14903,7 +15468,11 @@ mod tests {
         };
         let calls = [
             call("sh", "shell", json!({ "command": "touch SHELL_RAN" })),
-            call("wr", "write", json!({ "path": "WRITE_RAN", "content": "x" })),
+            call(
+                "wr",
+                "write",
+                json!({ "path": "WRITE_RAN", "content": "x" }),
+            ),
             call("rd", "read", json!({ "path": "a.txt" })),
         ];
 
@@ -14930,10 +15499,19 @@ mod tests {
         restricted.allowed_names = Some(["read".to_string()].into_iter().collect());
         let out = restricted.invoke_streaming(&calls, &|_| {}).await.unwrap();
 
-        let by_id = |id: &str| out.iter().find(|o| o.id == id).expect("outcome").content.clone();
+        let by_id = |id: &str| {
+            out.iter()
+                .find(|o| o.id == id)
+                .expect("outcome")
+                .content
+                .clone()
+        };
         for refused in ["sh", "wr"] {
             let text = by_id(refused);
-            assert!(text.contains("not available to this run"), "{refused}: {text}");
+            assert!(
+                text.contains("not available to this run"),
+                "{refused}: {text}"
+            );
             assert!(text.contains("allowed tools: read"), "{refused}: {text}");
         }
         assert!(!root.join("SHELL_RAN").exists(), "the shell must not run");
@@ -15023,8 +15601,9 @@ mod tests {
                     continue;
                 }
                 if parent_turns.fetch_add(1, Ordering::SeqCst) == 0 {
-                    let dispatch = json!({ "subagents": [{ "agent": "writer", "task": "edit a.txt" }] })
-                        .to_string();
+                    let dispatch =
+                        json!({ "subagents": [{ "agent": "writer", "task": "edit a.txt" }] })
+                            .to_string();
                     let chunk = json!({"id":"s","object":"chat.completion.chunk","created":1,"model":"m",
                         "choices":[{"index":0,"delta":{"role":"assistant","content":null,"tool_calls":[
                             {"index":0,"id":"c1","type":"function","function":{"name":"dispatch_subagent","arguments":dispatch}}]},
@@ -15085,7 +15664,10 @@ mod tests {
             })
             .map(|e| e.path().display().to_string())
             .collect();
-        (checkouts, String::from_utf8_lossy(&branches.stdout).trim().to_string())
+        (
+            checkouts,
+            String::from_utf8_lossy(&branches.stdout).trim().to_string(),
+        )
     }
 
     /// A run that fails while a writer it dispatched is still working ends that
@@ -15115,7 +15697,10 @@ mod tests {
                     dispatched = true;
                 }
                 StreamEvent::Notice { text } => {
-                    assert!(!text.contains("kept"), "an empty worktree was reported kept: {text}");
+                    assert!(
+                        !text.contains("kept"),
+                        "an empty worktree was reported kept: {text}"
+                    );
                 }
                 _ => {}
             }
@@ -15147,7 +15732,11 @@ mod tests {
         .unwrap();
         assert!(arrived.is_ok(), "the parent reached its second turn");
         let (worktrees, _) = leftover_worktrees(&root);
-        assert_eq!(worktrees.len(), 1, "the writer is in its worktree: {worktrees:?}");
+        assert_eq!(
+            worktrees.len(),
+            1,
+            "the writer is in its worktree: {worktrees:?}"
+        );
 
         run.abort();
         assert!(run.await.unwrap_err().is_cancelled());
@@ -15159,7 +15748,10 @@ mod tests {
         }
         while let Ok(event) = rx.try_recv() {
             if let StreamEvent::Notice { text } = event {
-                assert!(!text.contains("kept"), "an empty worktree was reported kept: {text}");
+                assert!(
+                    !text.contains("kept"),
+                    "an empty worktree was reported kept: {text}"
+                );
             }
         }
         let (worktrees, branches) = leftover_worktrees(&root);
@@ -15197,7 +15789,9 @@ mod tests {
                 }
                 let mut body = vec![0; size];
                 let _ = reader.read_exact(&mut body);
-                seen.lock().unwrap().push(String::from_utf8_lossy(&body).into_owned());
+                seen.lock()
+                    .unwrap()
+                    .push(String::from_utf8_lossy(&body).into_owned());
                 let chunk = json!({"id": "s", "object": "chat.completion.chunk", "created": 1,
                     "model": "claude-haiku-4-5", "choices": [{"index": 0,
                     "delta": {"role": "assistant", "content": "brief"}, "finish_reason": "stop"}]});
@@ -15238,7 +15832,12 @@ mod tests {
         .await;
         out.expect("run completes");
         let sent = bodies.lock().unwrap().clone();
-        assert_eq!(sent.len(), 2, "a summary, then the compacted request: {}", sent.len());
+        assert_eq!(
+            sent.len(),
+            2,
+            "a summary, then the compacted request: {}",
+            sent.len()
+        );
         assert!(
             sent[0].contains("[Compaction request from the harness]"),
             "the first request is the cached preflight compaction"

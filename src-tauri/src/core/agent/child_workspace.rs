@@ -272,7 +272,10 @@ pub(crate) struct ChildScope {
 /// checks a clone's alternates (which name that top level) against.
 pub(crate) fn project_worktrees_dir(root: &Path) -> Option<PathBuf> {
     let key = tauri_plugin_agent_tools::workspace::project_key(root);
-    let top = key.ancestors().find(|dir| dir.join(".git").exists()).unwrap_or(&key);
+    let top = key
+        .ancestors()
+        .find(|dir| dir.join(".git").exists())
+        .unwrap_or(&key);
     Some(
         crate::core::agent::project::jan_home()?
             .join("worktrees")
@@ -338,11 +341,14 @@ pub(crate) struct Placement {
 /// build lock is taken before the scope creates the build directory, so a
 /// trim never moves it away between the two.
 pub(crate) fn place(ws: &ChildWorkspace, parent_root: &Path) -> Placement {
-    let build_hold = builds_in_cache(ws).then(|| hold_build_cache(parent_root)).flatten();
+    let build_hold = builds_in_cache(ws)
+        .then(|| hold_build_cache(parent_root))
+        .flatten();
     Placement {
-        session_start: ws.worktree.as_ref().map(|wt| {
-            crate::core::agent::context::SessionStart::with_branch(worktree_branch(wt))
-        }),
+        session_start: ws
+            .worktree
+            .as_ref()
+            .map(|wt| crate::core::agent::context::SessionStart::with_branch(worktree_branch(wt))),
         scope: scope_for(ws, parent_root),
         build_hold,
     }
@@ -398,7 +404,10 @@ fn open_build_lock(dir: &Path) -> Option<std::fs::File> {
     let meta = dir.join(META_DIR);
     std::fs::create_dir_all(&meta).ok()?;
     crate::core::agent::session_log::open_no_follow(
-        std::fs::OpenOptions::new().write(true).create(true).truncate(false),
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false),
         &meta.join(BUILD_LOCK),
     )
     .ok()
@@ -532,7 +541,8 @@ impl Ledger {
         // have removed that worktree since (dropping it from `created`). Only
         // a worktree the ledger still records, and that is still on disk, is
         // handed out; never a path git has already deleted.
-        if let (Some(WorkspaceRequest::Reuse(earlier)), Some(wt)) = (request, ws.worktree.as_ref()) {
+        if let (Some(WorkspaceRequest::Reuse(earlier)), Some(wt)) = (request, ws.worktree.as_ref())
+        {
             let recorded = state.created.iter().any(|c| c.path == wt.path);
             if !recorded || !wt.path.is_dir() {
                 return Err(format!(
@@ -542,7 +552,11 @@ impl Ledger {
                 ));
             }
         }
-        if let Some(wt) = ws.worktree.as_ref().filter(|wt| state.removing.contains(&wt.path)) {
+        if let Some(wt) = ws
+            .worktree
+            .as_ref()
+            .filter(|wt| state.removing.contains(&wt.path))
+        {
             return Err(format!(
                 "refused: {} (branch {}) is being removed, as it held no work. This \
                  subagent was not started. Give it workspace \"new\" instead",
@@ -678,7 +692,9 @@ fn dispose(wt: &ChildWorktree, bring: bool) -> Disposition {
     // Whatever the child committed, kept or not, so the user has the branch
     // to merge. One git cannot read fails here, and is kept.
     if let Err(why) = bring_back(wt) {
-        return Disposition::Kept { not_brought: Some(why) };
+        return Disposition::Kept {
+            not_brought: Some(why),
+        };
     }
     // Only bringing the branch back can change where it stands.
     let now = match first {
@@ -710,7 +726,12 @@ pub(crate) enum CheckoutState {
     /// paths (it used to be a byte count); the bytes are `build_output_bytes`.
     ///
     /// [`Checkout::uncommitted`]: crate::core::agent::git::Checkout::uncommitted
-    Uncommitted { files: Vec<String>, commits: u64, off_branch: u64, build_output: Vec<String> },
+    Uncommitted {
+        files: Vec<String>,
+        commits: u64,
+        off_branch: u64,
+        build_output: Vec<String>,
+    },
     /// Clean, with commits its branch in the user's repository lacks.
     Unbrought { commits: u64 },
     /// Clean, and everything it committed (if anything) is in the user's
@@ -742,12 +763,12 @@ impl CheckoutState {
     pub(crate) fn describe(&self) -> String {
         match self {
             Self::InUse { by: InUseBy::Child } => "in use by a running subagent".to_string(),
-            Self::InUse { by: InUseBy::Session } => {
-                "in use by another live jan session".to_string()
-            }
-            Self::InUse { by: InUseBy::Settling } => {
-                "in use by this session, which is settling it".to_string()
-            }
+            Self::InUse {
+                by: InUseBy::Session,
+            } => "in use by another live jan session".to_string(),
+            Self::InUse {
+                by: InUseBy::Settling,
+            } => "in use by this session, which is settling it".to_string(),
             Self::Uncommitted { files, commits, .. } => {
                 let more = match files.len().saturating_sub(NAMED_FILES) {
                     0 => String::new(),
@@ -758,7 +779,10 @@ impl CheckoutState {
                     0 => String::new(),
                     n => format!("; {n} commit(s)"),
                 };
-                format!("holds uncommitted work: {}{more}{commits}", named.join(", "))
+                format!(
+                    "holds uncommitted work: {}{more}{commits}",
+                    named.join(", ")
+                )
             }
             Self::Unbrought { .. } => format!("holds {}", self.loses().unwrap_or_default()),
             Self::Removable { commits: 0 } => "removable (no work in it)".to_string(),
@@ -778,7 +802,9 @@ impl CheckoutState {
     /// [`CheckoutInfo::loses`], which has it measured.
     pub(crate) fn loses(&self) -> Option<String> {
         match self {
-            Self::Uncommitted { files, off_branch, .. } => {
+            Self::Uncommitted {
+                files, off_branch, ..
+            } => {
                 let stashed = match off_branch {
                     0 => String::new(),
                     n => format!(" and {n} commit(s) on no branch"),
@@ -797,7 +823,11 @@ impl CheckoutState {
     /// bring back.
     pub(crate) fn brings_back(&self) -> Option<String> {
         match self {
-            Self::Uncommitted { commits, off_branch, .. } if commits > off_branch => Some(format!(
+            Self::Uncommitted {
+                commits,
+                off_branch,
+                ..
+            } if commits > off_branch => Some(format!(
                 "its branch ({} commit(s)) is brought back to your repository first",
                 commits - off_branch
             )),
@@ -847,7 +877,12 @@ fn classify(wt: &ChildWorktree) -> CheckoutState {
                 // promise to bring back what may not be there.
                 (all, _) => (all.unwrap_or(0), all.unwrap_or(0)),
             };
-            return CheckoutState::Uncommitted { files, commits, off_branch, build_output };
+            return CheckoutState::Uncommitted {
+                files,
+                commits,
+                off_branch,
+                build_output,
+            };
         }
         Err(why) => return CheckoutState::Unreadable { why },
     }
@@ -855,7 +890,9 @@ fn classify(wt: &ChildWorktree) -> CheckoutState {
         Some(0) => CheckoutState::Removable { commits: 0 },
         Some(n) if in_users_branch(wt, &checkout) => CheckoutState::Removable { commits: n },
         Some(n) => CheckoutState::Unbrought { commits: n },
-        None => CheckoutState::Unreadable { why: "git could not count its commits".to_string() },
+        None => CheckoutState::Unreadable {
+            why: "git could not count its commits".to_string(),
+        },
     }
 }
 
@@ -865,7 +902,10 @@ fn classify(wt: &ChildWorktree) -> CheckoutState {
 #[cfg(feature = "cli")]
 fn removed(wt: &ChildWorktree, brought: Option<String>) -> Disposition {
     match move_to_trash(&wt.path) {
-        Some(to) => Disposition::Removed { gone: Gone::Trashed(to), brought },
+        Some(to) => Disposition::Removed {
+            gone: Gone::Trashed(to),
+            brought,
+        },
         None => Disposition::Kept { not_brought: None },
     }
 }
@@ -904,7 +944,9 @@ const UNLOCKED_EXT: &str = "unlocked";
 /// lock, which only the holder of that lock may unlink (a new owner never
 /// reopens an existing lock file, see [`reserve`]).
 fn forget_meta(wt: &ChildWorktree) {
-    let (Some(dir), Some(id)) = (wt.path.parent(), wt.path.file_name()) else { return };
+    let (Some(dir), Some(id)) = (wt.path.parent(), wt.path.file_name()) else {
+        return;
+    };
     forget_meta_at(dir, &id.to_string_lossy());
 }
 
@@ -945,7 +987,10 @@ fn write_meta(wt: &ChildWorktree, finished: bool) -> std::io::Result<()> {
     };
     let id = id.to_string_lossy();
     let tmp = meta_file(dir, &id, "json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec(&meta).map_err(std::io::Error::other)?)?;
+    std::fs::write(
+        &tmp,
+        serde_json::to_vec(&meta).map_err(std::io::Error::other)?,
+    )?;
     std::fs::rename(&tmp, meta_file(dir, &id, "json"))
 }
 
@@ -1013,7 +1058,9 @@ fn trash(path: &Path) -> Option<Gone> {
     if let Some(to) = move_to_trash(path) {
         return Some(Gone::Trashed(to));
     }
-    std::fs::remove_dir_all(path).is_ok().then_some(Gone::Deleted)
+    std::fs::remove_dir_all(path)
+        .is_ok()
+        .then_some(Gone::Deleted)
 }
 
 /// How [`trash`] got a directory out of the way.
@@ -1032,7 +1079,9 @@ enum Gone {
 fn move_to_trash(path: &Path) -> Option<PathBuf> {
     let (dir, id) = (path.parent()?, path.file_name()?);
     let bin = dir.join(TRASH_DIR);
-    let to = bin.join(tauri_plugin_agent_tools::workspace::trash_name(&id.to_string_lossy()));
+    let to = bin.join(tauri_plugin_agent_tools::workspace::trash_name(
+        &id.to_string_lossy(),
+    ));
     (std::fs::create_dir_all(&bin).is_ok() && std::fs::rename(path, &to).is_ok()).then_some(to)
 }
 
@@ -1042,12 +1091,18 @@ fn move_to_trash(path: &Path) -> Option<PathBuf> {
 /// another jan's sweep may be deleting it too, and the next start tries again.
 #[cfg(feature = "cli")]
 pub(crate) fn empty_trash(root: &Path) {
-    let Some(bin) = project_worktrees_dir(root).map(|d| d.join(TRASH_DIR)) else { return };
-    let Ok(entries) = std::fs::read_dir(&bin) else { return };
+    let Some(bin) = project_worktrees_dir(root).map(|d| d.join(TRASH_DIR)) else {
+        return;
+    };
+    let Ok(entries) = std::fs::read_dir(&bin) else {
+        return;
+    };
     for entry in entries.filter_map(Result::ok) {
         let path = entry.path();
         // Never follow a link: only what is in the trash itself goes.
-        let Ok(meta) = std::fs::symlink_metadata(&path) else { continue };
+        let Ok(meta) = std::fs::symlink_metadata(&path) else {
+            continue;
+        };
         let name = entry.file_name();
         if !tauri_plugin_agent_tools::workspace::trash_expired(&name.to_string_lossy(), &meta) {
             continue;
@@ -1207,8 +1262,7 @@ fn create(
                     root,
                     read_only,
                     left_changes: git_ref.is_none() && !git::changed_paths(&repo).is_empty(),
-                    missing_subdir: missing
-                        .then(|| rel.to_string_lossy().replace('\\', "/")),
+                    missing_subdir: missing.then(|| rel.to_string_lossy().replace('\\', "/")),
                     worktree: Some(wt),
                     fallback: None,
                     fresh: true,
@@ -1301,7 +1355,12 @@ impl Batch {
     /// the slowest one rather than the sum (bringing a branch back may take a
     /// fetch).
     pub(crate) fn settle(self) -> Settled {
-        let Batch { ledger, owned, report_busy, mark_when_told } = self;
+        let Batch {
+            ledger,
+            owned,
+            report_busy,
+            mark_when_told,
+        } = self;
         let ledger = ledger.as_ref();
         let outcomes: Vec<Outcome> = std::thread::scope(|scope| {
             let settling: Vec<_> = owned
@@ -1481,7 +1540,10 @@ fn settle_one(
     }
     let disposed = match wt.path.is_dir() {
         true => dispose(&wt, true),
-        false => Disposition::Removed { gone: Gone::Deleted, brought: None },
+        false => Disposition::Removed {
+            gone: Gone::Deleted,
+            brought: None,
+        },
     };
     let outcome = if let Disposition::Kept { not_brought } = disposed {
         let line = kept_line(&wt, not_brought.as_deref());
@@ -1498,7 +1560,10 @@ fn settle_one(
     } else {
         forget_meta(&wt);
         match disposed {
-            Disposition::Removed { gone: Gone::Trashed(to), brought } => {
+            Disposition::Removed {
+                gone: Gone::Trashed(to),
+                brought,
+            } => {
                 let bin = to.parent().map(Path::to_path_buf).unwrap_or(to);
                 match brought {
                     Some(branch) => Outcome::Brought(branch, bin),
@@ -1523,7 +1588,10 @@ impl Ledger {
     /// conversation's. A busy one stays recorded for the next end. Takes the
     /// ledger's lock only: no git, no I/O.
     pub(crate) fn end_conversation(self: &Arc<Self>) -> Batch {
-        Batch { mark_when_told: true, ..self.take(false) }
+        Batch {
+            mark_when_told: true,
+            ..self.take(false)
+        }
     }
 
     /// End of session: remove every checkout that holds nothing (no commit
@@ -1550,7 +1618,10 @@ impl Ledger {
         let mut settled = self.take(true).settle();
         let (root, idle) = {
             let state = self.state.lock().unwrap();
-            (state.root.clone(), state.busy.is_empty() && state.removing.is_empty())
+            (
+                state.root.clone(),
+                state.busy.is_empty() && state.removing.is_empty(),
+            )
         };
         // A writer still in its worktree may be mid-build in that directory.
         if let Some(root) = root.filter(|_| idle) {
@@ -1573,7 +1644,12 @@ impl Ledger {
             let mark = Some(self.mark(state, &wt.path));
             owned.push(Owned { wt, hold, mark });
         }
-        Batch { ledger: Some(self.clone()), owned, report_busy: busy_too, mark_when_told: false }
+        Batch {
+            ledger: Some(self.clone()),
+            owned,
+            report_busy: busy_too,
+            mark_when_told: false,
+        }
     }
 
     /// Mark `path` as held by this ledger's conversation end, in its locked
@@ -1581,7 +1657,11 @@ impl Ledger {
     fn mark(self: &Arc<Self>, state: &mut LedgerState, path: &Path) -> Settling {
         state.marks += 1;
         state.settling.insert(path.to_path_buf(), state.marks);
-        Settling { ledger: self.clone(), path: path.to_path_buf(), generation: state.marks }
+        Settling {
+            ledger: self.clone(),
+            path: path.to_path_buf(),
+            generation: state.marks,
+        }
     }
 
     /// The session's subagent worktrees still on disk, for `/worktree`. Runs
@@ -1600,7 +1680,10 @@ impl Ledger {
 /// headline, then one worktree per line, so a display can hang each under it.
 #[cfg(feature = "cli")]
 pub(crate) fn kept_notice(kept: &[String]) -> String {
-    format!("subagent worktrees kept (they hold work)\n{}", kept.join("\n"))
+    format!(
+        "subagent worktrees kept (they hold work)\n{}",
+        kept.join("\n")
+    )
 }
 
 /// Settle the subagent worktrees of `root`'s project that no live jan
@@ -1614,17 +1697,23 @@ pub(crate) fn sweep_orphans(root: &Path) -> Settled {
     let Some(dir) = project_worktrees_dir(root).and_then(|d| dunce::canonicalize(d).ok()) else {
         return Settled::default();
     };
-    let Ok(entries) = std::fs::read_dir(dir.join(META_DIR)) else { return Settled::default() };
+    let Ok(entries) = std::fs::read_dir(dir.join(META_DIR)) else {
+        return Settled::default();
+    };
     let mut owned = Vec::new();
     for entry in entries.filter_map(Result::ok) {
         let name = entry.file_name();
-        let Some(id) = name.to_str().and_then(|n| n.strip_suffix(".lock")) else { continue };
+        let Some(id) = name.to_str().and_then(|n| n.strip_suffix(".lock")) else {
+            continue;
+        };
         if !is_checkout_id(id) {
             continue;
         }
         // Once: a lock that is not free right now has a live owner, and
         // skipping is always safe.
-        let Probe::Free(hold) = probe_lock(&dir, id) else { continue };
+        let Probe::Free(hold) = probe_lock(&dir, id) else {
+            continue;
+        };
         let path = dir.join(id);
         let present = std::fs::symlink_metadata(&path);
         let meta = match std::fs::read(meta_file(&dir, id, "json")) {
@@ -1639,17 +1728,29 @@ pub(crate) fn sweep_orphans(root: &Path) -> Settled {
             }
             Err(_) => continue,
         };
-        let Ok(meta) = serde_json::from_slice::<WorktreeMeta>(&meta) else { continue };
-        let Some(wt) = recorded_worktree(&dir, id, meta.clone()) else { continue };
+        let Ok(meta) = serde_json::from_slice::<WorktreeMeta>(&meta) else {
+            continue;
+        };
+        let Some(wt) = recorded_worktree(&dir, id, meta.clone()) else {
+            continue;
+        };
         match present {
             Err(_) => forget_meta(&wt),
-            Ok(m) if m.is_dir() && !meta.finished => {
-                owned.push(Owned { wt, hold: Some(hold), mark: None })
-            }
+            Ok(m) if m.is_dir() && !meta.finished => owned.push(Owned {
+                wt,
+                hold: Some(hold),
+                mark: None,
+            }),
             Ok(_) => {}
         }
     }
-    Batch { ledger: None, owned, report_busy: false, mark_when_told: true }.settle()
+    Batch {
+        ledger: None,
+        owned,
+        report_busy: false,
+        mark_when_told: true,
+    }
+    .settle()
 }
 
 /// What a session start sweeps, without holding the start up: the stale and
@@ -1670,12 +1771,17 @@ pub(crate) fn spawn_startup_sweep(
     mut report: impl FnMut(String) -> bool + Send + 'static,
 ) {
     std::thread::spawn(move || {
-        if let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() {
+        if let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+        {
             let keep: Vec<String> = session.into_iter().collect();
-            rt.block_on(tauri_plugin_agent_tools::workspace::sweep_stale_scratch_dirs_in(
-                &crate::core::agent::project::jan_cache_root(),
-                &keep,
-            ));
+            rt.block_on(
+                tauri_plugin_agent_tools::workspace::sweep_stale_scratch_dirs_in(
+                    &crate::core::agent::project::jan_cache_root(),
+                    &keep,
+                ),
+            );
         }
         empty_trash(&root);
         sweep_and_report(&root, &mut report);
@@ -1707,8 +1813,7 @@ pub(crate) fn trim_build_cache(root: &Path, cap: u64) -> Option<String> {
     let dir = project_worktrees_dir(root)?;
     let target = dir.join(CARGO_TARGET);
     // A link there is not Jan's to move.
-    if !std::fs::symlink_metadata(&target).is_ok_and(|m| m.is_dir()) || !larger_than(&target, cap)
-    {
+    if !std::fs::symlink_metadata(&target).is_ok_and(|m| m.is_dir()) || !larger_than(&target, cap) {
         return None;
     }
     let to = {
@@ -1725,10 +1830,16 @@ pub(crate) fn trim_build_cache(root: &Path, cap: u64) -> Option<String> {
     // sweep empties what is left after the trash's week.
     std::thread::spawn(move || {
         if let Err(e) = std::fs::remove_dir_all(&to) {
-            log::warn!("agent: could not delete the trimmed build cache {}: {e}", to.display());
+            log::warn!(
+                "agent: could not delete the trimmed build cache {}: {e}",
+                to.display()
+            );
         }
     });
-    Some(format!("subagent build cache over {}, cleared (next build starts cold)", size(cap)))
+    Some(format!(
+        "subagent build cache over {}, cleared (next build starts cold)",
+        size(cap)
+    ))
 }
 
 /// `cap` as the user set it: whole GB, else bytes (a test's tiny cap).
@@ -1747,7 +1858,9 @@ fn size(cap: u64) -> String {
 /// meets it meanwhile skips that checkout until the next start.
 #[cfg(feature = "cli")]
 fn checkouts_in_use(dir: &Path, ours: &HashSet<String>) -> bool {
-    let Ok(entries) = std::fs::read_dir(dir.join(META_DIR)) else { return false };
+    let Ok(entries) = std::fs::read_dir(dir.join(META_DIR)) else {
+        return false;
+    };
     entries.filter_map(Result::ok).any(|entry| {
         let name = entry.file_name();
         let Some(id) = name.to_str().and_then(|n| n.strip_suffix(".lock")) else {
@@ -1815,12 +1928,16 @@ fn dir_size(dir: &Path, stop_above: u64) -> u64 {
 /// build output costs nothing more to measure.
 #[cfg(feature = "cli")]
 fn sizes(dir: &Path, within: &[String], stop_above: u64) -> (u64, u64) {
-    let marked: HashSet<PathBuf> =
-        within.iter().map(|p| dir.join(p.trim_end_matches('/'))).collect();
+    let marked: HashSet<PathBuf> = within
+        .iter()
+        .map(|p| dir.join(p.trim_end_matches('/')))
+        .collect();
     let (mut total, mut inside) = (0u64, 0u64);
     let mut pending = vec![(dir.to_path_buf(), false)];
     while let Some((next, in_marked)) = pending.pop() {
-        let Ok(entries) = std::fs::read_dir(&next) else { continue };
+        let Ok(entries) = std::fs::read_dir(&next) else {
+            continue;
+        };
         for entry in entries.filter_map(Result::ok) {
             let Ok(meta) = entry.metadata() else { continue };
             let path = entry.path();
@@ -1880,7 +1997,10 @@ impl Session<'_> {
     fn own_ids(&self) -> HashSet<String> {
         let state = self.ledger.state.lock().unwrap();
         let created = state.created.iter().map(|wt| wt.path.as_path());
-        created.chain(state.settling.keys().map(PathBuf::as_path)).filter_map(id_of_path).collect()
+        created
+            .chain(state.settling.keys().map(PathBuf::as_path))
+            .filter_map(id_of_path)
+            .collect()
     }
 
     /// Who of the session holds `path`, if anyone: a writer, any running
@@ -1924,12 +2044,20 @@ impl CheckoutInfo {
     /// deletes as well, for the confirm.
     pub(crate) fn loses(&self) -> Option<String> {
         let loses = self.state.loses()?;
-        Some(format!("{loses}{}", plus_build_output(self.build_output_bytes)))
+        Some(format!(
+            "{loses}{}",
+            plus_build_output(self.build_output_bytes)
+        ))
     }
 
     /// The row `jan cli worktrees list` prints.
     pub(crate) fn line(&self) -> String {
-        format!("{}  {}  {}", self.branch, human_bytes(self.bytes), self.state.describe())
+        format!(
+            "{}  {}  {}",
+            self.branch,
+            human_bytes(self.bytes),
+            self.state.describe()
+        )
     }
 }
 
@@ -1951,7 +2079,10 @@ pub(crate) struct WorktreesReport {
 impl WorktreesReport {
     /// The checkouts a safe prune would remove now, and their total size.
     pub(crate) fn removable(&self) -> (usize, u64) {
-        let ones = self.checkouts.iter().filter(|c| matches!(c.state, CheckoutState::Removable { .. }));
+        let ones = self
+            .checkouts
+            .iter()
+            .filter(|c| matches!(c.state, CheckoutState::Removable { .. }));
         ones.fold((0, 0), |(n, bytes), c| (n + 1, bytes + c.bytes))
     }
 
@@ -2007,7 +2138,9 @@ impl Found {
             _ => None,
         };
         match (&self.hold, ours) {
-            (Hold::Theirs, _) => CheckoutState::InUse { by: InUseBy::Session },
+            (Hold::Theirs, _) => CheckoutState::InUse {
+                by: InUseBy::Session,
+            },
             (_, Some(by)) => CheckoutState::InUse { by },
             _ => classify(&self.wt),
         }
@@ -2026,11 +2159,15 @@ fn worktrees_dir(root: &Path) -> Option<PathBuf> {
 #[cfg(feature = "cli")]
 fn found_checkouts(dir: &Path, session: Option<&Session>) -> Vec<Found> {
     let ours = session.map(Session::own_ids).unwrap_or_default();
-    let Ok(entries) = std::fs::read_dir(dir.join(META_DIR)) else { return Vec::new() };
+    let Ok(entries) = std::fs::read_dir(dir.join(META_DIR)) else {
+        return Vec::new();
+    };
     let mut found = Vec::new();
     for entry in entries.filter_map(Result::ok) {
         let name = entry.file_name();
-        let Some(id) = name.to_str().and_then(|n| n.strip_suffix(".lock")) else { continue };
+        let Some(id) = name.to_str().and_then(|n| n.strip_suffix(".lock")) else {
+            continue;
+        };
         if !is_checkout_id(id) || !std::fs::symlink_metadata(dir.join(id)).is_ok_and(|m| m.is_dir())
         {
             continue;
@@ -2051,7 +2188,11 @@ fn found_checkouts(dir: &Path, session: Option<&Session>) -> Vec<Found> {
                 Probe::Gone => continue,
             }
         };
-        found.push(Found { id: id.to_string(), wt, hold });
+        found.push(Found {
+            id: id.to_string(),
+            wt,
+            hold,
+        });
     }
     found.sort_by(|a, b| a.id.cmp(&b.id));
     found
@@ -2063,7 +2204,10 @@ fn found_checkouts(dir: &Path, session: Option<&Session>) -> Vec<Found> {
 #[cfg(feature = "cli")]
 pub(crate) fn list_worktrees(root: &Path, session: Option<&Session>) -> WorktreesReport {
     let Some(dir) = worktrees_dir(root) else {
-        return WorktreesReport { dir: project_worktrees_dir(root), ..WorktreesReport::default() };
+        return WorktreesReport {
+            dir: project_worktrees_dir(root),
+            ..WorktreesReport::default()
+        };
     };
     let checkouts = found_checkouts(&dir, session)
         .iter()
@@ -2156,7 +2300,10 @@ impl Pruned {
             ));
         }
         if !self.brought.is_empty() {
-            text.push_str(&format!("\nbrought back first: {}", self.brought.join(", ")));
+            text.push_str(&format!(
+                "\nbrought back first: {}",
+                self.brought.join(", ")
+            ));
         }
         for line in &self.kept {
             text.push_str(&format!("\nkept {line}"));
@@ -2174,7 +2321,9 @@ impl Pruned {
 #[cfg(feature = "cli")]
 pub(crate) fn prune_worktrees(root: &Path, session: Option<&Session>, which: &Prune) -> Pruned {
     let mut pruned = Pruned::default();
-    let Some(dir) = worktrees_dir(root) else { return pruned };
+    let Some(dir) = worktrees_dir(root) else {
+        return pruned;
+    };
     for found in found_checkouts(&dir, session) {
         let force = match which {
             Prune::Safe => false,
@@ -2194,7 +2343,9 @@ fn prune_one(found: Found, session: Option<&Session>, force: bool, pruned: &mut 
     let kept = |state: CheckoutState| format!("{} ({})", wt.branch, state.describe());
     let ledger = match (&hold, session) {
         (Hold::Theirs, _) => {
-            return pruned.kept.push(kept(CheckoutState::InUse { by: InUseBy::Session }));
+            return pruned.kept.push(kept(CheckoutState::InUse {
+                by: InUseBy::Session,
+            }));
         }
         // Claimed, as a session end claims it, so no dispatch is handed it
         // while it goes; a writer in it refuses the claim.
@@ -2224,11 +2375,17 @@ fn prune_one(found: Found, session: Option<&Session>, force: bool, pruned: &mut 
             // brought back first: when it could not be, its commits would be
             // lost too, which the user did not confirm. When it was, the
             // notice names it, as the confirm did.
-            CheckoutState::Uncommitted { commits, off_branch, build_output: built, .. }
-                if force && not_brought.is_none() =>
-            {
+            CheckoutState::Uncommitted {
+                commits,
+                off_branch,
+                build_output: built,
+                ..
+            } if force && not_brought.is_none() => {
                 (bytes, build_output) = sizes(&wt.path, &built, u64::MAX);
-                (trash(&wt.path), (commits > off_branch).then(|| wt.branch.clone()))
+                (
+                    trash(&wt.path),
+                    (commits > off_branch).then(|| wt.branch.clone()),
+                )
             }
             CheckoutState::Unbrought { .. } | CheckoutState::Removable { .. } if force => {
                 bytes = dir_size(&wt.path, u64::MAX);
@@ -2237,14 +2394,18 @@ fn prune_one(found: Found, session: Option<&Session>, force: bool, pruned: &mut 
             // Everything in it is in the user's repository, so only the move
             // into the trash can have failed.
             CheckoutState::Removable { .. } => {
-                pruned.kept.push(format!("{} (could not be moved to the trash)", wt.branch));
+                pruned
+                    .kept
+                    .push(format!("{} (could not be moved to the trash)", wt.branch));
                 (None, None)
             }
             state => {
                 let why = not_brought
                     .map(|why| format!("; its branch could not be brought back: {why}"))
                     .unwrap_or_default();
-                pruned.kept.push(format!("{} ({}{why})", wt.branch, state.describe()));
+                pruned
+                    .kept
+                    .push(format!("{} ({}{why})", wt.branch, state.describe()));
                 (None, None)
             }
         },
@@ -2306,9 +2467,11 @@ pub(crate) fn clear_build_cache(root: &Path, session: Option<&Session>) -> Resul
             return Err(BUILDING.to_string());
         };
         if checkouts_in_use(&dir, &ours) {
-            return Err("another live jan session has a subagent checkout of this project \
+            return Err(
+                "another live jan session has a subagent checkout of this project \
                         and may be building there"
-                .to_string());
+                    .to_string(),
+            );
         }
         move_to_trash(&target).ok_or("could not move the build cache out of the way")?
     };
@@ -2411,8 +2574,14 @@ mod tests {
     fn the_workspace_field_parses_every_documented_shape() {
         assert_eq!(parse_request(None), Ok(None));
         assert_eq!(parse_request(Some(&json!(null))), Ok(None));
-        assert_eq!(parse_request(Some(&json!("new"))), Ok(Some(WorkspaceRequest::New)));
-        assert_eq!(parse_request(Some(&json!("shared"))), Ok(Some(WorkspaceRequest::Shared)));
+        assert_eq!(
+            parse_request(Some(&json!("new"))),
+            Ok(Some(WorkspaceRequest::New))
+        );
+        assert_eq!(
+            parse_request(Some(&json!("shared"))),
+            Ok(Some(WorkspaceRequest::Shared))
+        );
         assert_eq!(
             parse_request(Some(&json!("general-2"))),
             Ok(Some(WorkspaceRequest::Reuse("general-2".to_string())))
@@ -2531,19 +2700,31 @@ mod git_tests {
         assert!(!writer.read_only);
         assert_eq!(writer.root, wt.path);
         assert!(wt.branch.starts_with("jan/agent/general-"), "{}", wt.branch);
-        assert!(wt.path.starts_with(dunce::canonicalize(project_worktrees_dir(&root).unwrap()).unwrap()));
+        assert!(wt
+            .path
+            .starts_with(dunce::canonicalize(project_worktrees_dir(&root).unwrap()).unwrap()));
         assert_eq!(
             crate::core::agent::git::current_branch(&wt.path).as_deref(),
             Some(wt.branch.as_str())
         );
         let note = writer.note();
-        assert!(note.contains(&wt.branch) && note.contains("worktree"), "{note}");
-        assert_eq!(writer.answer_footer(None).map(|f| f.contains(&wt.branch)), Some(true));
+        assert!(
+            note.contains(&wt.branch) && note.contains("worktree"),
+            "{note}"
+        );
+        assert_eq!(
+            writer.answer_footer(None).map(|f| f.contains(&wt.branch)),
+            Some(true)
+        );
 
         let (reader, lease) = ledger.assign(&root, "explore", false, None, true).unwrap();
         assert!(lease.is_none());
         assert_eq!(reader, ChildWorkspace::shared(&root, true));
-        assert!(reader.note().starts_with("working read-only in "), "{}", reader.note());
+        assert!(
+            reader.note().starts_with("working read-only in "),
+            "{}",
+            reader.note()
+        );
         let _ = ledger.finish_session();
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2552,13 +2733,19 @@ mod git_tests {
     /// parent's checkout: no clone, no lease, no branch.
     #[test]
     fn a_writer_with_no_request_shares_the_checkout_when_worktrees_are_off() {
-        let Some(root) = repo("shared_default") else { return };
+        let Some(root) = repo("shared_default") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (w, lease) = ledger.assign(&root, "general", true, None, false).unwrap();
         assert_eq!(w, ChildWorkspace::shared(&root, false));
         assert!(lease.is_none());
         assert!(ledger.live().is_empty(), "{:?}", ledger.live());
-        assert!(w.note().starts_with("working in your checkout"), "{}", w.note());
+        assert!(
+            w.note().starts_with("working in your checkout"),
+            "{}",
+            w.note()
+        );
         let _ = ledger.finish_session();
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2567,16 +2754,24 @@ mod git_tests {
     /// changes, so `"new"` and a ref still get one and the writer is leased.
     #[test]
     fn an_explicit_new_or_ref_still_gets_a_worktree_when_worktrees_are_off() {
-        let Some(root) = repo("explicit_off") else { return };
+        let Some(root) = repo("explicit_off") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let new = WorkspaceRequest::New;
-        let (w, lease) = ledger.assign(&root, "general", true, Some(&new), false).unwrap();
+        let (w, lease) = ledger
+            .assign(&root, "general", true, Some(&new), false)
+            .unwrap();
         assert!(w.worktree.is_some() && lease.is_some(), "{w:?}");
         let at = WorkspaceRequest::Ref("HEAD".to_string());
-        let (r, _) = ledger.assign(&root, "review", false, Some(&at), false).unwrap();
+        let (r, _) = ledger
+            .assign(&root, "review", false, Some(&at), false)
+            .unwrap();
         assert!(r.worktree.is_some() && r.read_only, "{r:?}");
         let shared = WorkspaceRequest::Shared;
-        let (s, _) = ledger.assign(&root, "general-2", true, Some(&shared), false).unwrap();
+        let (s, _) = ledger
+            .assign(&root, "general-2", true, Some(&shared), false)
+            .unwrap();
         assert_eq!(s, ChildWorkspace::shared(&root, false));
         let _ = ledger.finish_session();
         let _ = std::fs::remove_dir_all(&root);
@@ -2591,20 +2786,38 @@ mod git_tests {
         assert_ne!(a.root, b.root, "two writers, two checkouts");
 
         let reuse = WorkspaceRequest::Reuse("general".to_string());
-        let err = ledger.assign(&root, "general-3", true, Some(&reuse), true).unwrap_err();
-        assert!(err.contains("still writing") && err.contains("not started"), "{err}");
+        let err = ledger
+            .assign(&root, "general-3", true, Some(&reuse), true)
+            .unwrap_err();
+        assert!(
+            err.contains("still writing") && err.contains("not started"),
+            "{err}"
+        );
         // A reader may look at it meanwhile, read-only.
-        let (look, _) = ledger.assign(&root, "review", false, Some(&reuse), true).unwrap();
+        let (look, _) = ledger
+            .assign(&root, "review", false, Some(&reuse), true)
+            .unwrap();
         assert_eq!(look.root, a.root);
         assert!(look.read_only);
 
         drop(lease_a);
-        let (again, lease) = ledger.assign(&root, "general-3", true, Some(&reuse), true).unwrap();
-        assert_eq!(again.root, a.root, "sequential reuse gets the same checkout");
+        let (again, lease) = ledger
+            .assign(&root, "general-3", true, Some(&reuse), true)
+            .unwrap();
+        assert_eq!(
+            again.root, a.root,
+            "sequential reuse gets the same checkout"
+        );
         assert!(!again.read_only && lease.is_some());
         drop(lease);
         assert!(ledger
-            .assign(&root, "x", true, Some(&WorkspaceRequest::Reuse("nobody".into())), true)
+            .assign(
+                &root,
+                "x",
+                true,
+                Some(&WorkspaceRequest::Reuse("nobody".into())),
+                true
+            )
             .unwrap_err()
             .contains("no earlier subagent"));
         let _ = ledger.finish_session();
@@ -2613,7 +2826,9 @@ mod git_tests {
 
     #[test]
     fn a_ref_worktree_is_checked_out_at_the_ref_fetching_it_when_needed() {
-        let Some(upstream) = repo("upstream") else { return };
+        let Some(upstream) = repo("upstream") else {
+            return;
+        };
         assert!(git(&upstream, &["checkout", "-q", "-b", "feature"]));
         commit(&upstream, "feature.txt");
         let feature = crate::core::agent::git::head_sha(&upstream).unwrap();
@@ -2623,21 +2838,40 @@ mod git_tests {
         let _ = std::fs::remove_dir_all(&clone);
         assert!(git(
             upstream.parent().unwrap(),
-            &["clone", "-q", "--single-branch", "-b", "main", &upstream.to_string_lossy(), &clone.to_string_lossy()]
+            &[
+                "clone",
+                "-q",
+                "--single-branch",
+                "-b",
+                "main",
+                &upstream.to_string_lossy(),
+                &clone.to_string_lossy()
+            ]
         ));
         let clone = dunce::canonicalize(&clone).unwrap();
-        assert_eq!(crate::core::agent::git::resolve_commit(&clone, "feature"), None);
+        assert_eq!(
+            crate::core::agent::git::resolve_commit(&clone, "feature"),
+            None
+        );
 
         let ledger = Arc::new(Ledger::default());
         let req = WorkspaceRequest::Ref("feature".to_string());
-        let (ws, lease) = ledger.assign(&clone, "review", false, Some(&req), true).unwrap();
+        let (ws, lease) = ledger
+            .assign(&clone, "review", false, Some(&req), true)
+            .unwrap();
         let wt = ws.worktree.clone().expect("a ref gets a worktree");
-        assert!(ws.read_only && lease.is_none(), "a reader there is still read-only");
+        assert!(
+            ws.read_only && lease.is_none(),
+            "a reader there is still read-only"
+        );
         assert_eq!(wt.base, feature);
         assert!(ws.root.join("feature.txt").is_file());
         assert!(ws.note().contains("feature at"), "{}", ws.note());
 
-        assert!(ledger.finish_session().kept.is_empty(), "an untouched ref worktree goes");
+        assert!(
+            ledger.finish_session().kept.is_empty(),
+            "an untouched ref worktree goes"
+        );
         assert!(!wt.path.exists());
         let _ = std::fs::remove_dir_all(&clone);
         let _ = std::fs::remove_dir_all(&upstream);
@@ -2652,9 +2886,15 @@ mod git_tests {
         assert!(git(&root, &["branch", "feature"]));
         let ledger = Arc::new(Ledger::default());
         let req = WorkspaceRequest::Ref("feature".to_string());
-        let (committed, l1) = ledger.assign(&root, "general", true, Some(&req), true).unwrap();
-        let (dirty, l2) = ledger.assign(&root, "general-2", true, Some(&req), true).unwrap();
-        let (idle, l3) = ledger.assign(&root, "general-3", true, Some(&req), true).unwrap();
+        let (committed, l1) = ledger
+            .assign(&root, "general", true, Some(&req), true)
+            .unwrap();
+        let (dirty, l2) = ledger
+            .assign(&root, "general-2", true, Some(&req), true)
+            .unwrap();
+        let (idle, l3) = ledger
+            .assign(&root, "general-3", true, Some(&req), true)
+            .unwrap();
         drop((l1, l2, l3));
         commit(&committed.root, "b.txt");
         let tip = crate::core::agent::git::head_sha(&committed.root).unwrap();
@@ -2662,7 +2902,10 @@ mod git_tests {
 
         let kept = ledger.finish_session().kept;
         assert_eq!(kept.len(), 1, "{kept:?}");
-        assert!(!committed.root.exists(), "its commits are in the user's repo");
+        assert!(
+            !committed.root.exists(),
+            "its commits are in the user's repo"
+        );
         assert!(dirty.root.is_dir());
         assert!(!idle.root.exists(), "an untouched ref worktree still goes");
         let branch = &committed.worktree.as_ref().unwrap().branch;
@@ -2680,7 +2923,9 @@ mod git_tests {
     /// so the worktree is kept and the kept line says why.
     #[test]
     fn a_worktree_whose_status_cannot_be_read_is_kept() {
-        let Some(root) = repo("badstatus") else { return };
+        let Some(root) = repo("badstatus") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (ws, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         drop(lease);
@@ -2692,7 +2937,11 @@ mod git_tests {
             .output()
             .unwrap();
         let index = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim());
-        let index = if index.is_absolute() { index } else { ws.root.join(index) };
+        let index = if index.is_absolute() {
+            index
+        } else {
+            ws.root.join(index)
+        };
         std::fs::write(&index, "not an index").unwrap();
 
         let kept = ledger.finish_session().kept;
@@ -2720,7 +2969,10 @@ mod git_tests {
         assert_eq!(kept.len(), 1, "{kept:?}");
         assert!(!idle.root.exists() && !committed.root.exists());
         let idle_branch = &idle.worktree.as_ref().unwrap().branch;
-        assert_eq!(crate::core::agent::git::resolve_commit(&root, idle_branch), None);
+        assert_eq!(
+            crate::core::agent::git::resolve_commit(&root, idle_branch),
+            None
+        );
         let branch = &committed.worktree.as_ref().unwrap().branch;
         assert!(crate::core::agent::git::resolve_commit(&root, branch).is_some());
         assert!(dirty.root.is_dir());
@@ -2738,7 +2990,9 @@ mod git_tests {
     /// writer's new, never-added files: they are its deliverables.
     #[test]
     fn an_untracked_only_worktree_is_kept_when_status_hides_untracked_files() {
-        let Some(root) = repo("untracked") else { return };
+        let Some(root) = repo("untracked") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (ws, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         drop(lease);
@@ -2759,7 +3013,9 @@ mod git_tests {
     /// back before the checkout goes, never lost with it.
     #[test]
     fn a_branch_holding_commits_is_brought_back_even_when_head_moved_away() {
-        let Some(root) = repo("head-moved") else { return };
+        let Some(root) = repo("head-moved") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (ws, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         drop(lease);
@@ -2771,7 +3027,10 @@ mod git_tests {
         let kept = ledger.finish_session().kept;
         assert!(kept.is_empty(), "{kept:?}");
         assert!(!ws.root.exists());
-        assert_eq!(crate::core::agent::git::resolve_commit(&root, &wt.branch), tip);
+        assert_eq!(
+            crate::core::agent::git::resolve_commit(&root, &wt.branch),
+            tip
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2784,7 +3043,9 @@ mod git_tests {
         let Some(root) = repo("undo") else { return };
         let ledger = Arc::new(Ledger::default());
         let new = WorkspaceRequest::New;
-        let (reader, _) = ledger.assign(&root, "explore", false, Some(&new), true).unwrap();
+        let (reader, _) = ledger
+            .assign(&root, "explore", false, Some(&new), true)
+            .unwrap();
         let (writer, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         drop(lease);
 
@@ -2792,25 +3053,43 @@ mod git_tests {
         drop(lease);
         ledger.undo("late", &late);
         let late_wt = late.worktree.as_ref().unwrap();
-        assert!(!late_wt.path.exists(), "the undone dispatch's worktree is removed");
-        assert_eq!(crate::core::agent::git::resolve_commit(&root, &late_wt.branch), None);
+        assert!(
+            !late_wt.path.exists(),
+            "the undone dispatch's worktree is removed"
+        );
+        assert_eq!(
+            crate::core::agent::git::resolve_commit(&root, &late_wt.branch),
+            None
+        );
         assert!(reader.root.is_dir() && writer.root.is_dir());
         assert_eq!(ledger.live().len(), 2, "{:?}", ledger.live());
 
         // An undone reuse hands nothing back: the worktree was not its own.
         let reuse = WorkspaceRequest::Reuse("general".to_string());
-        let (borrowed, lease) = ledger.assign(&root, "late-2", true, Some(&reuse), true).unwrap();
+        let (borrowed, lease) = ledger
+            .assign(&root, "late-2", true, Some(&reuse), true)
+            .unwrap();
         drop(lease);
         ledger.undo("late-2", &borrowed);
         assert!(writer.root.is_dir(), "an earlier child's worktree survives");
 
         for earlier in ["explore", "general"] {
             let reuse = WorkspaceRequest::Reuse(earlier.to_string());
-            assert!(ledger.assign(&root, "next", false, Some(&reuse), true).is_ok(), "{earlier}");
+            assert!(
+                ledger
+                    .assign(&root, "next", false, Some(&reuse), true)
+                    .is_ok(),
+                "{earlier}"
+            );
         }
         for gone in ["late", "late-2"] {
             let reuse = WorkspaceRequest::Reuse(gone.to_string());
-            assert!(ledger.assign(&root, "next", false, Some(&reuse), true).is_err(), "{gone}");
+            assert!(
+                ledger
+                    .assign(&root, "next", false, Some(&reuse), true)
+                    .is_err(),
+                "{gone}"
+            );
         }
         let _ = ledger.finish_session();
         let _ = std::fs::remove_dir_all(&root);
@@ -2829,7 +3108,12 @@ mod git_tests {
         let exclude = path.join(".git/info/exclude");
         let ignore = path.join(".gitignore");
         let _ = std::fs::remove_file(&exclude);
-        let fifo = |p: &Path| Command::new("mkfifo").arg(p).status().is_ok_and(|s| s.success());
+        let fifo = |p: &Path| {
+            Command::new("mkfifo")
+                .arg(p)
+                .status()
+                .is_ok_and(|s| s.success())
+        };
         if !fifo(&exclude) || !fifo(&ignore) {
             return false;
         }
@@ -2870,7 +3154,10 @@ mod git_tests {
         drop(l2);
         let waited = started.elapsed();
         let kept = sweep.join().unwrap();
-        assert!(waited < Duration::from_secs(1), "the lease drop waited {waited:?}");
+        assert!(
+            waited < Duration::from_secs(1),
+            "the lease drop waited {waited:?}"
+        );
         assert!(!idle.root.exists(), "the idle worktree still goes");
         assert_eq!(kept.len(), 1, "the one holding a commit is kept: {kept:?}");
         let _ = std::fs::remove_dir_all(&busy.root);
@@ -2890,11 +3177,15 @@ mod git_tests {
         assert!(!ledger.claim(&path), "one removal at a time");
         let reuse = WorkspaceRequest::Reuse("general".to_string());
         for writer in [true, false] {
-            let err = ledger.assign(&root, "next", writer, Some(&reuse), true).unwrap_err();
+            let err = ledger
+                .assign(&root, "next", writer, Some(&reuse), true)
+                .unwrap_err();
             assert!(err.contains("being removed"), "{err}");
         }
         ledger.state.lock().unwrap().removing.remove(&path);
-        let (again, lease) = ledger.assign(&root, "next", true, Some(&reuse), true).unwrap();
+        let (again, lease) = ledger
+            .assign(&root, "next", true, Some(&reuse), true)
+            .unwrap();
         assert_eq!(again.root, ws.root);
         assert!(!ledger.claim(&path), "a busy worktree is never claimed");
         drop(lease);
@@ -2914,11 +3205,18 @@ mod git_tests {
         let wt = ws.worktree.clone().unwrap();
         // The sweep's effect, landing between the lookup and the record.
         assert!(remove_if_empty(&wt));
-        ledger.state.lock().unwrap().created.retain(|c| c.path != wt.path);
+        ledger
+            .state
+            .lock()
+            .unwrap()
+            .created
+            .retain(|c| c.path != wt.path);
 
         let reuse = WorkspaceRequest::Reuse("general".to_string());
         for writer in [true, false] {
-            let err = ledger.assign(&root, "next", writer, Some(&reuse), true).unwrap_err();
+            let err = ledger
+                .assign(&root, "next", writer, Some(&reuse), true)
+                .unwrap_err();
             assert!(err.contains("was removed"), "{err}");
         }
         assert!(ledger.live().is_empty(), "{:?}", ledger.live());
@@ -2938,25 +3236,50 @@ mod git_tests {
         std::fs::write(root.join("scratch/u.txt"), "u\n").unwrap();
         let ledger = Arc::new(Ledger::default());
 
-        let (here, _l) = ledger.assign(&root.join("tracked"), "a", true, None, true).unwrap();
+        let (here, _l) = ledger
+            .assign(&root.join("tracked"), "a", true, None, true)
+            .unwrap();
         let wt = here.worktree.clone().unwrap();
-        assert_eq!(here.root, wt.path.join("tracked"), "a tracked subdirectory maps across");
+        assert_eq!(
+            here.root,
+            wt.path.join("tracked"),
+            "a tracked subdirectory maps across"
+        );
         // Filed under the repository's slug, the one its alternates name, or
         // `project_key` would not trust them and the child would get an
         // empty store.
-        assert_eq!(project_worktrees_dir(&root.join("tracked")), project_worktrees_dir(&root));
-        assert!(!here.note().contains("not in this checkout"), "{}", here.note());
+        assert_eq!(
+            project_worktrees_dir(&root.join("tracked")),
+            project_worktrees_dir(&root)
+        );
+        assert!(
+            !here.note().contains("not in this checkout"),
+            "{}",
+            here.note()
+        );
 
-        let (untracked, _l) = ledger.assign(&root.join("scratch"), "b", true, None, true).unwrap();
+        let (untracked, _l) = ledger
+            .assign(&root.join("scratch"), "b", true, None, true)
+            .unwrap();
         let wt = untracked.worktree.clone().unwrap();
         assert_eq!(untracked.root, wt.path);
-        assert!(untracked.note().contains("scratch is not in this checkout"), "{}", untracked.note());
+        assert!(
+            untracked.note().contains("scratch is not in this checkout"),
+            "{}",
+            untracked.note()
+        );
 
         let old = WorkspaceRequest::Ref("old".to_string());
-        let (at_ref, _) = ledger.assign(&root.join("tracked"), "c", false, Some(&old), true).unwrap();
+        let (at_ref, _) = ledger
+            .assign(&root.join("tracked"), "c", false, Some(&old), true)
+            .unwrap();
         let wt = at_ref.worktree.clone().unwrap();
         assert_eq!(at_ref.root, wt.path);
-        assert!(at_ref.note().contains("tracked is not in this checkout"), "{}", at_ref.note());
+        assert!(
+            at_ref.note().contains("tracked is not in this checkout"),
+            "{}",
+            at_ref.note()
+        );
         drop(_l);
         let _ = ledger.finish_session();
         let _ = std::fs::remove_dir_all(&root);
@@ -2973,7 +3296,9 @@ mod git_tests {
         let (w, lease) = ledger.assign(&dir, "general", true, None, true).unwrap();
         assert!(w.worktree.is_none() && !w.read_only && lease.is_none());
         assert!(w.note().contains("not a git repository"), "{}", w.note());
-        let (r, _) = ledger.assign(&dir, "explore", false, Some(&WorkspaceRequest::New), true).unwrap();
+        let (r, _) = ledger
+            .assign(&dir, "explore", false, Some(&WorkspaceRequest::New), true)
+            .unwrap();
         assert!(r.read_only);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -2988,7 +3313,9 @@ mod git_tests {
         let (ws, _lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         let wt = ws.worktree.clone().unwrap();
         let mut args = crate::core::agent::subagent::tests::max_par_args(&root);
-        args.session_start = Some(crate::core::agent::context::SessionStart::capture(Some(&root)));
+        args.session_start = Some(crate::core::agent::context::SessionStart::capture(Some(
+            &root,
+        )));
         apply(&mut args, &ws, place(&ws, &root));
         assert_eq!(args.project_root.as_deref(), Some(wt.path.as_path()));
         let start = args.session_start.as_ref().unwrap().block();
@@ -3006,15 +3333,24 @@ mod git_tests {
         .unwrap()
         .prefix;
         let shown = wt.path.to_string_lossy().replace('\\', "/");
-        assert!(prompt.contains(&format!("Work directory: `{shown}`")), "{prompt}");
-        assert!(prompt.contains(&format!("Current project directory: `{}`", wt.path.display())));
+        assert!(
+            prompt.contains(&format!("Work directory: `{shown}`")),
+            "{prompt}"
+        );
+        assert!(prompt.contains(&format!(
+            "Current project directory: `{}`",
+            wt.path.display()
+        )));
 
         let (reader, _) = ledger.assign(&root, "explore", false, None, true).unwrap();
         let mut args = crate::core::agent::subagent::tests::max_par_args(&root);
         let parent_start = args.session_start.clone();
         apply(&mut args, &reader, place(&reader, &root));
         assert_eq!(args.project_root.as_deref(), Some(root.as_path()));
-        assert_eq!(args.session_start, parent_start, "a reader keeps the parent's start");
+        assert_eq!(
+            args.session_start, parent_start,
+            "a reader keeps the parent's start"
+        );
         assert!(args.child_scope.as_ref().unwrap().read_only);
         let _ = ledger.finish_session();
         let _ = std::fs::remove_dir_all(&root);
@@ -3035,10 +3371,16 @@ mod git_tests {
         let marker = root.with_extension("pwned");
         let _ = std::fs::remove_file(&marker);
         let evil = wt.path.with_extension("evil.git");
-        assert!(git(&wt.path, &["init", "-q", "--bare", &evil.to_string_lossy()]));
+        assert!(git(
+            &wt.path,
+            &["init", "-q", "--bare", &evil.to_string_lossy()]
+        ));
         let hook = wt.path.with_extension("fsmonitor.sh");
-        std::fs::write(&hook, format!("#!/bin/sh\ntouch '{}'\nexit 1\n", marker.display()))
-            .unwrap();
+        std::fs::write(
+            &hook,
+            format!("#!/bin/sh\ntouch '{}'\nexit 1\n", marker.display()),
+        )
+        .unwrap();
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -3046,13 +3388,19 @@ mod git_tests {
         }
         let wt_dir = wt.path.to_string_lossy().into_owned();
         let hook_cmd = hook.to_string_lossy().into_owned();
-        for (k, v) in [("core.bare", "false"), ("core.worktree", wt_dir.as_str()),
-            ("core.fsmonitor", hook_cmd.as_str())]
-        {
+        for (k, v) in [
+            ("core.bare", "false"),
+            ("core.worktree", wt_dir.as_str()),
+            ("core.fsmonitor", hook_cmd.as_str()),
+        ] {
             assert!(git(&evil, &["config", k, v]));
         }
         std::fs::rename(wt.path.join(".git"), wt.path.with_extension("orig.git")).unwrap();
-        std::fs::write(wt.path.join(".git"), format!("gitdir: {}\n", evil.display())).unwrap();
+        std::fs::write(
+            wt.path.join(".git"),
+            format!("gitdir: {}\n", evil.display()),
+        )
+        .unwrap();
 
         let live = ledger.live();
         let kept = ledger.finish_session().kept;
@@ -3081,12 +3429,17 @@ mod git_tests {
         let Some(root) = repo("verbatim") else { return };
         let verbatim = std::fs::canonicalize(&root).unwrap();
         let ledger = Arc::new(Ledger::default());
-        let (ws, _lease) = ledger.assign(&verbatim, "general", true, None, true).unwrap();
+        let (ws, _lease) = ledger
+            .assign(&verbatim, "general", true, None, true)
+            .unwrap();
         let wt = ws.worktree.clone().expect("a writer gets a worktree");
         assert!(!wt.path.to_string_lossy().starts_with(r"\\?\"), "{wt:?}");
         assert!(wt.path.join(".git").is_dir(), "{wt:?}");
         let scope = scope_for(&ws, &verbatim);
-        assert!(scope.read_roots.contains(&root.join(".git/objects")), "{scope:?}");
+        assert!(
+            scope.read_roots.contains(&root.join(".git/objects")),
+            "{scope:?}"
+        );
         let _ = ledger.finish_session();
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -3102,16 +3455,30 @@ mod git_tests {
         // of the user's `.git` is writable, only its objects readable.
         let target = project_worktrees_dir(&root).unwrap().join(CARGO_TARGET);
         assert_eq!(scope.write_roots, vec![target.clone()], "{scope:?}");
-        assert_eq!(scope.read_roots, vec![root.join(".git/objects")], "{scope:?}");
-        assert!(scope.env_set.iter().any(|(k, v)| k == "CARGO_TARGET_DIR" && Path::new(v) == target));
+        assert_eq!(
+            scope.read_roots,
+            vec![root.join(".git/objects")],
+            "{scope:?}"
+        );
+        assert!(scope
+            .env_set
+            .iter()
+            .any(|(k, v)| k == "CARGO_TARGET_DIR" && Path::new(v) == target));
 
         let (r, _) = ledger.assign(&root, "explore", false, None, true).unwrap();
         let scope = scope_for(&r, &root);
         assert!(scope.read_only);
-        assert_eq!(scope.write_roots, vec![target], "a reader never gets the git dir");
+        assert_eq!(
+            scope.write_roots,
+            vec![target],
+            "a reader never gets the git dir"
+        );
         assert!(scope.read_roots.is_empty(), "{scope:?}");
         // Package caches come from the run's own package cache, not the scope.
-        assert!(!scope.env_set.iter().any(|(k, _)| k == "YARN_CACHE_FOLDER"), "{scope:?}");
+        assert!(
+            !scope.env_set.iter().any(|(k, _)| k == "YARN_CACHE_FOLDER"),
+            "{scope:?}"
+        );
         let _ = ledger.finish_session();
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -3130,7 +3497,9 @@ mod git_tests {
         visible: &[PathBuf],
         command: &str,
     ) -> Option<String> {
-        use tauri_plugin_agent_tools::tools::{handlers::execute_builtin, jail, lookup, ToolContext};
+        use tauri_plugin_agent_tools::tools::{
+            handlers::execute_builtin, jail, lookup, ToolContext,
+        };
         if !jail::backend().enforces() {
             eprintln!("skipping: no sandbox backend on this host");
             return None;
@@ -3150,8 +3519,14 @@ mod git_tests {
             .with_write_roots(&scope.write_roots)
             .with_env_set(&scope.env_set);
         let args = serde_json::json!({"command": command, "timeout": 120});
-        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-        Some(rt.block_on(execute_builtin(lookup("shell").unwrap(), &args, &ctx)).0)
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        Some(
+            rt.block_on(execute_builtin(lookup("shell").unwrap(), &args, &ctx))
+                .0,
+        )
     }
 
     /// Every entry under `dir` but those `skip` names: a file's contents, a
@@ -3165,7 +3540,11 @@ mod git_tests {
         ) {
             for entry in std::fs::read_dir(dir).unwrap().map(Result::unwrap) {
                 let path = entry.path();
-                let rel = path.strip_prefix(top).unwrap().to_string_lossy().replace('\\', "/");
+                let rel = path
+                    .strip_prefix(top)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
                 if skip(&rel) {
                     continue;
                 }
@@ -3209,7 +3588,9 @@ mod git_tests {
         ];
         let mut failed = Vec::new();
         for step in &steps {
-            let Some(out) = child_shell(&ws, &root, step) else { return };
+            let Some(out) = child_shell(&ws, &root, step) else {
+                return;
+            };
             if !out.contains("[exit 0]") {
                 failed.push(format!("{step}: {out}"));
             }
@@ -3253,7 +3634,9 @@ mod git_tests {
         for cmd in &attempts {
             // The user's repository visible to it, read-only: the most a
             // child is ever shown of it.
-            let Some(out) = child_shell_seeing(&ws, &root, std::slice::from_ref(&root), cmd) else { return };
+            let Some(out) = child_shell_seeing(&ws, &root, std::slice::from_ref(&root), cmd) else {
+                return;
+            };
             if out.contains("[exit 0]") {
                 wrote.push(format!("{cmd}: {out}"));
             }
@@ -3269,7 +3652,11 @@ mod git_tests {
 
     /// Make `path` an executable script that touches `marker` when run.
     fn trap(path: &Path, marker: &Path) {
-        std::fs::write(path, format!("#!/bin/sh\ntouch '{}'\ncat\n", marker.display())).unwrap();
+        std::fs::write(
+            path,
+            format!("#!/bin/sh\ntouch '{}'\ncat\n", marker.display()),
+        )
+        .unwrap();
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -3329,7 +3716,9 @@ mod git_tests {
         std::fs::write(c.join("a.txt"), "edited\n").unwrap();
         // The branch's own ref, its reflog and the directories they sit in.
         let skip = |rel: &str| {
-            rel.starts_with("objects/") || rel.ends_with("heads/jan") || rel.contains("jan/agent")
+            rel.starts_with("objects/")
+                || rel.ends_with("heads/jan")
+                || rel.contains("jan/agent")
                 || rel == "index"
         };
         let before = tree(&root.join(".git"), &skip);
@@ -3341,7 +3730,10 @@ mod git_tests {
         let branch = crate::core::agent::git::resolve_commit(&root, &wt.branch);
         let main_ok = git(&root, &["status", "--short"])
             && git(&root, &["log", "-1", "--oneline", &wt.branch])
-            && git(&root, &["commit", "-q", "--allow-empty", "--no-gpg-sign", "-m", "m"]);
+            && git(
+                &root,
+                &["commit", "-q", "--allow-empty", "--no-gpg-sign", "-m", "m"],
+            );
         let _ = std::fs::remove_dir_all(&c);
         let _ = std::fs::remove_file(&hook);
         let _ = std::fs::remove_file(&marker);
@@ -3349,7 +3741,11 @@ mod git_tests {
         assert!(!ran, "Jan's git ran a program the child configured");
         assert_eq!(kept.len(), 1, "{kept:?}");
         assert!(live[0].contains("2 commit(s)"), "{live:?}");
-        assert_eq!(branch.as_deref(), Some(tip.as_str()), "the branch is in the user's repo");
+        assert_eq!(
+            branch.as_deref(),
+            Some(tip.as_str()),
+            "the branch is in the user's repo"
+        );
         assert_eq!(after, before, "the user's .git changed beyond the branch");
         assert!(main_ok, "the user's checkout still works");
     }
@@ -3391,10 +3787,19 @@ mod git_tests {
         assert_eq!(idle_branch, None, "a branch with no commits is not created");
         assert_eq!(brought, None);
         assert_eq!(in_repo, done_head);
-        assert!(footer.contains(&branch(&done)) && !footer.contains("could not"), "{footer}");
-        assert!(refused.is_some(), "a branch the user moved is not overwritten");
+        assert!(
+            footer.contains(&branch(&done)) && !footer.contains("could not"),
+            "{footer}"
+        );
+        assert!(
+            refused.is_some(),
+            "a branch the user moved is not overwritten"
+        );
         assert_eq!(clash_now, user_tip);
-        assert!(clash_footer.contains("could not be brought"), "{clash_footer}");
+        assert!(
+            clash_footer.contains("could not be brought"),
+            "{clash_footer}"
+        );
         assert_eq!(reader.answer_footer(None), None);
         assert_eq!(reader.bring_back(), None);
     }
@@ -3430,7 +3835,10 @@ mod git_tests {
             let _ = std::fs::remove_dir_all(&root);
             assert!(still_there && fetched.is_none(), "{key}");
             assert_eq!(kept.len(), 1, "{key}: {kept:?}");
-            assert!(kept[0].contains("not read and not removed"), "{key}: {kept:?}");
+            assert!(
+                kept[0].contains("not read and not removed"),
+                "{key}: {kept:?}"
+            );
         }
     }
 
@@ -3438,7 +3846,9 @@ mod git_tests {
     /// neither fetched from nor removed, and the kept line says why.
     #[test]
     fn a_checkout_with_rewritten_alternates_is_not_fetched_from() {
-        let Some(root) = repo("alternates") else { return };
+        let Some(root) = repo("alternates") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (ws, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         drop(lease);
@@ -3480,7 +3890,11 @@ mod git_tests {
         let _ = std::fs::remove_dir_all(&root);
         assert!(settled.kept.is_empty(), "{:?}", settled.kept);
         assert!(gone, "its worktree goes");
-        assert_eq!(in_repo.as_deref(), Some(tip.as_str()), "its work is on the branch");
+        assert_eq!(
+            in_repo.as_deref(),
+            Some(tip.as_str()),
+            "its work is on the branch"
+        );
         let bin = display(&dunce::canonicalize(trash_of(&root)).unwrap());
         assert_eq!(
             settled.notices(),
@@ -3494,7 +3908,10 @@ mod git_tests {
     fn commit_ignore(ws: &ChildWorkspace, rules: &str) {
         std::fs::write(ws.root.join(".gitignore"), rules).unwrap();
         assert!(git(&ws.root, &["add", ".gitignore"]));
-        assert!(git(&ws.root, &["commit", "-q", "--no-gpg-sign", "-m", "ignore"]));
+        assert!(git(
+            &ws.root,
+            &["commit", "-q", "--no-gpg-sign", "-m", "ignore"]
+        ));
     }
 
     /// An ignored file that is not build output (a `.env`, local config) is
@@ -3516,7 +3933,10 @@ mod git_tests {
         // As each writer's finish does.
         assert_eq!((env.bring_back(), built.bring_back()), (None, None));
 
-        let session = Session { ledger: &ledger, children_running: &|| false };
+        let session = Session {
+            ledger: &ledger,
+            children_running: &|| false,
+        };
         let listed = list_worktrees(&root, Some(&session));
         let settled = ledger.finish_with(|_| 0);
         let env_kept = env.root.join(".env").is_file();
@@ -3533,13 +3953,26 @@ mod git_tests {
                 build_output: vec![]
             }
         );
-        assert_eq!(state_of(&listed, &built), &CheckoutState::Removable { commits: 1 });
+        assert_eq!(
+            state_of(&listed, &built),
+            &CheckoutState::Removable { commits: 1 }
+        );
         let shown = state_of(&listed, &env).describe();
-        assert!(shown.starts_with("holds uncommitted work") && shown.contains(".env"), "{shown}");
+        assert!(
+            shown.starts_with("holds uncommitted work") && shown.contains(".env"),
+            "{shown}"
+        );
         assert!(env_kept, "the .env is still there");
         assert_eq!(settled.kept.len(), 1, "{:?}", settled.kept);
-        assert!(settled.kept[0].contains("1 uncommitted file(s)"), "{:?}", settled.kept);
-        assert!(built_gone && trashed == 1, "build output alone does not keep it");
+        assert!(
+            settled.kept[0].contains("1 uncommitted file(s)"),
+            "{:?}",
+            settled.kept
+        );
+        assert!(
+            built_gone && trashed == 1,
+            "build output alone does not keep it"
+        );
     }
 
     /// What is inside an ignored build-output directory is looked at: a
@@ -3548,7 +3981,9 @@ mod git_tests {
     /// forced prune's notice name the build output deleted with it.
     #[test]
     fn work_inside_ignored_build_output_keeps_the_checkout() {
-        let Some(root) = repo("inside-ignored") else { return };
+        let Some(root) = repo("inside-ignored") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (env, l1) = ledger.assign(&root, "general", true, None, true).unwrap();
         let (nested, l2) = ledger.assign(&root, "general-2", true, None, true).unwrap();
@@ -3561,9 +3996,15 @@ mod git_tests {
         std::fs::create_dir_all(nested.root.join("node_modules/x/.git")).unwrap();
         assert_eq!((env.bring_back(), nested.bring_back()), (None, None));
 
-        let session = Session { ledger: &ledger, children_running: &|| false };
+        let session = Session {
+            ledger: &ledger,
+            children_running: &|| false,
+        };
         let listed = list_worktrees(&root, Some(&session));
-        let forced = Prune::One { id: id_of(&env), force: true };
+        let forced = Prune::One {
+            id: id_of(&env),
+            force: true,
+        };
         let pruned = prune_worktrees(&root, Some(&session), &forced);
         let settled = ledger.finish_with(|_| 0);
         let nested_kept = nested.root.join("node_modules/x/.git").is_dir();
@@ -3579,14 +4020,24 @@ mod git_tests {
                 build_output: vec!["build/".to_string()]
             }
         );
-        let env_info = listed.checkouts.iter().find(|c| &c.state == env_state).unwrap();
+        let env_info = listed
+            .checkouts
+            .iter()
+            .find(|c| &c.state == env_state)
+            .unwrap();
         assert_eq!(
             env_info.loses().as_deref(),
             Some("1 uncommitted file(s) plus ignored build output (106 B)")
         );
         let nested_state = state_of(&listed, &nested);
-        assert!(nested_state.describe().contains("node_modules/x/"), "{nested_state:?}");
-        assert!(nested_kept, "a nested repository under node_modules keeps it");
+        assert!(
+            nested_state.describe().contains("node_modules/x/"),
+            "{nested_state:?}"
+        );
+        assert!(
+            nested_kept,
+            "a nested repository under node_modules keeps it"
+        );
         assert_eq!(settled.kept.len(), 1, "{:?}", settled.kept);
         assert_eq!(pruned.build_output, 106, "{pruned:?}");
         let notice = pruned.notice();
@@ -3602,14 +4053,22 @@ mod git_tests {
     /// and says so, as the confirm promised.
     #[test]
     fn a_forced_prune_of_uncommitted_work_names_the_branch_it_brought_back() {
-        let Some(root) = repo("prune-brought") else { return };
+        let Some(root) = repo("prune-brought") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (ws, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         drop(lease);
         commit(&ws.root, "b.txt");
         std::fs::write(ws.root.join("a.txt"), "edited\n").unwrap();
-        let session = Session { ledger: &ledger, children_running: &|| false };
-        let forced = Prune::One { id: id_of(&ws), force: true };
+        let session = Session {
+            ledger: &ledger,
+            children_running: &|| false,
+        };
+        let forced = Prune::One {
+            id: id_of(&ws),
+            force: true,
+        };
         let pruned = prune_worktrees(&root, Some(&session), &forced);
         let branch = ws.worktree.as_ref().unwrap().branch.clone();
         let there = crate::core::agent::git::resolve_commit(&root, &branch);
@@ -3630,9 +4089,16 @@ mod git_tests {
         let old = ledger.mark(&mut state, path);
         let new = ledger.mark(&mut state, path);
         drop(state);
-        let session = Session { ledger: &ledger, children_running: &|| false };
+        let session = Session {
+            ledger: &ledger,
+            children_running: &|| false,
+        };
         drop(old);
-        assert_eq!(session.in_use(path), Some(InUseBy::Settling), "the newer mark stays");
+        assert_eq!(
+            session.in_use(path),
+            Some(InUseBy::Settling),
+            "the newer mark stays"
+        );
         drop(new);
         assert_eq!(session.in_use(path), None);
     }
@@ -3641,7 +4107,9 @@ mod git_tests {
     /// is still the child's, so the checkout does not read as clean.
     #[test]
     fn a_file_hidden_by_the_checkouts_own_exclude_keeps_it() {
-        let Some(root) = repo("info-exclude") else { return };
+        let Some(root) = repo("info-exclude") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (ws, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         drop(lease);
@@ -3671,7 +4139,10 @@ mod git_tests {
         let from = ws.root.join(".git").to_string_lossy().into_owned();
         let nowhere = format!("url.{}.insteadOf", root.join("nowhere").display());
         assert!(git(&root, &["config", &nowhere, &from]));
-        let session = Session { ledger: &ledger, children_running: &|| false };
+        let session = Session {
+            ledger: &ledger,
+            children_running: &|| false,
+        };
         let pruned = prune_worktrees(&root, Some(&session), &Prune::Safe);
         let gone = !ws.root.exists();
         let _ = ledger.finish_with(|_| 0);
@@ -3684,7 +4155,9 @@ mod git_tests {
     /// headline names both.
     #[test]
     fn the_settle_brings_branches_back_before_removing_their_checkouts() {
-        let Some(root) = repo("brought-two") else { return };
+        let Some(root) = repo("brought-two") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (a, l1) = ledger.assign(&root, "general", true, None, true).unwrap();
         let (b, l2) = ledger.assign(&root, "general-2", true, None, true).unwrap();
@@ -3693,7 +4166,8 @@ mod git_tests {
         commit(&b.root, "b.txt");
         let branch = |ws: &ChildWorkspace| ws.worktree.as_ref().unwrap().branch.clone();
         let settled = ledger.end_conversation().settle();
-        let fetched = [&a, &b].map(|ws| crate::core::agent::git::resolve_commit(&root, &branch(ws)));
+        let fetched =
+            [&a, &b].map(|ws| crate::core::agent::git::resolve_commit(&root, &branch(ws)));
         let gone = !a.root.exists() && !b.root.exists();
         let _ = std::fs::remove_dir_all(&root);
         assert!(settled.kept.is_empty(), "{:?}", settled.kept);
@@ -3702,7 +4176,10 @@ mod git_tests {
         let notices = settled.notices();
         assert_eq!(notices.len(), 1, "{notices:?}");
         assert!(notices[0].starts_with("brought back 2 branches, moved their worktrees to "));
-        assert!(notices[0].contains("; deleted after 7 days\n"), "{notices:?}");
+        assert!(
+            notices[0].contains("; deleted after 7 days\n"),
+            "{notices:?}"
+        );
         assert!(notices[0].contains(&branch(&a)) && notices[0].contains(&branch(&b)));
     }
 
@@ -3710,7 +4187,9 @@ mod git_tests {
     /// committed branch is brought back.
     #[test]
     fn a_committed_checkout_with_uncommitted_changes_is_kept() {
-        let Some(root) = repo("brought-dirty") else { return };
+        let Some(root) = repo("brought-dirty") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (ws, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         drop(lease);
@@ -3724,7 +4203,10 @@ mod git_tests {
         let _ = std::fs::remove_dir_all(&root);
         assert!(there);
         assert_eq!(kept.len(), 1, "{kept:?}");
-        assert!(kept[0].contains("1 commit(s), 1 uncommitted file(s)"), "{kept:?}");
+        assert!(
+            kept[0].contains("1 commit(s), 1 uncommitted file(s)"),
+            "{kept:?}"
+        );
         assert!(fetched.is_some(), "the commits are brought back anyway");
     }
 
@@ -3732,7 +4214,9 @@ mod git_tests {
     /// name moved on) is only in the checkout, which stays.
     #[test]
     fn a_checkout_whose_branch_could_not_be_brought_back_is_kept() {
-        let Some(root) = repo("brought-clash") else { return };
+        let Some(root) = repo("brought-clash") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (ws, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         drop(lease);
@@ -3746,14 +4230,19 @@ mod git_tests {
         let _ = std::fs::remove_dir_all(&root);
         assert!(there);
         assert_eq!(kept.len(), 1, "{kept:?}");
-        assert!(kept[0].contains("its branch is not in your repository"), "{kept:?}");
+        assert!(
+            kept[0].contains("its branch is not in your repository"),
+            "{kept:?}"
+        );
     }
 
     /// A crashed session's committed, clean checkout is settled by the next
     /// start under the same rule: branch brought back, checkout removed.
     #[test]
     fn a_startup_sweep_trashes_an_orphan_once_its_branch_is_brought_back() {
-        let Some(root) = repo("crash-brought") else { return };
+        let Some(root) = repo("crash-brought") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (ws, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         drop(lease);
@@ -3803,7 +4292,9 @@ mod git_tests {
     /// left in the trash), and the user is told once; one under it stays.
     #[test]
     fn a_build_cache_over_its_cap_is_deleted_at_session_end() {
-        let Some(root) = repo("cache-over") else { return };
+        let Some(root) = repo("cache-over") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (_ws, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         drop(lease);
@@ -3820,7 +4311,10 @@ mod git_tests {
         let _ = std::fs::remove_dir_all(&root);
         assert!(gone && trashed == 0, "gone {gone}, trashed {trashed}");
         let notices = settled.notices();
-        let cleared: Vec<_> = notices.iter().filter(|n| n.contains("build cache")).collect();
+        let cleared: Vec<_> = notices
+            .iter()
+            .filter(|n| n.contains("build cache"))
+            .collect();
         assert_eq!(
             cleared,
             ["subagent build cache over 1024 bytes, cleared (next build starts cold)"],
@@ -3830,7 +4324,9 @@ mod git_tests {
 
     #[test]
     fn a_build_cache_under_its_cap_or_with_no_cap_is_kept() {
-        let Some(root) = repo("cache-under") else { return };
+        let Some(root) = repo("cache-under") else {
+            return;
+        };
         for cap in [1 << 20, 0] {
             let ledger = Arc::new(Ledger::default());
             let (_ws, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
@@ -3838,7 +4334,10 @@ mod git_tests {
             let target = fill_build_cache(&root, 4096);
             let settled = ledger.finish_with(|_| cap);
             assert!(target.join("debug/deps/lib.rlib").is_file(), "cap {cap}");
-            assert!(settled.notices().iter().all(|n| !n.contains("build cache")), "cap {cap}");
+            assert!(
+                settled.notices().iter().all(|n| !n.contains("build cache")),
+                "cap {cap}"
+            );
             assert_eq!(trim_build_cache(&root, cap), None, "cap {cap}");
             assert!(target.is_dir(), "cap {cap}");
         }
@@ -3849,7 +4348,9 @@ mod git_tests {
     /// worktree) keeps the build directory it is writing into.
     #[test]
     fn a_build_cache_is_not_trimmed_while_a_child_is_busy() {
-        let Some(root) = repo("cache-busy") else { return };
+        let Some(root) = repo("cache-busy") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (ws, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         let target = fill_build_cache(&root, 4096);
@@ -3861,14 +4362,19 @@ mod git_tests {
         let _ = std::fs::remove_dir_all(&root);
         assert!(kept, "a busy child's build directory stays");
         assert!(busy.notices().iter().all(|n| !n.contains("build cache")));
-        assert!(after.notices().iter().any(|n| n.contains("build cache")), "then it goes");
+        assert!(
+            after.notices().iter().any(|n| n.contains("build cache")),
+            "then it goes"
+        );
     }
 
     /// The startup sweep trims too, but never under a live session of
     /// another process (or this one) that holds a checkout of the project.
     #[test]
     fn the_startup_trim_spares_a_build_cache_a_live_session_may_use() {
-        let Some(root) = repo("cache-sweep") else { return };
+        let Some(root) = repo("cache-sweep") else {
+            return;
+        };
         let target = fill_build_cache(&root, 4096);
         let ledger = Arc::new(Ledger::default());
         let (_ws, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
@@ -3888,7 +4394,9 @@ mod git_tests {
     #[cfg(unix)]
     #[test]
     fn the_size_walk_is_bounded_and_follows_no_link() {
-        let Some(root) = repo("cache-walk") else { return };
+        let Some(root) = repo("cache-walk") else {
+            return;
+        };
         let target = fill_build_cache(&root, 100);
         std::os::unix::fs::symlink(&root, target.join("link")).unwrap();
         std::fs::write(root.join("big"), vec![0u8; 8192]).unwrap();
@@ -3921,7 +4429,12 @@ mod git_tests {
 
     fn state_of<'a>(report: &'a WorktreesReport, ws: &ChildWorkspace) -> &'a CheckoutState {
         let branch = &ws.worktree.as_ref().unwrap().branch;
-        &report.checkouts.iter().find(|c| &c.branch == branch).expect("listed").state
+        &report
+            .checkouts
+            .iter()
+            .find(|c| &c.branch == branch)
+            .expect("listed")
+            .state
     }
 
     /// Each checkout is listed under the state that decides what may be done
@@ -3932,7 +4445,10 @@ mod git_tests {
         let (ledger, other) = (Arc::new(Ledger::default()), Arc::new(Ledger::default()));
         let (ws, lease) = every_state(&root, &ledger, &other);
         fill_build_cache(&root, 4096);
-        let session = Session { ledger: &ledger, children_running: &|| false };
+        let session = Session {
+            ledger: &ledger,
+            children_running: &|| false,
+        };
         let report = list_worktrees(&root, Some(&session));
         let headless = list_worktrees(&root, None);
         drop(lease);
@@ -3940,8 +4456,16 @@ mod git_tests {
         let _ = other.finish_with(|_| 0);
         let _ = std::fs::remove_dir_all(&root);
         assert_eq!(report.checkouts.len(), 5, "{report:?}");
-        assert_eq!(state_of(&report, &ws[0]), &CheckoutState::InUse { by: InUseBy::Child });
-        assert_eq!(state_of(&report, &ws[1]), &CheckoutState::InUse { by: InUseBy::Session });
+        assert_eq!(
+            state_of(&report, &ws[0]),
+            &CheckoutState::InUse { by: InUseBy::Child }
+        );
+        assert_eq!(
+            state_of(&report, &ws[1]),
+            &CheckoutState::InUse {
+                by: InUseBy::Session
+            }
+        );
         assert_eq!(
             state_of(&report, &ws[2]),
             &CheckoutState::Uncommitted {
@@ -3951,14 +4475,25 @@ mod git_tests {
                 build_output: vec![]
             }
         );
-        assert_eq!(state_of(&report, &ws[3]), &CheckoutState::Unbrought { commits: 1 });
-        assert_eq!(state_of(&report, &ws[4]), &CheckoutState::Removable { commits: 0 });
+        assert_eq!(
+            state_of(&report, &ws[3]),
+            &CheckoutState::Unbrought { commits: 1 }
+        );
+        assert_eq!(
+            state_of(&report, &ws[4]),
+            &CheckoutState::Removable { commits: 0 }
+        );
         assert!(report.checkouts.iter().all(|c| c.bytes > 0), "{report:?}");
         assert_eq!(report.build_cache_bytes, Some(4096));
         assert_eq!(report.removable().0, 1);
         // Headless owns nothing: this session's checkouts are another's.
         for one in &ws {
-            assert_eq!(state_of(&headless, one), &CheckoutState::InUse { by: InUseBy::Session });
+            assert_eq!(
+                state_of(&headless, one),
+                &CheckoutState::InUse {
+                    by: InUseBy::Session
+                }
+            );
         }
         let lines = report.lines().join("\n");
         assert!(lines.contains("build cache  4.0 KB"), "{lines}");
@@ -3970,10 +4505,15 @@ mod git_tests {
     /// another live session holds, nor one with uncommitted work.
     #[test]
     fn a_safe_prune_removes_only_what_session_end_would() {
-        let Some(root) = repo("prune-safe") else { return };
+        let Some(root) = repo("prune-safe") else {
+            return;
+        };
         let (ledger, other) = (Arc::new(Ledger::default()), Arc::new(Ledger::default()));
         let (ws, lease) = every_state(&root, &ledger, &other);
-        let session = Session { ledger: &ledger, children_running: &|| false };
+        let session = Session {
+            ledger: &ledger,
+            children_running: &|| false,
+        };
         let pruned = prune_worktrees(&root, Some(&session), &Prune::Safe);
         let there = ws.each_ref().map(|w| w.root.is_dir());
         let branch = |w: &ChildWorkspace| w.worktree.as_ref().unwrap().branch.clone();
@@ -3986,22 +4526,32 @@ mod git_tests {
         let _ = std::fs::remove_dir_all(&ws[2].root);
         let _ = std::fs::remove_dir_all(&root);
         assert_eq!(there, [true, true, true, false, false], "{pruned:?}");
-        assert!(brought.is_some(), "its commits were brought back before it went");
+        assert!(
+            brought.is_some(),
+            "its commits were brought back before it went"
+        );
         assert_eq!(pruned.removed.len(), 2, "{pruned:?}");
         assert_eq!(pruned.brought, [branch(&ws[3])]);
         assert_eq!(pruned.kept.len(), 3, "{pruned:?}");
         // Moved to the trash, as session end does, not deleted.
         assert!(pruned.freed == 0 && pruned.trashed > 0, "{pruned:?}");
         assert_eq!(trashed, 2);
-        assert_eq!(live, 2, "the ledger forgets what went (theirs is another's)");
-        assert!(pruned.notice().starts_with("removed 2 subagent worktree(s); moved "));
+        assert_eq!(
+            live, 2,
+            "the ledger forgets what went (theirs is another's)"
+        );
+        assert!(pruned
+            .notice()
+            .starts_with("removed 2 subagent worktree(s); moved "));
     }
 
     /// A checkout a running subagent works in is never removed, whatever is
     /// asked: not by the safe prune, not by a forced one, not by name.
     #[test]
     fn a_checkout_in_use_by_a_live_child_is_never_removed() {
-        let Some(root) = repo("prune-busy") else { return };
+        let Some(root) = repo("prune-busy") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (busy, lease) = ledger.assign(&root, "busy", true, None, true).unwrap();
         let (reused, l2) = ledger.assign(&root, "reused", true, None, true).unwrap();
@@ -4009,14 +4559,32 @@ mod git_tests {
         let id = id_of(&busy);
         // A reader holds no lease: while any subagent runs, none of the
         // session's checkouts goes.
-        let running = Session { ledger: &ledger, children_running: &|| true };
+        let running = Session {
+            ledger: &ledger,
+            children_running: &|| true,
+        };
         let pruned = prune_worktrees(&root, Some(&running), &Prune::All);
-        assert!(reused.root.is_dir() && pruned.removed.is_empty(), "{pruned:?}");
-        let session = Session { ledger: &ledger, children_running: &|| false };
-        for which in [Prune::Safe, Prune::All, Prune::One { id: id.clone(), force: true }] {
+        assert!(
+            reused.root.is_dir() && pruned.removed.is_empty(),
+            "{pruned:?}"
+        );
+        let session = Session {
+            ledger: &ledger,
+            children_running: &|| false,
+        };
+        for which in [
+            Prune::Safe,
+            Prune::All,
+            Prune::One {
+                id: id.clone(),
+                force: true,
+            },
+        ] {
             let pruned = prune_worktrees(&root, Some(&session), &which);
             assert!(busy.root.is_dir(), "{which:?}");
-            assert!(!pruned.removed.contains(&busy.worktree.as_ref().unwrap().branch));
+            assert!(!pruned
+                .removed
+                .contains(&busy.worktree.as_ref().unwrap().branch));
         }
         assert!(!reused.root.exists(), "the idle one went once nothing ran");
         drop(lease);
@@ -4029,14 +4597,25 @@ mod git_tests {
     /// `All` takes every one not in use.
     #[test]
     fn a_confirmed_prune_removes_work_but_never_another_sessions_checkout() {
-        let Some(root) = repo("prune-force") else { return };
+        let Some(root) = repo("prune-force") else {
+            return;
+        };
         let (ledger, other) = (Arc::new(Ledger::default()), Arc::new(Ledger::default()));
         let (ws, lease) = every_state(&root, &ledger, &other);
-        let session = Session { ledger: &ledger, children_running: &|| false };
-        let unforced = Prune::One { id: id_of(&ws[2]), force: false };
+        let session = Session {
+            ledger: &ledger,
+            children_running: &|| false,
+        };
+        let unforced = Prune::One {
+            id: id_of(&ws[2]),
+            force: false,
+        };
         let kept = prune_worktrees(&root, Some(&session), &unforced);
         let dirty_kept = ws[2].root.is_dir();
-        let forced = Prune::One { id: id_of(&ws[2]), force: true };
+        let forced = Prune::One {
+            id: id_of(&ws[2]),
+            force: true,
+        };
         let one = prune_worktrees(&root, Some(&session), &forced);
         let dirty_gone = !ws[2].root.exists();
         let all = prune_worktrees(&root, Some(&session), &Prune::All);
@@ -4047,7 +4626,10 @@ mod git_tests {
         let _ = std::fs::remove_dir_all(&root);
         assert!(dirty_kept && kept.removed.is_empty(), "{kept:?}");
         assert!(dirty_gone && one.removed.len() == 1, "{one:?}");
-        assert!(one.freed > 0 && one.trashed == 0, "deleted at once: {one:?}");
+        assert!(
+            one.freed > 0 && one.trashed == 0,
+            "deleted at once: {one:?}"
+        );
         assert_eq!(there, [true, true, false, false, false], "{all:?}");
         assert_eq!(all.removed.len(), 2, "{all:?}");
     }
@@ -4057,14 +4639,22 @@ mod git_tests {
     /// building in it.
     #[test]
     fn the_build_cache_is_cleared_only_when_no_build_may_run() {
-        let Some(root) = repo("clear-cache") else { return };
+        let Some(root) = repo("clear-cache") else {
+            return;
+        };
         let target = fill_build_cache(&root, 4096);
         let (ledger, other) = (Arc::new(Ledger::default()), Arc::new(Ledger::default()));
         let (_mine, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
-        let session = Session { ledger: &ledger, children_running: &|| false };
+        let session = Session {
+            ledger: &ledger,
+            children_running: &|| false,
+        };
         let busy = clear_build_cache(&root, Some(&session));
         drop(lease);
-        let running = Session { ledger: &ledger, children_running: &|| true };
+        let running = Session {
+            ledger: &ledger,
+            children_running: &|| true,
+        };
         let reading = clear_build_cache(&root, Some(&running));
         let (_theirs, l2) = other.assign(&root, "general", true, None, true).unwrap();
         drop(l2);
@@ -4092,13 +4682,18 @@ mod git_tests {
     /// the trim nor the clear touches the directory; once it lets go, both may.
     #[test]
     fn the_build_cache_is_neither_trimmed_nor_cleared_while_a_child_holds_it() {
-        let Some(root) = repo("build-lock") else { return };
+        let Some(root) = repo("build-lock") else {
+            return;
+        };
         let target = fill_build_cache(&root, 4096);
         let reader = ChildWorkspace::shared(&root, true);
         let placement = place(&reader, &root);
         let mut args = crate::core::agent::subagent::tests::max_par_args(&root);
         let hold = apply(&mut args, &reader, placement);
-        assert!(hold.is_some(), "a reader building in the cache holds its lock");
+        assert!(
+            hold.is_some(),
+            "a reader building in the cache holds its lock"
+        );
         let trimmed = trim_build_cache(&root, 1024);
         let cleared = clear_build_cache(&root, None);
         let kept = target.join("debug/deps/lib.rlib").is_file();
@@ -4115,7 +4710,10 @@ mod git_tests {
         let gone_again = !refilled.exists();
         let _ = std::fs::remove_dir_all(&root);
         assert_eq!(trimmed, None);
-        assert!(cleared.is_err() && elsewhere.is_err(), "{cleared:?} {elsewhere:?}");
+        assert!(
+            cleared.is_err() && elsewhere.is_err(),
+            "{cleared:?} {elsewhere:?}"
+        );
         assert!(kept);
         assert!(free.is_some() && gone, "{free:?}");
         assert_eq!(cleared_free, Ok(4096));
@@ -4133,7 +4731,10 @@ mod git_tests {
         drop(lease);
         std::fs::write(ws.root.join("a.txt"), "edited\n").unwrap();
         let settled = ledger.end_conversation().settle();
-        let session = Session { ledger: &ledger, children_running: &|| false };
+        let session = Session {
+            ledger: &ledger,
+            children_running: &|| false,
+        };
         let held = list_worktrees(&root, Some(&session));
         let pruned = prune_worktrees(&root, Some(&session), &Prune::All);
         let there = ws.root.is_dir();
@@ -4141,10 +4742,18 @@ mod git_tests {
         let told = list_worktrees(&root, Some(&session));
         let _ = std::fs::remove_dir_all(&ws.root);
         let _ = std::fs::remove_dir_all(&root);
-        assert_eq!(state_of(&held, &ws), &CheckoutState::InUse { by: InUseBy::Settling });
+        assert_eq!(
+            state_of(&held, &ws),
+            &CheckoutState::InUse {
+                by: InUseBy::Settling
+            }
+        );
         assert!(state_of(&held, &ws).describe().contains("this session"));
         assert!(there && pruned.removed.is_empty(), "{pruned:?}");
-        assert!(matches!(state_of(&told, &ws), CheckoutState::Uncommitted { .. }), "{told:?}");
+        assert!(
+            matches!(state_of(&told, &ws), CheckoutState::Uncommitted { .. }),
+            "{told:?}"
+        );
     }
 
     /// The confirm names only what is really lost: a removal brings an
@@ -4174,11 +4783,18 @@ mod git_tests {
             stashed.loses().as_deref(),
             Some("2 uncommitted file(s) and 1 commit(s) on no branch")
         );
-        let only_files =
-            CheckoutState::Uncommitted { files, commits: 0, off_branch: 0, build_output: vec![] };
+        let only_files = CheckoutState::Uncommitted {
+            files,
+            commits: 0,
+            off_branch: 0,
+            build_output: vec![],
+        };
         assert_eq!(only_files.brings_back(), None);
         let ahead = CheckoutState::Unbrought { commits: 2 };
-        assert_eq!(ahead.loses().as_deref(), Some("2 commit(s) not in your repository"));
+        assert_eq!(
+            ahead.loses().as_deref(),
+            Some("2 commit(s) not in your repository")
+        );
         assert_eq!(ahead.brings_back(), None);
     }
 
@@ -4207,7 +4823,9 @@ mod git_tests {
 
     /// The `.meta` and `.trash` directories beside `root`'s checkouts.
     fn meta_of(root: &Path) -> PathBuf {
-        dunce::canonicalize(project_worktrees_dir(root).unwrap()).unwrap().join(META_DIR)
+        dunce::canonicalize(project_worktrees_dir(root).unwrap())
+            .unwrap()
+            .join(META_DIR)
     }
 
     fn trash_of(root: &Path) -> PathBuf {
@@ -4232,7 +4850,9 @@ mod git_tests {
         assert_eq!(ledger.end_conversation().settle().kept.len(), 1);
         for earlier in ["general", "explore"] {
             let reuse = WorkspaceRequest::Reuse(earlier.to_string());
-            let err = ledger.assign(&root, "next", true, Some(&reuse), true).unwrap_err();
+            let err = ledger
+                .assign(&root, "next", true, Some(&reuse), true)
+                .unwrap_err();
             assert!(err.contains("no earlier subagent"), "{earlier}: {err}");
         }
         assert!(ledger.live().is_empty(), "{:?}", ledger.live());
@@ -4245,7 +4865,9 @@ mod git_tests {
     /// must then name it.
     #[test]
     fn a_replaced_conversations_kept_worktree_is_marked_only_once_reported() {
-        let Some(root) = repo("conv-unsent") else { return };
+        let Some(root) = repo("conv-unsent") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (ws, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         drop(lease);
@@ -4262,7 +4884,11 @@ mod git_tests {
         let after = sweep_orphans(&root).kept;
         let _ = std::fs::remove_dir_all(&ws.root);
         let _ = std::fs::remove_dir_all(&root);
-        assert_eq!(named.len(), 1, "an untold one is named at the next start: {named:?}");
+        assert_eq!(
+            named.len(),
+            1,
+            "an untold one is named at the next start: {named:?}"
+        );
         assert!(after.is_empty(), "and once told, never again: {after:?}");
     }
 
@@ -4278,7 +4904,10 @@ mod git_tests {
         let (new, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         drop(lease);
         assert!(batch.settle().kept.is_empty());
-        assert!(!old.root.exists(), "the old conversation's empty worktree goes");
+        assert!(
+            !old.root.exists(),
+            "the old conversation's empty worktree goes"
+        );
         assert!(new.root.is_dir(), "the new conversation's worktree stays");
         assert_eq!(ledger.live().len(), 1, "{:?}", ledger.live());
         let _ = ledger.finish_session();
@@ -4289,7 +4918,9 @@ mod git_tests {
     /// back only its own worktree, never the new conversation's same name.
     #[test]
     fn a_late_undo_keeps_the_next_conversations_name() {
-        let Some(root) = repo("late-undo") else { return };
+        let Some(root) = repo("late-undo") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (old, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         drop(lease);
@@ -4298,7 +4929,9 @@ mod git_tests {
         drop(lease);
         ledger.undo("general", &old);
         let reuse = WorkspaceRequest::Reuse("general".to_string());
-        let again = ledger.assign(&root, "next", false, Some(&reuse), true).map(|(ws, _)| ws.root);
+        let again = ledger
+            .assign(&root, "next", false, Some(&reuse), true)
+            .map(|(ws, _)| ws.root);
         drop(batch.settle());
         let _ = ledger.finish_session();
         let _ = std::fs::remove_dir_all(&root);
@@ -4334,13 +4967,20 @@ mod git_tests {
         let bin = display(&dunce::canonicalize(trash_of(&root)).unwrap());
         assert_eq!(
             settled.notices(),
-            [format!("1 empty worktree(s) moved to {bin}; deleted after 7 days")]
+            [format!(
+                "1 empty worktree(s) moved to {bin}; deleted after 7 days"
+            )]
         );
         assert!(!ws.root.exists());
         let trashed: Vec<PathBuf> = std::fs::read_dir(trash_of(&root))
             .unwrap()
             .map(|e| e.unwrap().path())
-            .filter(|p| p.file_name().unwrap().to_string_lossy().starts_with(&id_of(&ws)))
+            .filter(|p| {
+                p.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with(&id_of(&ws))
+            })
             .collect();
         assert_eq!(trashed.len(), 1, "{trashed:?}");
         assert!(trashed[0].join("a.txt").is_file());
@@ -4351,7 +4991,10 @@ mod git_tests {
         empty_trash(&root);
         assert!(trashed[0].join("a.txt").is_file(), "fresh trash is kept");
         assert!(!old.exists(), "week-old trash goes");
-        assert!(unstamped.is_dir(), "a fresh entry without a time goes by its mtime");
+        assert!(
+            unstamped.is_dir(),
+            "a fresh entry without a time goes by its mtime"
+        );
         let _ = std::fs::remove_dir_all(&unstamped);
         let _ = std::fs::remove_dir_all(&trashed[0]);
         let _ = std::fs::remove_dir_all(&root);
@@ -4360,7 +5003,9 @@ mod git_tests {
     /// The fast emptiness check still sees a new directory as work.
     #[test]
     fn an_untracked_directory_keeps_a_worktree_under_the_fast_check() {
-        let Some(root) = repo("untracked-dir") else { return };
+        let Some(root) = repo("untracked-dir") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (ws, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         drop(lease);
@@ -4477,7 +5122,9 @@ mod git_tests {
     /// it is told, never again.
     #[test]
     fn an_orphan_is_marked_reported_only_once_its_notice_is_taken() {
-        let Some(root) = repo("crash-unsent") else { return };
+        let Some(root) = repo("crash-unsent") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (ws, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         drop(lease);
@@ -4507,7 +5154,9 @@ mod git_tests {
     #[test]
     fn exit_does_not_wait_on_the_startup_sweep() {
         use std::time::{Duration, Instant};
-        let Some(root) = repo("sweep-exit") else { return };
+        let Some(root) = repo("sweep-exit") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (ws, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         drop(lease);
@@ -4546,7 +5195,9 @@ mod git_tests {
     /// not removed: what it holds is unknown.
     #[test]
     fn a_startup_sweep_never_removes_a_checkout_git_cannot_read() {
-        let Some(root) = repo("crash-unread") else { return };
+        let Some(root) = repo("crash-unread") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (ws, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         drop(lease);
@@ -4566,8 +5217,12 @@ mod git_tests {
     /// branch, another project's repository) is not acted on at all.
     #[test]
     fn a_startup_sweep_ignores_metadata_that_points_elsewhere() {
-        let Some(root) = repo("crash-forged") else { return };
-        let Some(other) = repo("crash-other") else { return };
+        let Some(root) = repo("crash-forged") else {
+            return;
+        };
+        let Some(other) = repo("crash-other") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (a, l1) = ledger.assign(&root, "general", true, None, true).unwrap();
         let (b, l2) = ledger.assign(&root, "general-2", true, None, true).unwrap();
@@ -4674,7 +5329,9 @@ mod git_tests {
     /// orphan.
     #[test]
     fn a_sweep_never_takes_a_checkout_reserved_without_a_lock() {
-        let Some(root) = repo("nolock-sweep") else { return };
+        let Some(root) = repo("nolock-sweep") else {
+            return;
+        };
         let ledger = Arc::new(Ledger::default());
         let (ws, lease) = ledger.assign(&root, "general", true, None, true).unwrap();
         drop(lease);

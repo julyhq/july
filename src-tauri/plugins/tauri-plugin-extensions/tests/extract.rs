@@ -72,7 +72,9 @@ impl Tarball {
         header.set_entry_type(EntryType::Directory);
         header.set_size(0);
         header.set_mode(0o755);
-        self.builder.append_data(&mut header, path, &[][..]).unwrap();
+        self.builder
+            .append_data(&mut header, path, &[][..])
+            .unwrap();
         self
     }
 
@@ -107,7 +109,10 @@ impl Tarball {
     }
 }
 
-fn run(tgz: &[u8], dest: &Path) -> Result<tauri_plugin_extensions::bundle::ExtractedPackage, BundleError> {
+fn run(
+    tgz: &[u8],
+    dest: &Path,
+) -> Result<tauri_plugin_extensions::bundle::ExtractedPackage, BundleError> {
     extract(Cursor::new(tgz), dest, Limits::default())
 }
 
@@ -171,14 +176,20 @@ fn rejects_a_missing_package_prefix() {
 fn rejects_symlinks() {
     let mut t = Tarball::with_package_json();
     t.link("package/link", EntryType::Symlink, "/etc/passwd");
-    assert!(matches!(rejected(t.tgz()), BundleError::UnsupportedEntry { .. }));
+    assert!(matches!(
+        rejected(t.tgz()),
+        BundleError::UnsupportedEntry { .. }
+    ));
 }
 
 #[test]
 fn rejects_hardlinks() {
     let mut t = Tarball::with_package_json();
     t.link("package/link", EntryType::Link, "package/package.json");
-    assert!(matches!(rejected(t.tgz()), BundleError::UnsupportedEntry { .. }));
+    assert!(matches!(
+        rejected(t.tgz()),
+        BundleError::UnsupportedEntry { .. }
+    ));
 }
 
 #[test]
@@ -186,7 +197,10 @@ fn rejects_char_and_block_devices() {
     for kind in [EntryType::Char, EntryType::Block] {
         let mut t = Tarball::with_package_json();
         t.raw(b"package/dev", kind, b"");
-        assert!(matches!(rejected(t.tgz()), BundleError::UnsupportedEntry { .. }));
+        assert!(matches!(
+            rejected(t.tgz()),
+            BundleError::UnsupportedEntry { .. }
+        ));
     }
 }
 
@@ -194,7 +208,10 @@ fn rejects_char_and_block_devices() {
 fn rejects_fifos() {
     let mut t = Tarball::with_package_json();
     t.raw(b"package/fifo", EntryType::Fifo, b"");
-    assert!(matches!(rejected(t.tgz()), BundleError::UnsupportedEntry { .. }));
+    assert!(matches!(
+        rejected(t.tgz()),
+        BundleError::UnsupportedEntry { .. }
+    ));
 }
 
 #[test]
@@ -209,7 +226,10 @@ fn rejects_sparse_global_and_unknown_types() {
         t.raw(b"package/odd", kind, b"");
         let err = rejected(t.tgz());
         assert!(
-            matches!(err, BundleError::UnsupportedEntry { .. } | BundleError::Io(_)),
+            matches!(
+                err,
+                BundleError::UnsupportedEntry { .. } | BundleError::Io(_)
+            ),
             "{kind:?}: {err}"
         );
     }
@@ -221,7 +241,10 @@ fn rejects_too_many_entries() {
     for i in 0..Limits::default().max_entries {
         t.file(&format!("package/f{i}.js"), b"");
     }
-    assert!(matches!(rejected(t.tgz()), BundleError::TooManyEntries { .. }));
+    assert!(matches!(
+        rejected(t.tgz()),
+        BundleError::TooManyEntries { .. }
+    ));
 }
 
 #[test]
@@ -256,7 +279,10 @@ fn counts_decompressed_bytes_whatever_the_headers_claim() {
     let dir = tempfile::tempdir().unwrap();
     let dest = dir.path().join("out");
     let err = extract(Cursor::new(gzip(&tar)), &dest, limits).unwrap_err();
-    assert!(matches!(err, BundleError::TooLarge { .. } | BundleError::Io(_)), "{err}");
+    assert!(
+        matches!(err, BundleError::TooLarge { .. } | BundleError::Io(_)),
+        "{err}"
+    );
     assert!(!dest.exists());
 }
 
@@ -287,7 +313,8 @@ fn rejects_a_gzip_bomb() {
 #[test]
 fn rejects_case_insensitive_duplicates() {
     let mut t = Tarball::with_package_json();
-    t.file("package/Readme.md", b"a").file("package/README.md", b"b");
+    t.file("package/Readme.md", b"a")
+        .file("package/README.md", b"b");
     assert!(matches!(rejected(t.tgz()), BundleError::Duplicate { .. }));
 }
 
@@ -303,7 +330,10 @@ fn rejects_a_file_under_a_file() {
     let mut t = Tarball::with_package_json();
     t.file("package/a", b"a").file("package/a/b.js", b"b");
     let err = rejected(t.tgz());
-    assert!(matches!(err, BundleError::Duplicate { .. } | BundleError::Io(_)), "{err}");
+    assert!(
+        matches!(err, BundleError::Duplicate { .. } | BundleError::Io(_)),
+        "{err}"
+    );
 }
 
 #[test]
@@ -360,7 +390,13 @@ fn extracts_the_package_layout_without_exec_bits() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let mode = |p: &str| std::fs::metadata(dest.join(p)).unwrap().permissions().mode() & 0o777;
+        let mode = |p: &str| {
+            std::fs::metadata(dest.join(p))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777
+        };
         assert_eq!(mode("dist/index.js"), 0o644);
         assert_eq!(mode("package.json"), 0o644);
         assert_eq!(mode("dist"), 0o755);
@@ -377,7 +413,11 @@ fn ignores_pax_metadata_but_honours_a_pax_path() {
         .unwrap();
     let header = raw_header(b"package/fine.js", EntryType::Regular, 1);
     builder.append(&header, &b"x"[..]).unwrap();
-    let header = raw_header(b"package/package.json", EntryType::Regular, PACKAGE_JSON.len() as u64);
+    let header = raw_header(
+        b"package/package.json",
+        EntryType::Regular,
+        PACKAGE_JSON.len() as u64,
+    );
     builder.append(&header, PACKAGE_JSON).unwrap();
     let err = rejected(gzip(&builder.into_inner().unwrap()));
     assert!(matches!(err, BundleError::UnsafePath { .. }), "{err}");
@@ -397,7 +437,11 @@ fn rejects_the_deep_path_stall_quickly() {
     assert!(matches!(err, BundleError::PathTooLong { .. }), "{err}");
     // The unbounded case took ~34 s; 10 s leaves room for slow CI file
     // systems (NTFS on Windows runners took 2.3 s) while still catching it.
-    assert!(started.elapsed() < std::time::Duration::from_secs(10), "{:?}", started.elapsed());
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(10),
+        "{:?}",
+        started.elapsed()
+    );
 }
 
 #[test]
@@ -418,7 +462,12 @@ fn caps_nesting_depth() {
 #[test]
 fn caps_the_relative_path_length() {
     let limits = Limits::default();
-    let name = |len: usize| format!("package/d/{}.js", "n".repeat(len - "d/".len() - ".js".len()));
+    let name = |len: usize| {
+        format!(
+            "package/d/{}.js",
+            "n".repeat(len - "d/".len() - ".js".len())
+        )
+    };
     let mut t = Tarball::with_package_json();
     t.long_file(&name(limits.max_path_bytes), b"x");
     let dir = tempfile::tempdir().unwrap();
@@ -428,7 +477,10 @@ fn caps_the_relative_path_length() {
     t.long_file(&name(limits.max_path_bytes + 1), b"x");
     assert!(matches!(rejected(t.tgz()), BundleError::PathTooLong { .. }));
     let mut t = Tarball::with_package_json();
-    t.long_dir(&format!("package/{}", "n".repeat(limits.max_path_bytes + 1)));
+    t.long_dir(&format!(
+        "package/{}",
+        "n".repeat(limits.max_path_bytes + 1)
+    ));
     assert!(matches!(rejected(t.tgz()), BundleError::PathTooLong { .. }));
 }
 
@@ -455,13 +507,23 @@ fn caps_implied_directories_just_under_the_path_caps() {
     let limits = Limits::default();
     let mut t = Tarball::with_package_json();
     for i in 0..1999 {
-        t.long_file(&format!("package/d{i}/{}x.js", "a/".repeat(limits.max_depth - 2)), b"");
+        t.long_file(
+            &format!("package/d{i}/{}x.js", "a/".repeat(limits.max_depth - 2)),
+            b"",
+        );
     }
     let tgz = t.tgz();
     let started = std::time::Instant::now();
     let err = rejected(tgz);
-    assert!(matches!(err, BundleError::TooManyDirectories { .. }), "{err}");
+    assert!(
+        matches!(err, BundleError::TooManyDirectories { .. }),
+        "{err}"
+    );
     // The unbounded case took ~34 s; 10 s leaves room for slow CI file
     // systems (NTFS on Windows runners took 2.3 s) while still catching it.
-    assert!(started.elapsed() < std::time::Duration::from_secs(10), "{:?}", started.elapsed());
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(10),
+        "{:?}",
+        started.elapsed()
+    );
 }

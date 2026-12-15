@@ -566,7 +566,9 @@ pub(crate) fn worktree_setting() -> Option<bool> {
 /// or unreadable, so the project's setting or the default decides.
 #[cfg(feature = "cli")]
 pub(crate) fn subagent_build_cache_max_gb_setting() -> Option<u64> {
-    load_raw().ok().and_then(|config| config.subagent_build_cache_max_gb)
+    load_raw()
+        .ok()
+        .and_then(|config| config.subagent_build_cache_max_gb)
 }
 
 /// Whether saved threads are pruned at TUI start (`prune_threads` in
@@ -585,7 +587,9 @@ pub(crate) fn prune_threads_enabled() -> bool {
 /// config: the default backend still works, and a preference file must never
 /// stop a session from starting.
 pub(crate) fn web_search_setting() -> WebSearchSection {
-    load_raw().map(|config| config.web_search).unwrap_or_default()
+    load_raw()
+        .map(|config| config.web_search)
+        .unwrap_or_default()
 }
 
 /// The web tools' backend for a CLI run: `[web_search]` plus the provider's API
@@ -602,7 +606,11 @@ pub(crate) fn web_search_setting() -> WebSearchSection {
 pub(crate) fn resolve_web_search() -> tauri_plugin_websearch::provider::WebSearchConfig {
     use crate::core::server::provider_secrets::{has_stored_key, load_provider_keys};
     let section = web_search_setting();
-    if section.provider.as_deref().is_none_or(|p| p.trim().is_empty()) {
+    if section
+        .provider
+        .as_deref()
+        .is_none_or(|p| p.trim().is_empty())
+    {
         return tauri_plugin_websearch::provider::WebSearchConfig::default();
     }
     let api_key = tauri_plugin_websearch::provider::provider_meta(section.provider.as_deref())
@@ -630,7 +638,10 @@ pub(crate) fn set_web_search(section: &WebSearchSection) -> Result<PathBuf, Stri
 
     let table = doc["web_search"].or_insert(toml_edit::Item::Table(toml_edit::Table::new()));
     if let Some(table) = table.as_table_like_mut() {
-        for (key, value) in [("provider", &section.provider), ("endpoint", &section.endpoint)] {
+        for (key, value) in [
+            ("provider", &section.provider),
+            ("endpoint", &section.endpoint),
+        ] {
             match value.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
                 Some(v) => {
                     table.insert(key, toml_edit::value(v));
@@ -641,7 +652,10 @@ pub(crate) fn set_web_search(section: &WebSearchSection) -> Result<PathBuf, Stri
             }
         }
     }
-    if doc["web_search"].as_table_like().is_some_and(|t| t.is_empty()) {
+    if doc["web_search"]
+        .as_table_like()
+        .is_some_and(|t| t.is_empty())
+    {
         doc.remove("web_search");
     }
 
@@ -989,7 +1003,12 @@ pub(crate) fn adopt_default_model(model: &str) -> Result<Option<DefaultModelChan
         None => DefaultModelChange::Adopted,
         // Already fine, and re-pointing an offered default would overwrite a
         // deliberate choice on every sign-in.
-        Some(current) if config.providers.values().any(|p| p.models.contains(&current)) => {
+        Some(current)
+            if config
+                .providers
+                .values()
+                .any(|p| p.models.contains(&current)) =>
+        {
             return Ok(None)
         }
         Some(_) => DefaultModelChange::Repointed,
@@ -1259,7 +1278,10 @@ mod tests {
             assert!(animations_enabled(), "only [tui] animations counts");
 
             std::fs::write(&path, "not valid toml [[[").unwrap();
-            assert!(animations_enabled(), "an unreadable config keeps the default");
+            assert!(
+                animations_enabled(),
+                "an unreadable config keeps the default"
+            );
         });
     }
 
@@ -1285,7 +1307,10 @@ mod tests {
         with_temp_home(|_| {
             assert!(!prune_threads_enabled(), "missing file -> nothing pruned");
             let path = ensure_global_config().expect("ensure");
-            assert!(!prune_threads_enabled(), "scaffolded file -> nothing pruned");
+            assert!(
+                !prune_threads_enabled(),
+                "scaffolded file -> nothing pruned"
+            );
 
             std::fs::write(&path, "prune_threads = true\n").unwrap();
             assert!(prune_threads_enabled());
@@ -1293,7 +1318,10 @@ mod tests {
             assert!(!prune_threads_enabled());
 
             std::fs::write(&path, "prune_threads = true\nnot valid toml [[[").unwrap();
-            assert!(!prune_threads_enabled(), "an unreadable config deletes nothing");
+            assert!(
+                !prune_threads_enabled(),
+                "an unreadable config deletes nothing"
+            );
         });
     }
 
@@ -1345,9 +1373,17 @@ mod tests {
             for known in ["openai", "anthropic", "tokamak"] {
                 assert!(!think_tags_enabled_for(Some(known), None, None), "{known}");
             }
-            assert!(!think_tags_enabled_for(Some("mine"), Some("anthropic"), None));
+            assert!(!think_tags_enabled_for(
+                Some("mine"),
+                Some("anthropic"),
+                None
+            ));
             assert!(!think_tags_enabled_for(Some("mine"), Some("google"), None));
-            assert!(!think_tags_enabled_for(Some("mine"), Some("openai-responses"), None));
+            assert!(!think_tags_enabled_for(
+                Some("mine"),
+                Some("openai-responses"),
+                None
+            ));
             // A custom OpenAI-compatible endpoint may inline its reasoning.
             assert!(think_tags_enabled_for(Some("mine"), None, None));
             assert!(think_tags_enabled_for(Some("mine"), Some("openai"), None));
@@ -1365,7 +1401,10 @@ mod tests {
                 ("tokamak", "https://api.tokamak.sh/v1"),
             ];
             for (name, url) in own {
-                assert!(!think_tags_enabled_for(Some(name), None, Some(url)), "{name}");
+                assert!(
+                    !think_tags_enabled_for(Some(name), None, Some(url)),
+                    "{name}"
+                );
             }
             // No base_url (or an empty one) is the built-in endpoint.
             assert!(!think_tags_enabled_for(Some("openai"), None, Some("  ")));
@@ -1376,7 +1415,10 @@ mod tests {
                 "https://api.openai.com.evil.example/v1",
                 "not a url",
             ] {
-                assert!(think_tags_enabled_for(Some("openai"), None, Some(url)), "{url}");
+                assert!(
+                    think_tags_enabled_for(Some("openai"), None, Some(url)),
+                    "{url}"
+                );
             }
             // The wire API still wins over the endpoint.
             assert!(!think_tags_enabled_for(
@@ -1391,7 +1433,10 @@ mod tests {
     fn think_tags_overrides_beat_the_default_provider_first() {
         with_temp_home(|_| {
             let path = ensure_global_config().expect("ensure");
-            assert!(think_tags_enabled_for(Some("mine"), None, None), "scaffold is neutral");
+            assert!(
+                think_tags_enabled_for(Some("mine"), None, None),
+                "scaffold is neutral"
+            );
 
             // The root key is the user-wide answer for every provider.
             std::fs::write(&path, "think_tags = false\n").unwrap();
@@ -1481,7 +1526,11 @@ mod tests {
             assert_eq!(global_value("stream_reasoning").as_deref(), Some("false"));
 
             set_global_key("stream_reasoning", None).expect("unset");
-            assert_eq!(global_value("stream_reasoning"), None, "None removes the key");
+            assert_eq!(
+                global_value("stream_reasoning"),
+                None,
+                "None removes the key"
+            );
             assert!(
                 stream_reasoning_enabled(),
                 "a removed key falls back to the default"
@@ -1498,8 +1547,11 @@ mod tests {
         with_temp_home(|home| {
             let path = home.join(".jan").join("config.toml");
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(&path, "# keep me\n[providers.p]\nbase_url = \"https://x\"\n")
-                .unwrap();
+            std::fs::write(
+                &path,
+                "# keep me\n[providers.p]\nbase_url = \"https://x\"\n",
+            )
+            .unwrap();
             set_web_search(&WebSearchSection {
                 provider: Some("searxng".into()),
                 endpoint: Some("https://searx.example".into()),

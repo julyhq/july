@@ -292,8 +292,17 @@ fn detect_depth() -> ColorDepth {
 
 /// `TERM` values that name a terminal limited to the 16 ANSI colours.
 const ANSI16_TERMS: &[&str] = &[
-    "linux", "vt100", "vt102", "vt220", "ansi", "xterm", "xterm-color", "screen", "tmux",
-    "rxvt", "cygwin",
+    "linux",
+    "vt100",
+    "vt102",
+    "vt220",
+    "ansi",
+    "xterm",
+    "xterm-color",
+    "screen",
+    "tmux",
+    "rxvt",
+    "cygwin",
 ];
 
 /// Decide the colour depth from the environment `var` reads, in precedence
@@ -427,7 +436,11 @@ pub(crate) fn fg_sgr(color: Color) -> String {
 }
 
 fn fg_sgr_at(depth: ColorDepth, color: Color) -> String {
-    let fitted = Theme { light: false, depth }.fit(color);
+    let fitted = Theme {
+        light: false,
+        depth,
+    }
+    .fit(color);
     match fitted {
         Color::Rgb(r, g, b) => format!("38;2;{r};{g};{b}"),
         Color::Indexed(i) => format!("38;5;{i}"),
@@ -455,7 +468,8 @@ fn classify(config: Option<&str>, detect: impl FnOnce() -> Option<bool>) -> bool
 /// Best-effort terminal detection: query the background via OSC 11, falling back
 /// to the `COLORFGBG` env var. `None` when neither answers.
 fn detect_is_light() -> Option<bool> {
-    query_osc11_is_light().or_else(|| colorfgbg_is_light(std::env::var("COLORFGBG").ok().as_deref()))
+    query_osc11_is_light()
+        .or_else(|| colorfgbg_is_light(std::env::var("COLORFGBG").ok().as_deref()))
 }
 
 /// Perceived-luminance test (Rec. 601 weights) on an 8-bit colour. The midpoint
@@ -593,7 +607,10 @@ mod tests {
             parse_osc11("\x1b]11;rgb:ffff/ffff/ffff\x1b\\"),
             Some((255, 255, 255))
         );
-        assert_eq!(parse_osc11("\x1b]11;rgb:ff/ff/ff\x07"), Some((255, 255, 255)));
+        assert_eq!(
+            parse_osc11("\x1b]11;rgb:ff/ff/ff\x07"),
+            Some((255, 255, 255))
+        );
         assert_eq!(parse_osc11("\x1b]11;rgb:0000/0000/0000"), Some((0, 0, 0)));
         // Mixed widths and a real dark background.
         assert_eq!(
@@ -606,10 +623,22 @@ mod tests {
 
     #[test]
     fn colorfgbg_reads_the_background_index() {
-        assert_eq!(colorfgbg_is_light(Some("15;0")), Some(false), "bg 0 is dark");
-        assert_eq!(colorfgbg_is_light(Some("0;15")), Some(true), "bg 15 is light");
+        assert_eq!(
+            colorfgbg_is_light(Some("15;0")),
+            Some(false),
+            "bg 0 is dark"
+        );
+        assert_eq!(
+            colorfgbg_is_light(Some("0;15")),
+            Some(true),
+            "bg 15 is light"
+        );
         assert_eq!(colorfgbg_is_light(Some("0;7")), Some(true), "bg 7 is light");
-        assert_eq!(colorfgbg_is_light(Some("15;8")), Some(false), "bg 8 is dark");
+        assert_eq!(
+            colorfgbg_is_light(Some("15;8")),
+            Some(false),
+            "bg 8 is dark"
+        );
         // Some terminals emit a three-field form; the last is still the bg.
         assert_eq!(colorfgbg_is_light(Some("15;default;0")), Some(false));
         assert_eq!(colorfgbg_is_light(None), None);
@@ -644,7 +673,10 @@ mod tests {
     #[test]
     fn depth_defaults_to_truecolor_when_inconclusive() {
         assert_eq!(depth(&[]), ColorDepth::Truecolor);
-        assert_eq!(depth(&[("COLORTERM", ""), ("TERM", "")]), ColorDepth::Truecolor);
+        assert_eq!(
+            depth(&[("COLORTERM", ""), ("TERM", "")]),
+            ColorDepth::Truecolor
+        );
         assert_eq!(
             depth(&[("COLORTERM", "yes"), ("TERM", "xterm-kitty")]),
             ColorDepth::Truecolor
@@ -668,8 +700,18 @@ mod tests {
         assert_eq!(depth(&[("TERM", "xterm-direct")]), ColorDepth::Truecolor);
         assert_eq!(depth(&[("TERM", "xterm-256color")]), ColorDepth::Ansi256);
         assert_eq!(depth(&[("TERM", "tmux-256color")]), ColorDepth::Ansi256);
-        assert_eq!(depth(&[("TERM", "screen.xterm-256color")]), ColorDepth::Ansi256);
-        for term in ["linux", "vt100", "xterm", "xterm-color", "screen", "xterm-16color"] {
+        assert_eq!(
+            depth(&[("TERM", "screen.xterm-256color")]),
+            ColorDepth::Ansi256
+        );
+        for term in [
+            "linux",
+            "vt100",
+            "xterm",
+            "xterm-color",
+            "screen",
+            "xterm-16color",
+        ] {
             assert_eq!(depth(&[("TERM", term)]), ColorDepth::Ansi16, "{term}");
         }
     }
@@ -704,7 +746,10 @@ mod tests {
     fn force_color_outranks_everything() {
         let wt = ("WT_SESSION", "abc");
         let tc = ("COLORTERM", "truecolor");
-        assert_eq!(depth(&[("FORCE_COLOR", "3"), ("TERM", "dumb")]), ColorDepth::Truecolor);
+        assert_eq!(
+            depth(&[("FORCE_COLOR", "3"), ("TERM", "dumb")]),
+            ColorDepth::Truecolor
+        );
         assert_eq!(depth(&[("FORCE_COLOR", "2"), wt, tc]), ColorDepth::Ansi256);
         assert_eq!(depth(&[("FORCE_COLOR", "1"), wt, tc]), ColorDepth::Ansi16);
         assert_eq!(depth(&[("FORCE_COLOR", "0"), wt]), ColorDepth::Ansi16);
@@ -748,13 +793,20 @@ mod tests {
     fn fit_emits_the_variant_for_each_depth() {
         let rgb = Color::Rgb(22, 52, 32);
         assert_eq!(theme(false, ColorDepth::Truecolor).fit(rgb), rgb);
-        assert_eq!(theme(false, ColorDepth::Ansi256).fit(rgb), Color::Indexed(22));
+        assert_eq!(
+            theme(false, ColorDepth::Ansi256).fit(rgb),
+            Color::Indexed(22)
+        );
         assert!(!matches!(
             theme(false, ColorDepth::Ansi16).fit(rgb),
             Color::Rgb(..) | Color::Indexed(..)
         ));
         // Palette colours are already safe at any depth.
-        for depth in [ColorDepth::Truecolor, ColorDepth::Ansi256, ColorDepth::Ansi16] {
+        for depth in [
+            ColorDepth::Truecolor,
+            ColorDepth::Ansi256,
+            ColorDepth::Ansi16,
+        ] {
             assert_eq!(theme(true, depth).fit(Color::Cyan), Color::Cyan);
         }
     }
@@ -763,7 +815,10 @@ mod tests {
     fn subtle_colours_are_dropped_on_sixteen_colours() {
         let rgb = Color::Rgb(66, 26, 30);
         assert_eq!(theme(false, ColorDepth::Truecolor).subtle(rgb), Some(rgb));
-        assert_eq!(theme(false, ColorDepth::Ansi256).subtle(rgb), Some(Color::Indexed(52)));
+        assert_eq!(
+            theme(false, ColorDepth::Ansi256).subtle(rgb),
+            Some(Color::Indexed(52))
+        );
         assert_eq!(theme(false, ColorDepth::Ansi16).subtle(rgb), None);
     }
 
@@ -818,7 +873,10 @@ mod tests {
         for light in [false, true] {
             for role in ROLES {
                 let c = theme(light, ColorDepth::Ansi256).role(role);
-                assert!(matches!(c, Color::Indexed(_)), "{role:?} light={light}: {c:?}");
+                assert!(
+                    matches!(c, Color::Indexed(_)),
+                    "{role:?} light={light}: {c:?}"
+                );
             }
         }
     }
@@ -860,7 +918,11 @@ mod tests {
             assert_eq!(accent(), Role::Accent.rgb(true));
             assert_eq!(warning(), Role::Warning.rgb(true));
         });
-        assert_eq!(accent(), Role::Accent.rgb(false), "default is dark truecolor");
+        assert_eq!(
+            accent(),
+            Role::Accent.rgb(false),
+            "default is dark truecolor"
+        );
     }
 
     #[test]
@@ -878,6 +940,9 @@ mod tests {
         // Auto / unset / unknown defer to detection, then default to dark.
         assert!(classify(Some("auto"), || Some(true)));
         assert!(!classify(None, || Some(false)));
-        assert!(!classify(Some("mauve"), || None), "unknown then no detect -> dark");
+        assert!(
+            !classify(Some("mauve"), || None),
+            "unknown then no detect -> dark"
+        );
     }
 }

@@ -83,7 +83,9 @@ fn run(repo: &Path, index: Option<&Path>, args: &[&str]) -> Result<String, Strin
     if let Some(idx) = index {
         cmd.env("GIT_INDEX_FILE", idx);
     }
-    let out = cmd.output().map_err(|e| format!("failed to launch git: {e}"))?;
+    let out = cmd
+        .output()
+        .map_err(|e| format!("failed to launch git: {e}"))?;
     outcome(&out, args)
 }
 
@@ -115,7 +117,9 @@ fn run_limited(repo: &Path, args: &[&str], limit: std::time::Duration) -> Result
     // make that `setsid` fail and the spawn with it.
     let mut cmd = repo_command(repo, args)?;
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = cmd.spawn().map_err(|e| format!("failed to launch git: {e}"))?;
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("failed to launch git: {e}"))?;
     // Drained while it runs, or a chatty command fills a pipe and never exits.
     let drain = |pipe: Option<Box<dyn Read + Send>>| {
         std::thread::spawn(move || {
@@ -126,8 +130,18 @@ fn run_limited(repo: &Path, args: &[&str], limit: std::time::Duration) -> Result
             buf
         })
     };
-    let stdout = drain(child.stdout.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
-    let stderr = drain(child.stderr.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
+    let stdout = drain(
+        child
+            .stdout
+            .take()
+            .map(|p| Box::new(p) as Box<dyn Read + Send>),
+    );
+    let stderr = drain(
+        child
+            .stderr
+            .take()
+            .map(|p| Box::new(p) as Box<dyn Read + Send>),
+    );
     let deadline = std::time::Instant::now() + limit;
     let status = loop {
         match child.try_wait() {
@@ -190,7 +204,9 @@ fn outcome(out: &std::process::Output, args: &[&str]) -> Result<String, String> 
 fn os_path(bytes: &[u8]) -> Option<PathBuf> {
     #[cfg(unix)]
     {
-        Some(PathBuf::from(<std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(bytes)))
+        Some(PathBuf::from(
+            <std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(bytes),
+        ))
     }
     #[cfg(not(unix))]
     {
@@ -338,7 +354,11 @@ fn stage_path(repo: &Path, idx: &Path, rel: &Path, force_add: bool) -> Result<()
             run(repo, Some(idx), &["add", "--", &rel_str])?;
         }
     } else {
-        run(repo, Some(idx), &["rm", "--cached", "--ignore-unmatch", "--", &rel_str])?;
+        run(
+            repo,
+            Some(idx),
+            &["rm", "--cached", "--ignore-unmatch", "--", &rel_str],
+        )?;
     }
     Ok(())
 }
@@ -444,7 +464,14 @@ pub(crate) fn restore(repo: &Path, target: &str, latest: &str) -> Result<(), Str
             let added = run(
                 repo,
                 None,
-                &["diff", "--name-only", "--diff-filter=A", target, latest, "--"],
+                &[
+                    "diff",
+                    "--name-only",
+                    "--diff-filter=A",
+                    target,
+                    latest,
+                    "--",
+                ],
             )?;
             for rel in added.lines().filter(|l| !l.is_empty()) {
                 let _ = std::fs::remove_file(repo.join(rel));
@@ -544,7 +571,9 @@ pub(crate) fn worktree_registered(repo: &Path, path: &Path) -> bool {
 pub(crate) fn is_plain_ref(r: &str) -> bool {
     !r.is_empty()
         && !r.starts_with(['-', '+'])
-        && !r.chars().any(|c| c == ':' || c.is_whitespace() || c.is_control())
+        && !r
+            .chars()
+            .any(|c| c == ':' || c.is_whitespace() || c.is_control())
 }
 
 /// The commit `rev` names in `repo`, or `None` when it names none or is not a
@@ -555,9 +584,19 @@ pub(crate) fn resolve_commit(repo: &Path, rev: &str) -> Option<String> {
         return None;
     }
     let spec = format!("{rev}^{{commit}}");
-    run(repo, None, &["rev-parse", "--verify", "--quiet", "--end-of-options", &spec])
-        .ok()
-        .filter(|sha| is_object_id(sha))
+    run(
+        repo,
+        None,
+        &[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "--end-of-options",
+            &spec,
+        ],
+    )
+    .ok()
+    .filter(|sha| is_object_id(sha))
 }
 
 /// Fetch `rev` from `origin` and return the commit it named, for a ref the
@@ -645,13 +684,24 @@ pub(crate) fn tidy_facts(repo: &Path, today: &str) -> Option<String> {
     git(&["rev-parse", "--show-toplevel"])?;
     let default = default_branch(&git)?;
     // `--` so a work-tree path named like the branch cannot be read instead.
-    let head = git(&["log", "-1", "--date=short", "--format=%h %ad %s", &default, "--"])?;
+    let head = git(&[
+        "log",
+        "-1",
+        "--date=short",
+        "--format=%h %ad %s",
+        &default,
+        "--",
+    ])?;
     let merged_arg = format!("--merged={default}");
     let at_head_arg = format!("--points-at={default}");
     let refs = |extra: &[&str]| -> Option<Vec<String>> {
         let mut args = vec!["for-each-ref", "--sort=-committerdate"];
         args.extend_from_slice(extra);
-        args.extend(["--format=%(refname)%09%(symref)", "refs/heads", "refs/remotes"]);
+        args.extend([
+            "--format=%(refname)%09%(symref)",
+            "refs/heads",
+            "refs/remotes",
+        ]);
         Some(branch_names(&git(&args)?, &default))
     };
     let all = refs(&[])?;
@@ -660,10 +710,19 @@ pub(crate) fn tidy_facts(repo: &Path, today: &str) -> Option<String> {
     // A branch at the default's very head has no commits of its own (just
     // cut, or an agent worktree's), so it says nothing about landed work.
     let at_head = refs(&[at_head_arg.as_str()])?;
-    let merged: Vec<String> = merged.into_iter().filter(|b| !at_head.contains(b)).collect();
+    let merged: Vec<String> = merged
+        .into_iter()
+        .filter(|b| !at_head.contains(b))
+        .collect();
     let worktrees = worktree_lines(&git(&["worktree", "list", "--porcelain"])?);
-    let subjects =
-        git(&["log", "-n", TIDY_FACTS_LOG_DEPTH, "--format=%s", &default, "--"])?;
+    let subjects = git(&[
+        "log",
+        "-n",
+        TIDY_FACTS_LOG_DEPTH,
+        "--format=%s",
+        &default,
+        "--",
+    ])?;
     let prs = pr_numbers(&subjects);
 
     let mut out = vec![
@@ -698,9 +757,7 @@ pub(crate) fn tidy_facts(repo: &Path, today: &str) -> Option<String> {
     }
     push_pr_lines(&mut out, &prs.landed);
     if !prs.reverted.is_empty() {
-        out.push(
-            "PRs reverted in that log (their work did NOT land, or was undone):".to_string(),
-        );
+        out.push("PRs reverted in that log (their work did NOT land, or was undone):".to_string());
         push_pr_lines(&mut out, &prs.reverted);
     }
     if out.len() > TIDY_FACTS_MAX_LINES {
@@ -708,7 +765,10 @@ pub(crate) fn tidy_facts(repo: &Path, today: &str) -> Option<String> {
         out.push("... (truncated)".to_string());
     }
     // A branch or path is the user's bytes; the block goes into a prompt.
-    Some(out.join("\n").replace(|c: char| c.is_control() && c != '\n', "?"))
+    Some(
+        out.join("\n")
+            .replace(|c: char| c.is_control() && c != '\n', "?"),
+    )
 }
 
 /// The branch [`tidy_facts`] treats as the default: the remote's own
@@ -721,19 +781,26 @@ fn default_branch(git: &impl Fn(&[&str]) -> Option<String>) -> Option<String> {
     // its default and a prune deleted the old one), so the target must also
     // resolve, or every later `git log` on it fails and the facts are lost.
     let resolves = |full: &str| git(&["rev-parse", "--verify", "--quiet", full]).is_some();
-    let remote = git(&["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]);
+    let remote = git(&[
+        "symbolic-ref",
+        "--quiet",
+        "--short",
+        "refs/remotes/origin/HEAD",
+    ]);
     if let Some(remote) = remote.filter(|r| !r.is_empty()) {
         if resolves("refs/remotes/origin/HEAD") {
             return Some(remote);
         }
     }
-    let known = ["main", "master", "origin/main", "origin/master"].into_iter().find(|b| {
-        let full = match b.strip_prefix("origin/") {
-            Some(name) => format!("refs/remotes/origin/{name}"),
-            None => format!("refs/heads/{b}"),
-        };
-        resolves(&full)
-    });
+    let known = ["main", "master", "origin/main", "origin/master"]
+        .into_iter()
+        .find(|b| {
+            let full = match b.strip_prefix("origin/") {
+                Some(name) => format!("refs/remotes/origin/{name}"),
+                None => format!("refs/heads/{b}"),
+            };
+            resolves(&full)
+        });
     known.map(str::to_string)
 }
 
@@ -748,7 +815,10 @@ fn branch_names(listing: &str, default: &str) -> Vec<String> {
         // tab with it.
         .map(|l| l.split_once('\t').unwrap_or((l, "")))
         .filter(|(_, symref)| symref.is_empty())
-        .filter_map(|(r, _)| r.strip_prefix("refs/heads/").or(r.strip_prefix("refs/remotes/")))
+        .filter_map(|(r, _)| {
+            r.strip_prefix("refs/heads/")
+                .or(r.strip_prefix("refs/remotes/"))
+        })
         .filter(|b| *b != default)
         .map(str::to_string)
         .collect()
@@ -768,7 +838,11 @@ fn worktree_lines(porcelain: &str) -> Vec<String> {
                 .find_map(|l| l.strip_prefix("branch "))
                 .map(|b| b.strip_prefix("refs/heads/").unwrap_or(b))
                 .unwrap_or("detached");
-            let gone = if Path::new(path).exists() { "" } else { " (missing on disk)" };
+            let gone = if Path::new(path).exists() {
+                ""
+            } else {
+                " (missing on disk)"
+            };
             Some(format!("{path} [{branch}]{gone}"))
         })
         .collect()
@@ -800,7 +874,9 @@ fn pr_numbers(subjects: &str) -> PrNumbers {
         if let Some(n) = trailing_pr(subject) {
             add(&mut prs.landed, n);
         }
-        let quoted = subject.strip_prefix("Revert \"").and_then(|r| r.rsplit_once('"'));
+        let quoted = subject
+            .strip_prefix("Revert \"")
+            .and_then(|r| r.rsplit_once('"'));
         if let Some(n) = quoted.and_then(|(inner, _)| trailing_pr(inner)) {
             add(&mut prs.reverted, n);
         }
@@ -834,7 +910,10 @@ fn push_capped(out: &mut Vec<String>, items: &[String], cap: usize) {
     }
     out.extend(items.iter().take(cap).map(|i| format!("  - {i}")));
     if items.len() > cap {
-        out.push(format!("  ... {} more not listed (truncated)", items.len() - cap));
+        out.push(format!(
+            "  ... {} more not listed (truncated)",
+            items.len() - cap
+        ));
     }
 }
 
@@ -881,7 +960,10 @@ pub(crate) fn clone_shared(
     .and_then(|_| only_branch(path, branch))
     .and_then(|_| match alternates(path)?.as_slice() {
         [objects] => Ok(objects.clone()),
-        other => Err(format!("the clone borrows {} object directories, not one", other.len())),
+        other => Err(format!(
+            "the clone borrows {} object directories, not one",
+            other.len()
+        )),
     });
     if made.is_err() {
         let _ = std::fs::remove_dir_all(path);
@@ -895,7 +977,11 @@ pub(crate) fn clone_shared(
 /// child back at the repository it must not write.
 #[cfg(feature = "cli")]
 fn only_branch(path: &Path, branch: &str) -> Result<(), String> {
-    let heads = run(path, None, &["for-each-ref", "--format=%(refname:short)", "refs/heads"])?;
+    let heads = run(
+        path,
+        None,
+        &["for-each-ref", "--format=%(refname:short)", "refs/heads"],
+    )?;
     for other in heads.lines().filter(|b| *b != branch) {
         run(path, None, &["branch", "-D", "--", other])?;
     }
@@ -933,13 +1019,23 @@ fn alternates(checkout: &Path) -> Result<Vec<PathBuf>, String> {
 /// `gc.<pattern>.*` are not these.
 #[cfg(feature = "cli")]
 fn inert_config(key: &str) -> bool {
-    let Some((section, rest)) = key.split_once('.') else { return false };
+    let Some((section, rest)) = key.split_once('.') else {
+        return false;
+    };
     let name = rest.rsplit_once('.').map_or(rest, |(_, name)| name);
     let everyday = match section {
         "core" => matches!(
             name,
-            "repositoryformatversion" | "filemode" | "bare" | "logallrefupdates" | "symlinks"
-                | "ignorecase" | "precomposeunicode" | "autocrlf" | "eol" | "safecrlf"
+            "repositoryformatversion"
+                | "filemode"
+                | "bare"
+                | "logallrefupdates"
+                | "symlinks"
+                | "ignorecase"
+                | "precomposeunicode"
+                | "autocrlf"
+                | "eol"
+                | "safecrlf"
         ),
         "user" | "branch" => true,
         "remote" => matches!(name, "url" | "pushurl" | "fetch" | "push" | "tagopt"),
@@ -955,14 +1051,25 @@ fn is_numeric_tuning(section: &str, name: &str) -> bool {
     match section {
         "core" => matches!(
             name,
-            "compression" | "loosecompression" | "bigfilethreshold" | "packedgitlimit"
-                | "packedgitwindowsize" | "deltabasecachelimit" | "abbrev"
+            "compression"
+                | "loosecompression"
+                | "bigfilethreshold"
+                | "packedgitlimit"
+                | "packedgitwindowsize"
+                | "deltabasecachelimit"
+                | "abbrev"
         ),
         "gc" => matches!(name, "auto" | "autopacklimit"),
         "pack" => matches!(
             name,
-            "threads" | "window" | "depth" | "compression" | "windowmemory" | "deltacachesize"
-                | "deltacachelimit" | "packsizelimit"
+            "threads"
+                | "window"
+                | "depth"
+                | "compression"
+                | "windowmemory"
+                | "deltacachesize"
+                | "deltacachelimit"
+                | "packsizelimit"
         ),
         "diff" => name == "renamelimit",
         _ => false,
@@ -998,14 +1105,18 @@ impl Checkout {
         let plain = |p: &Path, dir: bool| {
             std::fs::symlink_metadata(p).is_ok_and(|m| if dir { m.is_dir() } else { m.is_file() })
         };
-        if !plain(&dot, true) || !plain(&dot.join("objects"), true) || !plain(&dot.join("config"), false)
+        if !plain(&dot, true)
+            || !plain(&dot.join("objects"), true)
+            || !plain(&dot.join("config"), false)
         {
             return Err("its .git was replaced: it is no longer a plain directory".to_string());
         }
         // Each of these makes git read another repository's config or objects.
         for pointer in ["commondir", "objects/info/http-alternates"] {
             if dot.join(pointer).exists() {
-                return Err(format!("its .git has a {pointer} file, which redirects git"));
+                return Err(format!(
+                    "its .git has a {pointer} file, which redirects git"
+                ));
             }
         }
         if alternates(path)? != [objects.to_path_buf()] {
@@ -1025,7 +1136,10 @@ impl Checkout {
             return Err("its git config cannot be read".to_string());
         }
         let mut overrides = Vec::new();
-        for entry in String::from_utf8_lossy(&listed.stdout).split('\0').filter(|e| !e.is_empty()) {
+        for entry in String::from_utf8_lossy(&listed.stdout)
+            .split('\0')
+            .filter(|e| !e.is_empty())
+        {
             let (key, value) = entry.split_once('\n').unwrap_or((entry, ""));
             // These read more files (another config, `config.worktree`) than
             // were looked at here.
@@ -1033,7 +1147,9 @@ impl Checkout {
                 || key.starts_with("includeif.")
                 || key.starts_with("extensions.")
             {
-                return Err(format!("its git config sets {key}, which makes git read more"));
+                return Err(format!(
+                    "its git config sets {key}, which makes git read more"
+                ));
             }
             if key == "core.repositoryformatversion" && value != "0" {
                 return Err("its repository format is not the one Jan made".to_string());
@@ -1044,14 +1160,19 @@ impl Checkout {
             // `-c key=value` splits at the first `=`, so such a key cannot be
             // emptied.
             if key.contains('=') {
-                return Err(format!("its git config sets {key}, which git cannot be told to ignore"));
+                return Err(format!(
+                    "its git config sets {key}, which git cannot be told to ignore"
+                ));
             }
             let pair = format!("{key}=");
             if !overrides.contains(&pair) {
                 overrides.push(pair);
             }
         }
-        Ok(Self { path: path.to_path_buf(), overrides })
+        Ok(Self {
+            path: path.to_path_buf(),
+            overrides,
+        })
     }
 
     /// The options every git of Jan's in the checkout takes, ahead of the
@@ -1059,7 +1180,10 @@ impl Checkout {
     /// then what no config may turn back on.
     fn hardened(&self) -> Vec<String> {
         let null = if cfg!(windows) { "NUL" } else { "/dev/null" };
-        let mut opts = vec!["--no-replace-objects".to_string(), "--no-optional-locks".to_string()];
+        let mut opts = vec![
+            "--no-replace-objects".to_string(),
+            "--no-optional-locks".to_string(),
+        ];
         for pair in &self.overrides {
             opts.extend(["-c".to_string(), pair.clone()]);
         }
@@ -1097,10 +1221,16 @@ impl Checkout {
         cmd.env("GIT_DIR", self.path.join(".git"))
             .env("GIT_WORK_TREE", &self.path);
         if input.is_empty() {
-            return cmd.output().map_err(|e| format!("failed to launch git: {e}"));
+            return cmd
+                .output()
+                .map_err(|e| format!("failed to launch git: {e}"));
         }
-        cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
-        let mut child = cmd.spawn().map_err(|e| format!("failed to launch git: {e}"))?;
+        cmd.stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| format!("failed to launch git: {e}"))?;
         let stdin = child.stdin.take();
         let input = input.to_vec();
         // Written while git runs: it answers as it reads, and a long list
@@ -1111,7 +1241,9 @@ impl Checkout {
                 let _ = std::io::Write::write_all(&mut stdin, &input);
             }
         });
-        let out = child.wait_with_output().map_err(|e| format!("failed to run git: {e}"));
+        let out = child
+            .wait_with_output()
+            .map_err(|e| format!("failed to run git: {e}"));
         let _ = feed.join();
         out
     }
@@ -1142,7 +1274,10 @@ impl Checkout {
     /// `None` when git cannot say.
     pub(crate) fn commits_anywhere(&self, base: &str) -> Option<u64> {
         require_object_id(base).ok()?;
-        self.run(&["rev-list", "--count", "--all", "--not", base, "--"]).ok()?.parse().ok()
+        self.run(&["rev-list", "--count", "--all", "--not", base, "--"])
+            .ok()?
+            .parse()
+            .ok()
     }
 
     /// What removing the checkout would lose besides its commits: every path
@@ -1196,12 +1331,16 @@ impl Checkout {
         // `<mode> <object> <stage>\t<path>`; mode 160000 is a submodule.
         let listed = self.run_raw(&["ls-files", "--stage", "-z"], &[])?;
         for entry in listed.split(|&b| b == 0) {
-            let Some(tab) = entry.iter().position(|&b| b == b'\t') else { continue };
+            let Some(tab) = entry.iter().position(|&b| b == b'\t') else {
+                continue;
+            };
             if !entry.starts_with(b"160000 ") {
                 continue;
             }
             // A path this platform cannot name is unknown, never clean.
-            let Some(path) = os_path(&entry[tab + 1..]) else { return Ok(true) };
+            let Some(path) = os_path(&entry[tab + 1..]) else {
+                return Ok(true);
+            };
             let at = self.path.join(path);
             match std::fs::symlink_metadata(&at) {
                 Ok(m) if m.is_dir() => {
@@ -1373,7 +1512,11 @@ fn build_output(path: &str, rule: Option<&IgnoreRule>) -> Option<BuildOutput> {
     if let (true, Some(kind)) = (dir, BuildKind::of(last)) {
         return Some(BuildOutput::Dir(kind));
     }
-    if !dir && last.rsplit_once('.').is_some_and(|(_, ext)| BUILD_OUTPUT_EXTS.contains(&ext)) {
+    if !dir
+        && last
+            .rsplit_once('.')
+            .is_some_and(|(_, ext)| BUILD_OUTPUT_EXTS.contains(&ext))
+    {
         return Some(BuildOutput::File);
     }
     let rule = rule?;
@@ -1433,7 +1576,10 @@ fn named_folder<'a>(source: &'a str, pattern: &'a str, committed: bool) -> Optio
     if last.is_some() && bare {
         return own();
     }
-    parts.into_iter().rev().find(|part| !part.is_empty() && !wild(part))
+    parts
+        .into_iter()
+        .rev()
+        .find(|part| !part.is_empty() && !wild(part))
 }
 
 /// Whether a rule's `source` is in the checkout's git dir rather than its
@@ -1457,7 +1603,9 @@ fn in_git_dir(source: &str) -> bool {
 #[cfg(feature = "cli")]
 fn looks_like_secret(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
-    let example = name.split('.').any(|part| ["example", "sample", "template"].contains(&part));
+    let example = name
+        .split('.')
+        .any(|part| ["example", "sample", "template"].contains(&part));
     !example
         && (name.starts_with(".env")
             || name.ends_with(".pem")
@@ -1492,7 +1640,11 @@ fn work_inside(root: &Path, dir: &str, kind: BuildKind, limit: usize) -> Option<
         rel.replace(std::path::MAIN_SEPARATOR, "/")
     };
     let start = root.join(dir.trim_end_matches('/'));
-    let last = dir.trim_end_matches('/').rsplit('/').next().unwrap_or_default();
+    let last = dir
+        .trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .unwrap_or_default();
     // Only the build folder itself has a top that no package writes into; a
     // folder listed below one (`node_modules/x/`) is a package's own.
     let top_folder = BuildKind::of(last).is_some();
@@ -1510,7 +1662,9 @@ fn work_inside(root: &Path, dir: &str, kind: BuildKind, limit: usize) -> Option<
             if seen > limit {
                 return (kind == BuildKind::Output).then(|| dir.to_string());
             }
-            let Ok(entry) = entry else { return Some(dir.to_string()) };
+            let Ok(entry) = entry else {
+                return Some(dir.to_string());
+            };
             let name = entry.file_name();
             if name == ".git" {
                 return Some(format!("{}/", shown(&next)));
@@ -1586,7 +1740,10 @@ fn work_with(
     let mut entries = Vec::new();
     let mut fields = out.split('\0').filter(|f| !f.is_empty());
     while let Some(field) = fields.next() {
-        let (code, path) = (field.get(..2).unwrap_or(field), field.get(3..).unwrap_or_default());
+        let (code, path) = (
+            field.get(..2).unwrap_or(field),
+            field.get(3..).unwrap_or_default(),
+        );
         if code.contains(['R', 'C']) {
             fields.next();
         }
@@ -1611,12 +1768,17 @@ fn work_with(
         if let Some(built) = built {
             work.build_output.push(path.to_string());
             if let BuildOutput::Dir(kind) = built {
-                work.paths.extend(work_inside(root, path, kind, INSIDE_LIMIT));
+                work.paths
+                    .extend(work_inside(root, path, kind, INSIDE_LIMIT));
             }
             continue;
         }
         // A line git wrote in a shape not read here is still a change.
-        work.paths.push(if path.is_empty() { field.to_string() } else { path.to_string() });
+        work.paths.push(if path.is_empty() {
+            field.to_string()
+        } else {
+            path.to_string()
+        });
     }
     Ok(work)
 }
@@ -1638,13 +1800,26 @@ fn ignore_rules(
         return Default::default();
     }
     let input: Vec<u8> = paths.iter().flat_map(|p| p.bytes().chain([0])).collect();
-    let args = ["-c", "core.excludesFile=", "check-ignore", "-v", "--no-index", "--stdin", "-z"];
-    let Ok(out) = git(&args, &input) else { return Default::default() };
+    let args = [
+        "-c",
+        "core.excludesFile=",
+        "check-ignore",
+        "-v",
+        "--no-index",
+        "--stdin",
+        "-z",
+    ];
+    let Ok(out) = git(&args, &input) else {
+        return Default::default();
+    };
     // Four fields a path: source, line number, pattern, path.
     let fields: Vec<&str> = out.split('\0').collect();
     let (rules, _) = fields.as_chunks::<4>();
-    let mut sources: Vec<&str> =
-        rules.iter().map(|[source, ..]| *source).filter(|s| !in_git_dir(s)).collect();
+    let mut sources: Vec<&str> = rules
+        .iter()
+        .map(|[source, ..]| *source)
+        .filter(|s| !in_git_dir(s))
+        .collect();
     sources.sort_unstable();
     sources.dedup();
     let committed = committed_sources(&sources, &git, read);
@@ -1687,15 +1862,19 @@ fn committed_sources<'a>(
     // Literal, so a folder named with `*` or `[` matches only itself.
     let mut args = vec!["--literal-pathspecs", "ls-tree", "-r", "-z", "HEAD", "--"];
     args.extend(sources);
-    let Ok(listed) = git(&args, &[]) else { return Default::default() };
+    let Ok(listed) = git(&args, &[]) else {
+        return Default::default();
+    };
     // Each entry reads `<mode> <type> <id>\t<path>`; only a blob is a file.
     let in_head: Vec<(&str, &str)> = listed
         .split('\0')
         .filter_map(|entry| entry.split_once('\t'))
-        .filter_map(|(meta, path)| match meta.split(' ').collect::<Vec<_>>()[..] {
-            [_, "blob", id] => Some((path, id)),
-            _ => None,
-        })
+        .filter_map(
+            |(meta, path)| match meta.split(' ').collect::<Vec<_>>()[..] {
+                [_, "blob", id] => Some((path, id)),
+                _ => None,
+            },
+        )
         .collect();
     // Only a path git was asked about, so a reply cannot add a source.
     let in_head: Vec<(&'a str, &str)> = in_head
@@ -1708,7 +1887,9 @@ fn committed_sources<'a>(
     in_head
         .into_iter()
         .filter(|(path, id)| {
-            let Some(bytes) = read(path) else { return false };
+            let Some(bytes) = read(path) else {
+                return false;
+            };
             let args = ["hash-object", "--no-filters", "--stdin"];
             git(&args, &lf_only(&bytes)).is_ok_and(|disk| disk.trim() == *id)
         })
@@ -1805,11 +1986,21 @@ mod tests {
         let Ok(mut cmd) = git_command() else { return };
         let probe = "!echo \"prompt=$GIT_TERMINAL_PROMPT\"; \
                      if (: </dev/tty) 2>/dev/null; then echo opened; else echo denied; fi";
-        let Ok(out) = cmd.args(["-c", &format!("alias.probe={probe}"), "probe"]).output() else {
+        let Ok(out) = cmd
+            .args(["-c", &format!("alias.probe={probe}"), "probe"])
+            .output()
+        else {
             return;
         };
-        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "prompt=0\ndenied");
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            "prompt=0\ndenied"
+        );
     }
 
     const LIMIT: std::time::Duration = std::time::Duration::from_secs(60);
@@ -1829,7 +2020,12 @@ mod tests {
         // --no-gpg-sign: this is a throwaway test repo, so signing (which
         // needs the developer's own key/passphrase and would hang or fail on
         // a box without one configured) is irrelevant and must be off.
-        run(&root, None, &["commit", "-q", "-m", "init", "--no-gpg-sign"]).ok()?;
+        run(
+            &root,
+            None,
+            &["commit", "-q", "-m", "init", "--no-gpg-sign"],
+        )
+        .ok()?;
         repo_root(&root)
     }
 
@@ -1838,7 +2034,10 @@ mod tests {
     #[test]
     fn workspace_status_reports_edits_made_outside_the_file_tools() {
         let Some(root) = init_repo() else { return };
-        assert!(workspace_status(&root).is_none(), "a clean tree reports nothing");
+        assert!(
+            workspace_status(&root).is_none(),
+            "a clean tree reports nothing"
+        );
         let out = std::process::Command::new("sh")
             .arg("-c")
             .arg("echo two >> a.txt && echo new > shell_made.txt")
@@ -2186,7 +2385,12 @@ mod tests {
         run(&upstream, None, &["checkout", "-q", "-b", "x"]).unwrap();
         std::fs::write(upstream.join("x.txt"), "x\n").unwrap();
         run(&upstream, None, &["add", "x.txt"]).unwrap();
-        run(&upstream, None, &["commit", "-q", "-m", "x", "--no-gpg-sign"]).unwrap();
+        run(
+            &upstream,
+            None,
+            &["commit", "-q", "-m", "x", "--no-gpg-sign"],
+        )
+        .unwrap();
         let x = head_sha(&upstream).unwrap();
         run(&upstream, None, &["checkout", "-q", &trunk]).unwrap();
         let clone = upstream.with_extension("clone");
@@ -2208,7 +2412,10 @@ mod tests {
             "x:",
             "x\u{7}",
         ] {
-            assert!(fetch_commit(&clone, bad, LIMIT).is_err(), "{bad:?} must be refused");
+            assert!(
+                fetch_commit(&clone, bad, LIMIT).is_err(),
+                "{bad:?} must be refused"
+            );
             assert_eq!(
                 resolve_commit(&clone, "refs/heads/victim").as_deref(),
                 Some(before.as_str()),
@@ -2216,9 +2423,16 @@ mod tests {
             );
         }
         assert_eq!(fetch_commit(&clone, "x", LIMIT).as_deref(), Ok(x.as_str()));
-        assert_eq!(resolve_commit(&clone, "refs/heads/x"), None, "no local branch made");
+        assert_eq!(
+            resolve_commit(&clone, "refs/heads/x"),
+            None,
+            "no local branch made"
+        );
         assert_eq!(resolve_commit(&clone, "refs/remotes/origin/x"), None);
-        assert_eq!(resolve_commit(&clone, "refs/heads/victim").as_deref(), Some(before.as_str()));
+        assert_eq!(
+            resolve_commit(&clone, "refs/heads/victim").as_deref(),
+            Some(before.as_str())
+        );
         let _ = std::fs::remove_dir_all(&clone);
         let _ = std::fs::remove_dir_all(&upstream);
     }
@@ -2234,7 +2448,12 @@ mod tests {
         run(&upstream, None, &["checkout", "-q", "-b", "x"]).unwrap();
         std::fs::write(upstream.join("x.txt"), "x\n").unwrap();
         run(&upstream, None, &["add", "x.txt"]).unwrap();
-        run(&upstream, None, &["commit", "-q", "-m", "x", "--no-gpg-sign"]).unwrap();
+        run(
+            &upstream,
+            None,
+            &["commit", "-q", "-m", "x", "--no-gpg-sign"],
+        )
+        .unwrap();
         let x = head_sha(&upstream).unwrap();
         run(&upstream, None, &["checkout", "-q", &trunk]).unwrap();
         let clone = upstream.with_extension("fetchhead");
@@ -2260,11 +2479,20 @@ mod tests {
     fn a_fetch_from_a_remote_that_never_answers_times_out() {
         let Some(root) = init_repo() else { return };
         run(&root, None, &["config", "protocol.ext.allow", "always"]).unwrap();
-        run(&root, None, &["remote", "add", "origin", "ext::sh -c sleep% 600"]).unwrap();
+        run(
+            &root,
+            None,
+            &["remote", "add", "origin", "ext::sh -c sleep% 600"],
+        )
+        .unwrap();
         let started = std::time::Instant::now();
-        let err = fetch_commit(&root, "pull/1/head", std::time::Duration::from_secs(2))
-            .unwrap_err();
-        assert!(started.elapsed() < std::time::Duration::from_secs(20), "{:?}", started.elapsed());
+        let err =
+            fetch_commit(&root, "pull/1/head", std::time::Duration::from_secs(2)).unwrap_err();
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(20),
+            "{:?}",
+            started.elapsed()
+        );
         assert!(err.contains("timed out after 2s"), "{err}");
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2277,7 +2505,10 @@ mod tests {
     fn a_child_checkout_can_be_made_counted_and_brought_back() {
         let Some(root) = init_repo() else { return };
         let head = head_sha(&root).unwrap();
-        assert_eq!(resolve_commit(&root, "HEAD").as_deref(), Some(head.as_str()));
+        assert_eq!(
+            resolve_commit(&root, "HEAD").as_deref(),
+            Some(head.as_str())
+        );
         assert_eq!(resolve_commit(&root, "no-such-ref"), None);
         // A ref is never read as an option, whatever it is spelled as.
         assert_eq!(resolve_commit(&root, "--output=x"), None);
@@ -2288,12 +2519,21 @@ mod tests {
         ));
         let _ = std::fs::remove_dir_all(&wt);
         let objects = clone_shared(&root, &wt, "jan/agent/child-1", &head).unwrap();
-        assert_eq!(objects, dunce::canonicalize(root.join(".git/objects")).unwrap());
+        assert_eq!(
+            objects,
+            dunce::canonicalize(root.join(".git/objects")).unwrap()
+        );
         let wt = dunce::canonicalize(&wt).unwrap();
-        assert!(wt.join(".git").is_dir(), "a repository of its own, not a linked worktree");
+        assert!(
+            wt.join(".git").is_dir(),
+            "a repository of its own, not a linked worktree"
+        );
         assert!(!wt.join(".git/commondir").exists());
         let heads = run(&wt, None, &["for-each-ref", "--format=%(refname)"]).unwrap();
-        assert_eq!(heads, "refs/heads/jan/agent/child-1", "no other branch, no remote refs");
+        assert_eq!(
+            heads, "refs/heads/jan/agent/child-1",
+            "no other branch, no remote refs"
+        );
         assert!(run(&wt, None, &["remote"]).unwrap().is_empty());
 
         let child = Checkout::open(&wt, &objects).unwrap();
@@ -2303,17 +2543,31 @@ mod tests {
         run(&wt, None, &["add", "b.txt"]).unwrap();
         run(&wt, None, &["commit", "-q", "-m", "b", "--no-gpg-sign"]).unwrap();
         assert_eq!(child.commits_on(&head, "HEAD"), Some(1));
-        assert_eq!(child.commits_on(&head, "refs/heads/jan/agent/child-1"), Some(1));
+        assert_eq!(
+            child.commits_on(&head, "refs/heads/jan/agent/child-1"),
+            Some(1)
+        );
         assert_eq!(child.commits_on(&head, "--all"), None, "never an option");
         assert_eq!(child.commits_anywhere(&head), Some(1));
         std::fs::write(wt.join("c.txt"), "c\n").unwrap();
         assert_eq!(child.uncommitted(), Ok(vec!["c.txt".to_string()]));
 
-        assert_eq!(resolve_commit(&root, "jan/agent/child-1"), None, "not there yet");
-        child.fetch_branch(&root, "jan/agent/child-1", LIMIT).unwrap();
+        assert_eq!(
+            resolve_commit(&root, "jan/agent/child-1"),
+            None,
+            "not there yet"
+        );
+        child
+            .fetch_branch(&root, "jan/agent/child-1", LIMIT)
+            .unwrap();
         let tip = head_sha(&wt).unwrap();
-        assert_eq!(resolve_commit(&root, "jan/agent/child-1").as_deref(), Some(tip.as_str()));
-        assert!(run(&root, None, &["for-each-ref", "refs/jan/"]).unwrap().is_empty());
+        assert_eq!(
+            resolve_commit(&root, "jan/agent/child-1").as_deref(),
+            Some(tip.as_str())
+        );
+        assert!(run(&root, None, &["for-each-ref", "refs/jan/"])
+            .unwrap()
+            .is_empty());
 
         // A `.git` swapped for a file, a `commondir`, rewritten alternates and
         // a config that includes another file are each refused before any git
@@ -2328,10 +2582,14 @@ mod tests {
         assert!(err.contains("alternates"), "{err}");
         std::fs::write(&alternates, &good).unwrap();
         std::fs::write(dot.join("commondir"), "/elsewhere\n").unwrap();
-        assert!(Checkout::open(&wt, &objects).unwrap_err().contains("commondir"));
+        assert!(Checkout::open(&wt, &objects)
+            .unwrap_err()
+            .contains("commondir"));
         std::fs::remove_file(dot.join("commondir")).unwrap();
         run(&wt, None, &["config", "include.path", "/elsewhere"]).unwrap();
-        assert!(Checkout::open(&wt, &objects).unwrap_err().contains("include"));
+        assert!(Checkout::open(&wt, &objects)
+            .unwrap_err()
+            .contains("include"));
         run(&wt, None, &["config", "--unset", "include.path"]).unwrap();
         assert!(Checkout::open(&wt, &objects).is_ok());
         let moved = wt.with_extension("moved");
@@ -2382,13 +2640,24 @@ mod tests {
         run(&wt, None, &["add", "t.txt"]).unwrap();
         run(&wt, None, &["commit", "-q", "-m", "t", "--no-gpg-sign"]).unwrap();
         assert_eq!(child.commits_anywhere(&head), Some(1));
-        child.fetch_branch(&root, "jan/agent/tuned-1", LIMIT).unwrap();
+        child
+            .fetch_branch(&root, "jan/agent/tuned-1", LIMIT)
+            .unwrap();
         let tip = head_sha(&wt).unwrap();
-        assert_eq!(resolve_commit(&root, "jan/agent/tuned-1").as_deref(), Some(tip.as_str()));
+        assert_eq!(
+            resolve_commit(&root, "jan/agent/tuned-1").as_deref(),
+            Some(tip.as_str())
+        );
 
         let hardened = child.hardened();
-        assert!(hardened.contains(&"core.sshcommand=".to_string()), "{hardened:?}");
-        assert!(!hardened.iter().any(|o| o.starts_with("core.abbrev")), "{hardened:?}");
+        assert!(
+            hardened.contains(&"core.sshcommand=".to_string()),
+            "{hardened:?}"
+        );
+        assert!(
+            !hardened.iter().any(|o| o.starts_with("core.abbrev")),
+            "{hardened:?}"
+        );
         let _ = std::fs::remove_dir_all(&wt);
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2405,42 +2674,75 @@ mod tests {
         // unless `untracked`, and hash-object finds each unchanged on disk.
         let untracked = std::cell::Cell::new(false);
         let ask = |out: Result<&str, &str>, rules: Result<&str, &str>| {
-            work_with(&root, |args, input| {
-                seen.borrow_mut().extend(args.iter().map(|a| a.to_string()));
-                let asked = args.iter().skip_while(|a| **a != "--").skip(1);
-                if args.contains(&"ls-tree") {
-                    assert!(args.contains(&"HEAD"), "{args:?}");
-                    let listed = asked.map(|a| format!("100644 blob id-{a}\t{a}\0")).collect();
-                    return Ok(if untracked.get() { String::new() } else { listed });
-                }
-                if args.contains(&"hash-object") {
-                    // The stand-in file holds its own name.
-                    assert!(args.contains(&"--stdin"), "{args:?}");
-                    return Ok(format!("id-{}\n", String::from_utf8_lossy(input)));
-                }
-                let answer = match args.contains(&"check-ignore") {
-                    true => {
-                        assert!(input.ends_with(b"\0"), "{input:?}");
-                        rules
+            work_with(
+                &root,
+                |args, input| {
+                    seen.borrow_mut().extend(args.iter().map(|a| a.to_string()));
+                    let asked = args.iter().skip_while(|a| **a != "--").skip(1);
+                    if args.contains(&"ls-tree") {
+                        assert!(args.contains(&"HEAD"), "{args:?}");
+                        let listed = asked
+                            .map(|a| format!("100644 blob id-{a}\t{a}\0"))
+                            .collect();
+                        return Ok(if untracked.get() {
+                            String::new()
+                        } else {
+                            listed
+                        });
                     }
-                    false => out,
-                };
-                answer.map(str::to_string).map_err(str::to_string)
-            }, |path| Some(path.as_bytes().to_vec()))
+                    if args.contains(&"hash-object") {
+                        // The stand-in file holds its own name.
+                        assert!(args.contains(&"--stdin"), "{args:?}");
+                        return Ok(format!("id-{}\n", String::from_utf8_lossy(input)));
+                    }
+                    let answer = match args.contains(&"check-ignore") {
+                        true => {
+                            assert!(input.ends_with(b"\0"), "{input:?}");
+                            rules
+                        }
+                        false => out,
+                    };
+                    answer.map(str::to_string).map_err(str::to_string)
+                },
+                |path| Some(path.as_bytes().to_vec()),
+            )
             .map(|work| work.paths)
         };
         let answer = |out| ask(out, Err("not asked"));
         assert_eq!(answer(Ok("")), Ok(vec![]));
-        assert!(seen.borrow().iter().any(|a| a == "--untracked-files=normal"), "{seen:?}");
-        assert!(seen.borrow().iter().any(|a| a == "core.excludesFile="), "{seen:?}");
-        assert!(seen.borrow().iter().any(|a| a == "--ignored=matching"), "{seen:?}");
-        assert!(!seen.borrow().iter().any(|a| a == "--untracked-files=all"), "{seen:?}");
-        assert_eq!(answer(Ok("?? node_modules/\0")), Ok(vec!["node_modules/".to_string()]));
+        assert!(
+            seen.borrow()
+                .iter()
+                .any(|a| a == "--untracked-files=normal"),
+            "{seen:?}"
+        );
+        assert!(
+            seen.borrow().iter().any(|a| a == "core.excludesFile="),
+            "{seen:?}"
+        );
+        assert!(
+            seen.borrow().iter().any(|a| a == "--ignored=matching"),
+            "{seen:?}"
+        );
+        assert!(
+            !seen.borrow().iter().any(|a| a == "--untracked-files=all"),
+            "{seen:?}"
+        );
+        assert_eq!(
+            answer(Ok("?? node_modules/\0")),
+            Ok(vec!["node_modules/".to_string()])
+        );
         // A rename's second field is its old name, never a path of its own.
-        assert_eq!(answer(Ok("R  b.txt\0a.txt\0")), Ok(vec!["b.txt".to_string()]));
+        assert_eq!(
+            answer(Ok("R  b.txt\0a.txt\0")),
+            Ok(vec!["b.txt".to_string()])
+        );
         // Ignored build output is not work; any other ignored file is.
         let ignored = "!! target/\0!! web/node_modules/\0!! src/x.o\0!! .env\0!! conf/\0";
-        assert_eq!(answer(Ok(ignored)), Ok(vec![".env".to_string(), "conf/".to_string()]));
+        assert_eq!(
+            answer(Ok(ignored)),
+            Ok(vec![".env".to_string(), "conf/".to_string()])
+        );
         // A path below a build folder is build output by it only when the
         // rule that ignored it names that folder, and a file is not when it
         // looks like a secret.
@@ -2459,7 +2761,10 @@ mod tests {
         ];
         assert_eq!(ask(Ok(below), Ok(rules)), Ok(listed));
         assert!(seen.borrow().iter().any(|a| a == "--no-index"), "{seen:?}");
-        assert!(seen.borrow().iter().any(|a| a == "--literal-pathspecs"), "{seen:?}");
+        assert!(
+            seen.borrow().iter().any(|a| a == "--literal-pathspecs"),
+            "{seen:?}"
+        );
         // A `.gitignore` the child wrote and never committed names nothing.
         untracked.set(true);
         let listed = vec!["dist/a.txt".to_string()];
@@ -2468,7 +2773,10 @@ mod tests {
         untracked.set(false);
         // When git cannot say which rule it was, no ancestor exempts anything.
         let listed = vec!["dist/a.txt".to_string(), "dist/assets/".to_string()];
-        assert_eq!(ask(Ok("!! dist/a.txt\0!! dist/assets/\0"), Err("broken")), Ok(listed));
+        assert_eq!(
+            ask(Ok("!! dist/a.txt\0!! dist/assets/\0"), Err("broken")),
+            Ok(listed)
+        );
         // A name git gave as bytes that are not UTF-8 is not judged by its
         // lossy spelling: it is work.
         let lossy = "!! dist/a\u{FFFD}.js\0!! x\u{FFFD}.o\0";
@@ -2504,7 +2812,11 @@ mod tests {
 
         std::fs::write(wt.join(".git/info/exclude"), "secret.txt\n").unwrap();
         std::fs::write(wt.join("secret.txt"), "s\n").unwrap();
-        assert_eq!(child.is_clean(), Ok(false), "the checkout's own excludes hide nothing");
+        assert_eq!(
+            child.is_clean(),
+            Ok(false),
+            "the checkout's own excludes hide nothing"
+        );
         assert_eq!(child.uncommitted(), Ok(vec!["secret.txt".to_string()]));
         let _ = std::fs::remove_dir_all(&wt);
         let _ = std::fs::remove_dir_all(&root);
@@ -2530,7 +2842,11 @@ mod tests {
         assert_eq!(child.is_clean(), Ok(true), "plain build output is not work");
 
         std::fs::write(wt.join("build/out/.env"), "KEY=1\n").unwrap();
-        assert_eq!(child.is_clean(), Ok(false), "a .env inside ignored build/ is");
+        assert_eq!(
+            child.is_clean(),
+            Ok(false),
+            "a .env inside ignored build/ is"
+        );
         assert_eq!(child.uncommitted(), Ok(vec!["build/out/.env".to_string()]));
         std::fs::remove_file(wt.join("build/out/.env")).unwrap();
 
@@ -2545,7 +2861,10 @@ mod tests {
         std::fs::write(wt.join("dist/notes/todo.md"), "x\n").unwrap();
         assert_eq!(child.uncommitted(), Ok(vec![]));
         std::fs::write(wt.join("dist/notes/id.key"), "x\n").unwrap();
-        assert_eq!(child.uncommitted(), Ok(vec!["dist/notes/id.key".to_string()]));
+        assert_eq!(
+            child.uncommitted(),
+            Ok(vec!["dist/notes/id.key".to_string()])
+        );
         let _ = std::fs::remove_dir_all(&wt);
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2582,7 +2901,10 @@ mod tests {
         // No package puts a file in the tree's top folder: a secret there
         // is one a person dropped.
         std::fs::write(wt.join("node_modules/.env"), "KEY=1\n").unwrap();
-        assert_eq!(child.uncommitted(), Ok(vec!["node_modules/.env".to_string()]));
+        assert_eq!(
+            child.uncommitted(),
+            Ok(vec!["node_modules/.env".to_string()])
+        );
         std::fs::remove_file(wt.join("node_modules/.env")).unwrap();
 
         std::fs::create_dir_all(wt.join("node_modules/x/.git")).unwrap();
@@ -2632,7 +2954,10 @@ mod tests {
         std::fs::write(wt.join(".git/info/exclude"), "sub/build/*\n").unwrap();
         std::fs::create_dir_all(wt.join("sub/build")).unwrap();
         std::fs::write(wt.join("sub/build/todo.md"), "mine\n").unwrap();
-        assert_eq!(child.uncommitted(), Ok(vec!["sub/build/todo.md".to_string()]));
+        assert_eq!(
+            child.uncommitted(),
+            Ok(vec!["sub/build/todo.md".to_string()])
+        );
         let _ = std::fs::remove_dir_all(&wt);
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2658,12 +2983,19 @@ mod tests {
         std::fs::write(wt.join("web/build/out/app.js"), "x").unwrap();
         std::fs::create_dir_all(wt.join("web/dist")).unwrap();
         std::fs::write(wt.join("web/dist/app.js"), "x").unwrap();
-        assert_eq!(child.uncommitted(), Ok(vec![]), "a committed rule still exempts");
+        assert_eq!(
+            child.uncommitted(),
+            Ok(vec![]),
+            "a committed rule still exempts"
+        );
 
         std::fs::create_dir_all(wt.join("src/build")).unwrap();
         std::fs::write(wt.join("src/build/.gitignore"), "*\n").unwrap();
         std::fs::write(wt.join("src/build/mine.md"), "mine\n").unwrap();
-        let both = vec!["src/build/.gitignore".to_string(), "src/build/mine.md".to_string()];
+        let both = vec![
+            "src/build/.gitignore".to_string(),
+            "src/build/mine.md".to_string(),
+        ];
         assert_eq!(child.uncommitted(), Ok(both));
         let _ = std::fs::remove_dir_all(&wt);
         let _ = std::fs::remove_dir_all(&root);
@@ -2682,7 +3014,12 @@ mod tests {
         let wt = dunce::canonicalize(&wt).unwrap();
         let child = Checkout::open(&wt, &objects).unwrap();
         std::fs::write(wt.join(".gitignore"), "ignored/\nnotes/*\ndist/*\n").unwrap();
-        run(&wt, None, &["update-index", "--skip-worktree", ".gitignore"]).unwrap();
+        run(
+            &wt,
+            None,
+            &["update-index", "--skip-worktree", ".gitignore"],
+        )
+        .unwrap();
         std::fs::create_dir_all(wt.join("notes")).unwrap();
         std::fs::write(wt.join("notes/x.md"), "mine\n").unwrap();
         // `dist/*` would name a build folder, had a reviewed file said it.
@@ -2712,7 +3049,10 @@ mod tests {
         run(&wt, None, &["add", "-A"]).unwrap();
         run(&wt, None, &["commit", "-qm", "tools", "--no-gpg-sign"]).unwrap();
         std::fs::write(wt.join("tools/build/my.local"), "mine\n").unwrap();
-        assert_eq!(child.uncommitted(), Ok(vec!["tools/build/my.local".to_string()]));
+        assert_eq!(
+            child.uncommitted(),
+            Ok(vec!["tools/build/my.local".to_string()])
+        );
         let _ = std::fs::remove_dir_all(&wt);
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2733,7 +3073,10 @@ mod tests {
             work_inside(root.path(), "dist/", BuildKind::Output, 3),
             Some("dist/".to_string())
         );
-        assert_eq!(work_inside(root.path(), "dist/", BuildKind::Output, 100), None);
+        assert_eq!(
+            work_inside(root.path(), "dist/", BuildKind::Output, 100),
+            None
+        );
         std::fs::create_dir_all(root.path().join("node_modules/.git")).unwrap();
         let found = work_inside(root.path(), "node_modules/", deps, 100);
         assert_eq!(found, Some("node_modules/".to_string()));
@@ -2747,22 +3090,31 @@ mod tests {
         let head = "100644 blob a\t.gitignore\x00100644 blob b\tweb/.gitignore\0\
                     040000 tree c\tnew/.gitignore\x00100644 blob d\tother\0";
         let ask = |tree: Result<&str, &str>, disk: Result<&str, &str>| {
-            let mut got: Vec<&str> = committed_sources(&sources, |args, input| {
-                if args.contains(&"hash-object") {
-                    // The stand-in file holds its own name; `disk` says which
-                    // ids git would give the files, in order.
-                    let name = String::from_utf8_lossy(input).into_owned();
-                    let at = sources.iter().position(|s| *s == name).unwrap();
-                    return disk.map(|d| d.lines().nth(at).unwrap_or("").to_string()).map_err(str::to_string);
-                }
-                tree.map(str::to_string).map_err(str::to_string)
-            }, |path| Some(path.as_bytes().to_vec()))
+            let mut got: Vec<&str> = committed_sources(
+                &sources,
+                |args, input| {
+                    if args.contains(&"hash-object") {
+                        // The stand-in file holds its own name; `disk` says which
+                        // ids git would give the files, in order.
+                        let name = String::from_utf8_lossy(input).into_owned();
+                        let at = sources.iter().position(|s| *s == name).unwrap();
+                        return disk
+                            .map(|d| d.lines().nth(at).unwrap_or("").to_string())
+                            .map_err(str::to_string);
+                    }
+                    tree.map(str::to_string).map_err(str::to_string)
+                },
+                |path| Some(path.as_bytes().to_vec()),
+            )
             .into_iter()
             .collect();
             got.sort_unstable();
             got
         };
-        assert_eq!(ask(Ok(head), Ok("a\nb\n")), vec![".gitignore", "web/.gitignore"]);
+        assert_eq!(
+            ask(Ok(head), Ok("a\nb\n")),
+            vec![".gitignore", "web/.gitignore"]
+        );
         // An edit hidden from the index still changes what is on disk.
         assert_eq!(ask(Ok(head), Ok("a\nx\n")), vec![".gitignore"]);
         // Each file is judged on its own: a missing id is one that differs.
@@ -2774,7 +3126,10 @@ mod tests {
     /// CRLF is the only difference a checkout may make to a tracked rule file.
     #[test]
     fn crlf_is_undone_and_nothing_else() {
-        assert_eq!(lf_only(b"dist/*\r\n!dist/.gitkeep\r\n"), b"dist/*\n!dist/.gitkeep\n");
+        assert_eq!(
+            lf_only(b"dist/*\r\n!dist/.gitkeep\r\n"),
+            b"dist/*\n!dist/.gitkeep\n"
+        );
         assert_eq!(lf_only(b"a\rb\r\r\n"), b"a\rb\r\n");
         assert_eq!(lf_only(b"a\n"), b"a\n");
     }
@@ -2798,7 +3153,10 @@ mod tests {
         });
         let wt = dunce::canonicalize(&wt).unwrap();
         let on_disk = std::fs::read(wt.join(".gitignore")).unwrap();
-        assert!(on_disk.windows(2).any(|w| w == b"\r\n"), "the checkout converted it");
+        assert!(
+            on_disk.windows(2).any(|w| w == b"\r\n"),
+            "the checkout converted it"
+        );
         let child = Checkout::open(&wt, &objects).unwrap();
         std::fs::write(wt.join("dist/app.js"), "x").unwrap();
         // The user's own config reaches every git Jan runs, so status reads
@@ -2810,7 +3168,10 @@ mod tests {
         let mut edited = on_disk.clone();
         edited.extend_from_slice(b"extra\r\n");
         std::fs::write(wt.join(".gitignore"), edited).unwrap();
-        assert_eq!(work(), Ok(vec![".gitignore".to_string(), "dist/app.js".to_string()]));
+        assert_eq!(
+            work(),
+            Ok(vec![".gitignore".to_string(), "dist/app.js".to_string()])
+        );
         let _ = std::fs::remove_dir_all(&wt);
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2819,25 +3180,55 @@ mod tests {
     /// like a build folder is exempt only by a rule about that folder.
     #[test]
     fn the_folder_a_rule_names() {
-        for pattern in ["dist/*", "/dist/**", "dist/", "**/dist/*", "dist/*/", "web/dist/**"] {
-            assert_eq!(named_folder(".gitignore", pattern, true), Some("dist"), "{pattern}");
-            assert_eq!(named_folder(".gitignore", pattern, false), None, "{pattern}");
+        for pattern in [
+            "dist/*",
+            "/dist/**",
+            "dist/",
+            "**/dist/*",
+            "dist/*/",
+            "web/dist/**",
+        ] {
+            assert_eq!(
+                named_folder(".gitignore", pattern, true),
+                Some("dist"),
+                "{pattern}"
+            );
+            assert_eq!(
+                named_folder(".gitignore", pattern, false),
+                None,
+                "{pattern}"
+            );
         }
         for pattern in ["*.local", "*", "!dist/*", "/notes.txt", "*/"] {
             assert_eq!(named_folder(".gitignore", pattern, true), None, "{pattern}");
         }
         assert_eq!(named_folder(".venv/.gitignore", "*", true), Some(".venv"));
         assert_eq!(named_folder(".venv/.gitignore", "*", false), Some(".venv"));
-        assert_eq!(named_folder("src/build/.gitignore", "*", true), Some("build"));
+        assert_eq!(
+            named_folder("src/build/.gitignore", "*", true),
+            Some("build")
+        );
         assert_eq!(named_folder("src/build/.gitignore", "*", false), None);
         // Only a venv is let write its own: no tool commits a `*` elsewhere.
         assert_eq!(named_folder("src/target/.gitignore", "*", false), None);
-        assert_eq!(named_folder("web/node_modules/.gitignore", "*", false), None);
-        assert_eq!(named_folder("web/.venv/.gitignore", "*", false), Some(".venv"));
-        assert_eq!(named_folder("tools/build/.gitignore", "*.local", true), None);
+        assert_eq!(
+            named_folder("web/node_modules/.gitignore", "*", false),
+            None
+        );
+        assert_eq!(
+            named_folder("web/.venv/.gitignore", "*", false),
+            Some(".venv")
+        );
+        assert_eq!(
+            named_folder("tools/build/.gitignore", "*.local", true),
+            None
+        );
         let exclude = std::env::temp_dir().join("x/.git/info/exclude");
         for pattern in ["*", "build/", "sub/build/*"] {
-            assert_eq!(named_folder(&exclude.to_string_lossy(), pattern, true), None);
+            assert_eq!(
+                named_folder(&exclude.to_string_lossy(), pattern, true),
+                None
+            );
             assert_eq!(named_folder(".git/info/exclude", pattern, true), None);
         }
     }
@@ -2847,7 +3238,12 @@ mod tests {
         for name in [".env", ".env.local", "server.pem", "id.key", ".npmrc"] {
             assert!(looks_like_secret(name), "{name}");
         }
-        for name in [".env.example", ".env.sample", ".env.template", "key.pem.example"] {
+        for name in [
+            ".env.example",
+            ".env.sample",
+            ".env.template",
+            "key.pem.example",
+        ] {
             assert!(!looks_like_secret(name), "{name}");
         }
     }
@@ -2874,12 +3270,19 @@ mod tests {
         // The build's own subfolder is listed as one line by the same rule.
         std::fs::create_dir_all(wt.join("dist/assets")).unwrap();
         std::fs::write(wt.join("dist/assets/index.css"), "x").unwrap();
-        assert_eq!(child.uncommitted(), Ok(vec![]), "a built subfolder is not work");
+        assert_eq!(
+            child.uncommitted(),
+            Ok(vec![]),
+            "a built subfolder is not work"
+        );
         std::fs::write(wt.join("dist/.env"), "KEY=1\n").unwrap();
         assert_eq!(child.uncommitted(), Ok(vec!["dist/.env".to_string()]));
         std::fs::remove_file(wt.join("dist/.env")).unwrap();
         std::fs::write(wt.join("dist/assets/.env"), "KEY=1\n").unwrap();
-        assert_eq!(child.uncommitted(), Ok(vec!["dist/assets/.env".to_string()]));
+        assert_eq!(
+            child.uncommitted(),
+            Ok(vec!["dist/assets/.env".to_string()])
+        );
         let _ = std::fs::remove_dir_all(&wt);
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2899,10 +3302,15 @@ mod tests {
         let child = Checkout::open(&wt, &objects).unwrap();
         std::fs::write(wt.join(".gitignore"), "build/\n").unwrap();
         run(&wt, None, &["commit", "-qam", "ignore", "--no-gpg-sign"]).unwrap();
-        let raw = wt.join("build").join(std::ffi::OsStr::from_bytes(b"bad\xff"));
+        let raw = wt
+            .join("build")
+            .join(std::ffi::OsStr::from_bytes(b"bad\xff"));
         std::fs::create_dir_all(&raw).unwrap();
         std::fs::write(raw.join(".env"), "KEY=1\n").unwrap();
-        assert_eq!(child.uncommitted(), Ok(vec!["build/bad\u{FFFD}/.env".to_string()]));
+        assert_eq!(
+            child.uncommitted(),
+            Ok(vec!["build/bad\u{FFFD}/.env".to_string()])
+        );
         let _ = std::fs::remove_dir_all(&wt);
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2969,7 +3377,11 @@ mod tests {
         let objects = clone_shared(&root, &wt, "jan/agent/modules-1", &head).unwrap();
         let wt = dunce::canonicalize(&wt).unwrap();
         let child = Checkout::open(&wt, &objects).unwrap();
-        assert_eq!(child.is_clean(), Ok(true), "an empty submodule path is nothing");
+        assert_eq!(
+            child.is_clean(),
+            Ok(true),
+            "an empty submodule path is nothing"
+        );
 
         std::fs::create_dir_all(wt.join(".git/modules/sub")).unwrap();
         std::fs::write(wt.join(".git/modules/sub/HEAD"), "x").unwrap();
@@ -3013,7 +3425,11 @@ mod tests {
         let objects = clone_shared(&root, &wt, "jan/agent/rawsub-1", &head).unwrap();
         let wt = dunce::canonicalize(&wt).unwrap();
         let child = Checkout::open(&wt, &objects).unwrap();
-        assert_eq!(child.is_clean(), Ok(true), "an empty submodule path is nothing");
+        assert_eq!(
+            child.is_clean(),
+            Ok(true),
+            "an empty submodule path is nothing"
+        );
         std::fs::create_dir_all(wt.join(name)).unwrap();
         std::fs::write(wt.join(name).join("work.txt"), "x").unwrap();
         let clean = child.is_clean();
@@ -3036,15 +3452,29 @@ mod tests {
         git(&["-C", &r, "checkout", "-q", "-b", "feature/other"]).expect("checkout");
         let second = current_branch(&root);
         assert_eq!(second.as_deref(), Some("feature/other"));
-        assert_ne!(first, second, "the branch must change after an external checkout");
+        assert_ne!(
+            first, second,
+            "the branch must change after an external checkout"
+        );
 
         let _ = std::fs::remove_dir_all(&root);
     }
 
     /// Commit an empty change with `subject` on whatever is checked out.
     fn commit(root: &Path, subject: &str) {
-        run(root, None, &["commit", "-q", "--allow-empty", "--no-gpg-sign", "-m", subject])
-            .expect("commit");
+        run(
+            root,
+            None,
+            &[
+                "commit",
+                "-q",
+                "--allow-empty",
+                "--no-gpg-sign",
+                "-m",
+                subject,
+            ],
+        )
+        .expect("commit");
     }
 
     /// The memory tidy's facts name the default branch and its head, sort the
@@ -3083,18 +3513,25 @@ mod tests {
         let facts = tidy_facts(&root, "2026-11-03").expect("a repo has facts");
         assert!(facts.contains("Today: 2026-11-03"), "{facts}");
         assert!(facts.contains("Default branch: main, head "), "{facts}");
-        assert!(facts.contains("fix: another (#12)"), "the head's subject: {facts}");
+        assert!(
+            facts.contains("fix: another (#12)"),
+            "the head's subject: {facts}"
+        );
         // Squash merges leave a landed branch unmerged by commit, so that
         // list must not read as "still open".
         assert!(
-            facts.contains("Branches not merged into main by commit (a squash-merged branch \
-                 still lands here: check the PR numbers below)"),
+            facts.contains(
+                "Branches not merged into main by commit (a squash-merged branch \
+                 still lands here: check the PR numbers below)"
+            ),
             "{facts}"
         );
         assert!(facts.contains("the surest sign a PR landed"), "{facts}");
         assert!(
-            facts.contains("Branches whose tip is contained in main (fully merged, or created \
-                 there with no commits of their own yet), most recent first:"),
+            facts.contains(
+                "Branches whose tip is contained in main (fully merged, or created \
+                 there with no commits of their own yet), most recent first:"
+            ),
             "{facts}"
         );
         assert!(!facts.contains("their work landed"), "{facts}");
@@ -3103,19 +3540,33 @@ mod tests {
         assert!(merged.contains("  - feat/older-start\n"), "{facts}");
         assert!(rest.contains("  - feat/open\n"), "{facts}");
         assert!(!merged.contains("feat/open"), "{facts}");
-        assert!(!facts.contains("feat/fresh"), "no commits of its own: {facts}");
-        assert!(!facts.contains("  - jan/agent/facts"), "a worktree branch at head: {facts}");
-        assert!(!facts.contains("  - main\n"), "the default branch is not listed: {facts}");
+        assert!(
+            !facts.contains("feat/fresh"),
+            "no commits of its own: {facts}"
+        );
+        assert!(
+            !facts.contains("  - jan/agent/facts"),
+            "a worktree branch at head: {facts}"
+        );
+        assert!(
+            !facts.contains("  - main\n"),
+            "the default branch is not listed: {facts}"
+        );
         let gone = format!("{} [jan/agent/facts] (missing on disk)", wt.display());
         assert!(facts.contains(&gone), "{facts}");
-        assert!(facts.contains(&format!("{} [main]\n", root.display())), "{facts}");
+        assert!(
+            facts.contains(&format!("{} [main]\n", root.display())),
+            "{facts}"
+        );
         assert!(
             facts.contains("  #12 #31 #9497\n"),
             "newest first, reverted #30 and branch-only #77 left out: {facts}"
         );
         assert!(
-            facts.ends_with("PRs reverted in that log (their work did NOT land, or was undone):\n  \
-                 #30"),
+            facts.ends_with(
+                "PRs reverted in that log (their work did NOT land, or was undone):\n  \
+                 #30"
+            ),
             "{facts}"
         );
         assert!(!facts.contains("#77"), "{facts}");
@@ -3131,18 +3582,33 @@ mod tests {
         let r = root.to_string_lossy().to_string();
         git(&["-C", &r, "branch", "-M", "main"]).expect("rename");
         let head = head_sha(&root).unwrap();
-        run(&root, None, &["update-ref", "refs/remotes/origin/trunk", &head]).expect("ref");
         run(
             &root,
             None,
-            &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk"],
+            &["update-ref", "refs/remotes/origin/trunk", &head],
+        )
+        .expect("ref");
+        run(
+            &root,
+            None,
+            &[
+                "symbolic-ref",
+                "refs/remotes/origin/HEAD",
+                "refs/remotes/origin/trunk",
+            ],
         )
         .expect("origin/HEAD");
         // Moved off the remote's head, which a listed branch must not share.
         commit(&root, "local only");
         let facts = tidy_facts(&root, "2026-11-03").expect("facts");
-        assert!(facts.contains("Default branch: origin/trunk, head "), "{facts}");
-        assert!(facts.contains("  - main\n"), "a local branch is listed: {facts}");
+        assert!(
+            facts.contains("Default branch: origin/trunk, head "),
+            "{facts}"
+        );
+        assert!(
+            facts.contains("  - main\n"),
+            "a local branch is listed: {facts}"
+        );
         assert!(!facts.contains("origin/HEAD"), "{facts}");
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -3158,7 +3624,11 @@ mod tests {
         run(
             &root,
             None,
-            &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/master"],
+            &[
+                "symbolic-ref",
+                "refs/remotes/origin/HEAD",
+                "refs/remotes/origin/master",
+            ],
         )
         .expect("dangling origin/HEAD");
         let facts = tidy_facts(&root, "2026-11-03").expect("facts from the local main");
@@ -3186,7 +3656,10 @@ mod tests {
         let facts = tidy_facts(&root, "2026-11-03").expect("facts");
         let listed = facts.lines().filter(|l| l.starts_with("  - b")).count();
         assert_eq!(listed, TIDY_FACTS_BRANCHES, "{facts}");
-        assert!(facts.contains("... 5 more not listed (truncated)"), "{facts}");
+        assert!(
+            facts.contains("... 5 more not listed (truncated)"),
+            "{facts}"
+        );
         assert!(facts.lines().count() <= TIDY_FACTS_MAX_LINES, "{facts}");
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -3257,6 +3730,9 @@ mod tests {
         let facts = facts.expect("facts despite the file");
         assert!(facts.contains("Default branch: main, head "), "{facts}");
         assert!(facts.contains("  #5"), "{facts}");
-        assert!(!facts.contains("PRs reverted"), "no reverts, no line: {facts}");
+        assert!(
+            !facts.contains("PRs reverted"),
+            "no reverts, no line: {facts}"
+        );
     }
 }

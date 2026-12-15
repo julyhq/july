@@ -616,7 +616,11 @@ mod tests {
             .into_iter()
             .map(|m| m.name)
             .collect();
-        assert_eq!(model, vec!["both", "model_only", "jan"], "model side: {model:?}");
+        assert_eq!(
+            model,
+            vec!["both", "model_only", "jan"],
+            "model side: {model:?}"
+        );
 
         // Both flags still visible to the management list.
         let all = list_meta(&root);
@@ -714,7 +718,10 @@ mod tests {
     fn scratch(tag: &str) -> PathBuf {
         std::env::temp_dir().join(format!(
             "jan_skills_{tag}_{}",
-            std::time::SystemTime::UNIX_EPOCH.elapsed().unwrap().as_nanos()
+            std::time::SystemTime::UNIX_EPOCH
+                .elapsed()
+                .unwrap()
+                .as_nanos()
         ))
     }
 
@@ -764,8 +771,12 @@ mod tests {
         write(&permanent, "only_global", "global text").unwrap();
 
         let roots = [project.as_path(), permanent.as_path()];
-        assert!(read_raw_layered(&roots, "shared").unwrap().contains("project text"));
-        assert!(read_raw_layered(&roots, "only_global").unwrap().contains("global text"));
+        assert!(read_raw_layered(&roots, "shared")
+            .unwrap()
+            .contains("project text"));
+        assert!(read_raw_layered(&roots, "only_global")
+            .unwrap()
+            .contains("global text"));
         assert!(read_raw_layered(&roots, "missing").is_err());
 
         let _ = std::fs::remove_dir_all(&project);

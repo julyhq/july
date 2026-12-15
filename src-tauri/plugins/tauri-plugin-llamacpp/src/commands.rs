@@ -106,7 +106,10 @@ const FIT_NOTE_WAIT: Duration = Duration::from_millis(100);
 /// so that only a line printed during it counts.
 async fn fit_mark(state: &LlamacppState, port: u16) -> Option<FitMark> {
     let guard = state.engine.lock().await;
-    guard.as_ref().filter(|h| h.port == port).map(|h| h.fit_mark())
+    guard
+        .as_ref()
+        .filter(|h| h.port == port)
+        .map(|h| h.fit_mark())
 }
 
 /// The fit-failure line the worker on `port` printed after `mark`, plus the
@@ -398,7 +401,10 @@ fn parse_load_progress_event(block: &str, model_id: &str) -> Option<LoadProgress
         if progress.is_null() {
             continue;
         }
-        let value = progress.get("value").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let value = progress
+            .get("value")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
         let stage = progress
             .get("current")
             .and_then(|v| v.as_str())
@@ -507,7 +513,10 @@ fn spawn_load_progress_listener<R: Runtime>(
         let resp = match client.get(&url).bearer_auth(&api_key).send().await {
             Ok(r) => r,
             Err(e) => {
-                log::debug!("model load progress: failed to connect to /models/sse: {}", e);
+                log::debug!(
+                    "model load progress: failed to connect to /models/sse: {}",
+                    e
+                );
                 announce();
                 return;
             }
@@ -607,7 +616,10 @@ async fn post_load<R: Runtime>(
     );
     // Bounded: a backend without the feed still answers, but a hang here must
     // not become a hang in the load.
-    if tokio::time::timeout(SUBSCRIBE_TIMEOUT, subscribed_rx).await.is_err() {
+    if tokio::time::timeout(SUBSCRIBE_TIMEOUT, subscribed_rx)
+        .await
+        .is_err()
+    {
         log::debug!("/models/sse did not answer within {SUBSCRIBE_TIMEOUT:?}; loading anyway");
     }
 
@@ -625,13 +637,9 @@ async fn post_load<R: Runtime>(
         Ok(r) => r,
         Err(e) => {
             progress_task.abort();
-            let err = worker_request_error(
-                &state,
-                port,
-                "Failed to call the engine's /models/load",
-                e,
-            )
-            .await;
+            let err =
+                worker_request_error(&state, port, "Failed to call the engine's /models/load", e)
+                    .await;
             return Err(ServerError::Llamacpp(err));
         }
     };
@@ -767,13 +775,10 @@ async fn wait_until_loaded(
             ))
         })?;
 
-        let entry = json
-            .get("data")
-            .and_then(|d| d.as_array())
-            .and_then(|arr| {
-                arr.iter()
-                    .find(|m| m.get("id").and_then(|v| v.as_str()) == Some(model_id))
-            });
+        let entry = json.get("data").and_then(|d| d.as_array()).and_then(|arr| {
+            arr.iter()
+                .find(|m| m.get("id").and_then(|v| v.as_str()) == Some(model_id))
+        });
 
         match evaluate_load_poll(
             entry,
@@ -815,7 +820,10 @@ async fn post_unload(port: u16, api_key: &str, model_id: &str) -> Result<(), Str
     if !resp.status().is_success() {
         let status = resp.status();
         let body = resp.text().await.unwrap_or_default();
-        return Err(format!("Router rejected unload (status {}): {}", status, body));
+        return Err(format!(
+            "Router rejected unload (status {}): {}",
+            status, body
+        ));
     }
 
     // /models/unload returns once shutdown is *initiated*; poll until the
@@ -858,13 +866,10 @@ async fn wait_until_unloaded(
             ))
         })?;
 
-        let entry = json
-            .get("data")
-            .and_then(|d| d.as_array())
-            .and_then(|arr| {
-                arr.iter()
-                    .find(|m| m.get("id").and_then(|v| v.as_str()) == Some(model_id))
-            });
+        let entry = json.get("data").and_then(|d| d.as_array()).and_then(|arr| {
+            arr.iter()
+                .find(|m| m.get("id").and_then(|v| v.as_str()) == Some(model_id))
+        });
 
         // No entry at all → treat as unloaded.
         let still_loaded = entry
@@ -967,8 +972,14 @@ pub async fn unload_llama_model<R: Runtime>(
         .await
         .map_err(ServerError::InvalidArgument)?;
     match post_unload(port, &api_key, &model_id).await {
-        Ok(()) => Ok(UnloadResult { success: true, error: None }),
-        Err(e) => Ok(UnloadResult { success: false, error: Some(e) }),
+        Ok(()) => Ok(UnloadResult {
+            success: true,
+            error: None,
+        }),
+        Err(e) => Ok(UnloadResult {
+            success: false,
+            error: Some(e),
+        }),
     }
 }
 
@@ -1141,7 +1152,10 @@ mod unreachable_worker_tests {
             .expect_err("nothing listens there");
         assert!(never_reached_worker(&e), "{e:?}");
         let chain = error_chain(&e);
-        assert!(chain.len() > e.to_string().len(), "the cause is appended: {chain}");
+        assert!(
+            chain.len() > e.to_string().len(),
+            "the cause is appended: {chain}"
+        );
     }
 
     #[cfg(unix)]
@@ -1174,21 +1188,45 @@ mod unreachable_worker_tests {
         *state.engine.lock().await = Some(handle);
 
         let deadline = std::time::Instant::now() + Duration::from_secs(10);
-        while state.engine.lock().await.as_mut().unwrap().exited().is_none() {
-            assert!(std::time::Instant::now() < deadline, "fake worker did not exit");
+        while state
+            .engine
+            .lock()
+            .await
+            .as_mut()
+            .unwrap()
+            .exited()
+            .is_none()
+        {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "fake worker did not exit"
+            );
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
-        let err = engine_loaded_model_ids(&state, port, "k").await.unwrap_err();
+        let err = engine_loaded_model_ids(&state, port, "k")
+            .await
+            .unwrap_err();
         let v: serde_json::Value = serde_json::from_str(&err).expect(&err);
         assert_eq!(v["code"], "ENGINE_STOPPED", "{v}");
-        assert!(v["message"].as_str().unwrap().contains("exit code 3"), "{v}");
         assert!(
-            v["details"].as_str().unwrap().contains("unspecified launch failure"),
+            v["message"].as_str().unwrap().contains("exit code 3"),
             "{v}"
         );
-        assert!(state.engine.lock().await.is_none(), "a dead worker is reaped");
+        assert!(
+            v["details"]
+                .as_str()
+                .unwrap()
+                .contains("unspecified launch failure"),
+            "{v}"
+        );
+        assert!(
+            state.engine.lock().await.is_none(),
+            "a dead worker is reaped"
+        );
 
-        let again = engine_loaded_model_ids(&state, port, "k").await.unwrap_err();
+        let again = engine_loaded_model_ids(&state, port, "k")
+            .await
+            .unwrap_err();
         assert!(again.contains("ENGINE_STOPPED"), "{again}");
     }
 
@@ -1215,20 +1253,42 @@ mod unreachable_worker_tests {
         *state.engine.lock().await = Some(handle);
 
         let deadline = std::time::Instant::now() + Duration::from_secs(10);
-        while state.engine.lock().await.as_mut().unwrap().exited().is_none() {
-            assert!(std::time::Instant::now() < deadline, "fake worker did not exit");
+        while state
+            .engine
+            .lock()
+            .await
+            .as_mut()
+            .unwrap()
+            .exited()
+            .is_none()
+        {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "fake worker did not exit"
+            );
             tokio::time::sleep(Duration::from_millis(1)).await;
         }
 
-        let err = engine_loaded_model_ids(&state, port, "k").await.unwrap_err();
+        let err = engine_loaded_model_ids(&state, port, "k")
+            .await
+            .unwrap_err();
         let v: serde_json::Value = serde_json::from_str(&err).expect(&err);
         assert_eq!(v["code"], "ENGINE_STOPPED", "{v}");
-        assert!(v["message"].as_str().unwrap().contains("exit code 3"), "{v}");
         assert!(
-            v["details"].as_str().unwrap().contains("unspecified launch failure"),
+            v["message"].as_str().unwrap().contains("exit code 3"),
             "{v}"
         );
-        assert!(state.engine.lock().await.is_none(), "a dead worker is reaped");
+        assert!(
+            v["details"]
+                .as_str()
+                .unwrap()
+                .contains("unspecified launch failure"),
+            "{v}"
+        );
+        assert!(
+            state.engine.lock().await.is_none(),
+            "a dead worker is reaped"
+        );
     }
 
     // A worker that dies mid-request can drop its connection a moment before
@@ -1251,7 +1311,14 @@ mod unreachable_worker_tests {
         let state = LlamacppState::new();
         *state.engine.lock().await = Some(handle);
         assert!(
-            state.engine.lock().await.as_mut().unwrap().exited().is_none(),
+            state
+                .engine
+                .lock()
+                .await
+                .as_mut()
+                .unwrap()
+                .exited()
+                .is_none(),
             "still running when the request fails"
         );
 
@@ -1259,7 +1326,10 @@ mod unreachable_worker_tests {
             WorkerFate::Exited(report) => assert!(report.status.contains('3'), "{report:?}"),
             other => panic!("expected Exited, got {other:?}"),
         }
-        assert!(state.engine.lock().await.is_none(), "a dead worker is reaped");
+        assert!(
+            state.engine.lock().await.is_none(),
+            "a dead worker is reaped"
+        );
     }
 
     // A worker that accepts the connection but has not answered yet -- a long
@@ -1315,11 +1385,16 @@ mod unreachable_worker_tests {
         let state = LlamacppState::new();
         *state.engine.lock().await = Some(handle);
 
-        let err = engine_loaded_model_ids(&state, port, "k").await.unwrap_err();
+        let err = engine_loaded_model_ids(&state, port, "k")
+            .await
+            .unwrap_err();
         let v: serde_json::Value = serde_json::from_str(&err).expect(&err);
         assert_eq!(v["code"], "ENGINE_UNREACHABLE", "{v}");
         assert!(
-            v["message"].as_str().unwrap().contains(&format!("127.0.0.1:{port}")),
+            v["message"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("127.0.0.1:{port}")),
             "{v}"
         );
 
@@ -1358,7 +1433,10 @@ mod unreachable_worker_tests {
     async fn wait_for_fit_line(state: &LlamacppState, port: u16, mark: FitMark) {
         let deadline = std::time::Instant::now() + Duration::from_secs(10);
         while fit_failure_since(state, port, mark).await.0.is_none() {
-            assert!(std::time::Instant::now() < deadline, "fit line never arrived");
+            assert!(
+                std::time::Instant::now() < deadline,
+                "fit line never arrived"
+            );
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     }
@@ -1395,7 +1473,11 @@ mod unreachable_worker_tests {
         assert_eq!(d.request.n_gpu_layers.as_deref(), Some("12"));
         assert_eq!(d.backends, ["CPU (libggml-cpu.so)"]);
         assert!(d.log.contains("bad tensor"), "{}", d.log);
-        assert!(!d.log.contains("load_backend"), "printed before the mark: {}", d.log);
+        assert!(
+            !d.log.contains("load_backend"),
+            "printed before the mark: {}",
+            d.log
+        );
         assert_eq!(d.engine.tag, crate::engine::PINNED_TAG);
         let wire = serde_json::to_string(&json(&LlamacppError {
             diagnostics: Some(d),
@@ -1439,17 +1521,28 @@ mod unreachable_worker_tests {
     #[tokio::test]
     async fn an_out_of_memory_load_with_fit_owning_the_context_does_not_fit() {
         let dir = tempfile::tempdir().unwrap();
-        let (state, port) =
-            fit_worker(dir.path(), "", "[*]\nfit-ctx = 4096\n\n[m]\nmodel = /m.gguf\n").await;
+        let (state, port) = fit_worker(
+            dir.path(),
+            "",
+            "[*]\nfit-ctx = 4096\n\n[m]\nmodel = /m.gguf\n",
+        )
+        .await;
         let mark = fit_mark(&state, port).await;
 
         let err = load_rejection_error(400, OOM_BODY);
-        assert_eq!(json(&err)["code"], "OUT_OF_MEMORY", "the plain classification");
+        assert_eq!(
+            json(&err)["code"],
+            "OUT_OF_MEMORY",
+            "the plain classification"
+        );
         let err = explain_load_failure(&state, port, "m", mark, err).await;
         let v = json(&err);
         assert_eq!(v["code"], "MODEL_DOES_NOT_FIT", "{v}");
         assert!(
-            v["details"].as_str().unwrap().contains("cudaMalloc failed: out of memory"),
+            v["details"]
+                .as_str()
+                .unwrap()
+                .contains("cudaMalloc failed: out of memory"),
             "{v}"
         );
         stop(state).await;
@@ -1481,12 +1574,8 @@ mod unreachable_worker_tests {
     #[tokio::test]
     async fn an_earlier_loads_fit_line_does_not_explain_this_failure() {
         let dir = tempfile::tempdir().unwrap();
-        let (state, port) = fit_worker(
-            dir.path(),
-            &format!("echo '{FIT_LINE}' >&2"),
-            "[*]\n[m]\n",
-        )
-        .await;
+        let (state, port) =
+            fit_worker(dir.path(), &format!("echo '{FIT_LINE}' >&2"), "[*]\n[m]\n").await;
         let before = fit_mark(&state, port).await.unwrap();
         wait_for_fit_line(&state, port, before).await;
         let mark = fit_mark(&state, port).await;
@@ -1510,14 +1599,20 @@ mod load_poll_tests {
     fn loaded_wins() {
         let e = entry(serde_json::json!({ "value": "loaded" }));
         let mut saw = false;
-        assert_eq!(evaluate_load_poll(Some(&e), &mut saw, false), LoadPoll::Loaded);
+        assert_eq!(
+            evaluate_load_poll(Some(&e), &mut saw, false),
+            LoadPoll::Loaded
+        );
     }
 
     #[test]
     fn loading_marks_attempt_observed() {
         let e = entry(serde_json::json!({ "value": "loading" }));
         let mut saw = false;
-        assert_eq!(evaluate_load_poll(Some(&e), &mut saw, false), LoadPoll::Pending);
+        assert_eq!(
+            evaluate_load_poll(Some(&e), &mut saw, false),
+            LoadPoll::Pending
+        );
         assert!(saw);
     }
 
@@ -1529,7 +1624,10 @@ mod load_poll_tests {
             "value": "unloaded", "failed": true, "exit_code": 1
         }));
         let mut saw = false;
-        assert_eq!(evaluate_load_poll(Some(&e), &mut saw, false), LoadPoll::Pending);
+        assert_eq!(
+            evaluate_load_poll(Some(&e), &mut saw, false),
+            LoadPoll::Pending
+        );
     }
 
     #[test]
@@ -1540,7 +1638,9 @@ mod load_poll_tests {
         let mut saw = true;
         assert_eq!(
             evaluate_load_poll(Some(&e), &mut saw, false),
-            LoadPoll::Failed { exit_code: Some(137) }
+            LoadPoll::Failed {
+                exit_code: Some(137)
+            }
         );
     }
 
@@ -1560,7 +1660,10 @@ mod load_poll_tests {
     fn unloaded_without_failure_keeps_polling() {
         let e = entry(serde_json::json!({ "value": "unloaded" }));
         let mut saw = true;
-        assert_eq!(evaluate_load_poll(Some(&e), &mut saw, true), LoadPoll::Pending);
+        assert_eq!(
+            evaluate_load_poll(Some(&e), &mut saw, true),
+            LoadPoll::Pending
+        );
     }
 
     #[test]
@@ -1581,11 +1684,25 @@ mod load_status_change_tests {
 
     #[test]
     fn parses_loading_loaded_and_failed_unloaded() {
-        let b = sse_block("m", "status_change", serde_json::json!({ "status": "loading" }));
-        assert_eq!(parse_load_status_change(&b, "m"), Some(LoadStatusChange::Loading));
+        let b = sse_block(
+            "m",
+            "status_change",
+            serde_json::json!({ "status": "loading" }),
+        );
+        assert_eq!(
+            parse_load_status_change(&b, "m"),
+            Some(LoadStatusChange::Loading)
+        );
 
-        let b = sse_block("m", "status_change", serde_json::json!({ "status": "loaded" }));
-        assert_eq!(parse_load_status_change(&b, "m"), Some(LoadStatusChange::Loaded));
+        let b = sse_block(
+            "m",
+            "status_change",
+            serde_json::json!({ "status": "loaded" }),
+        );
+        assert_eq!(
+            parse_load_status_change(&b, "m"),
+            Some(LoadStatusChange::Loaded)
+        );
 
         let b = sse_block(
             "m",
@@ -1607,7 +1724,11 @@ mod load_status_change_tests {
         );
         assert_eq!(parse_load_status_change(&b, "m"), None);
 
-        let b = sse_block("m", "model_status", serde_json::json!({ "status": "unloaded" }));
+        let b = sse_block(
+            "m",
+            "model_status",
+            serde_json::json!({ "status": "unloaded" }),
+        );
         assert_eq!(parse_load_status_change(&b, "m"), None);
     }
 
@@ -1699,7 +1820,11 @@ mod load_progress_tests {
 
     #[test]
     fn ignores_status_change_without_progress() {
-        let block = sse_block("model-1", "status_change", serde_json::json!({ "status": "loaded" }));
+        let block = sse_block(
+            "model-1",
+            "status_change",
+            serde_json::json!({ "status": "loaded" }),
+        );
         assert!(parse_load_progress_event(&block, "model-1").is_none());
     }
 
@@ -1781,7 +1906,10 @@ mod load_rejection_tests {
 
         assert!(matches!(err.code, ErrorCode::OutOfMemory), "{:?}", err.code);
         let details = err.details.expect("details");
-        assert!(details.contains("cudaMalloc failed: out of memory"), "{details}");
+        assert!(
+            details.contains("cudaMalloc failed: out of memory"),
+            "{details}"
+        );
         assert!(!details.contains("400"), "{details}");
     }
 
@@ -1789,7 +1917,11 @@ mod load_rejection_tests {
     fn an_unrecognized_reason_is_a_failed_load_not_an_internal_error() {
         let err = load_rejection_error(400, &envelope("no such preset: ghost"));
 
-        assert!(matches!(err.code, ErrorCode::ModelLoadFailed), "{:?}", err.code);
+        assert!(
+            matches!(err.code, ErrorCode::ModelLoadFailed),
+            "{:?}",
+            err.code
+        );
         assert_eq!(err.details.as_deref(), Some("no such preset: ghost"));
     }
 
@@ -1797,11 +1929,12 @@ mod load_rejection_tests {
     fn a_bodyless_rejection_still_names_the_status() {
         let err = load_rejection_error(503, "");
 
-        assert!(matches!(err.code, ErrorCode::ModelLoadFailed), "{:?}", err.code);
-        assert_eq!(
-            err.details.as_deref(),
-            Some("HTTP 503 from /models/load")
+        assert!(
+            matches!(err.code, ErrorCode::ModelLoadFailed),
+            "{:?}",
+            err.code
         );
+        assert_eq!(err.details.as_deref(), Some("HTTP 503 from /models/load"));
     }
 }
 
@@ -1847,8 +1980,10 @@ mod sse_contract_tests {
     // must not be mistaken for this attempt's failure.
     #[test]
     fn only_a_nonzero_exit_code_reads_as_a_failure() {
-        let failed = parse_load_status_change(&frame("m", Transition::Unloaded { exit_code: 1 }), "m");
-        let evicted = parse_load_status_change(&frame("m", Transition::Unloaded { exit_code: 0 }), "m");
+        let failed =
+            parse_load_status_change(&frame("m", Transition::Unloaded { exit_code: 1 }), "m");
+        let evicted =
+            parse_load_status_change(&frame("m", Transition::Unloaded { exit_code: 0 }), "m");
 
         assert!(matches!(
             failed,
@@ -1891,8 +2026,8 @@ mod sse_contract_tests {
             "current": "spec_model",
             "value": 0.75,
         }));
-        let payload = parse_load_progress_event(&frame("m", status), "m")
-            .expect("a progress payload");
+        let payload =
+            parse_load_progress_event(&frame("m", status), "m").expect("a progress payload");
 
         assert_eq!(payload.model, "m");
         assert_eq!(payload.value, 0.75);

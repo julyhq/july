@@ -212,7 +212,10 @@ mod tests {
             assert!(is_app_url_on(&u(url), None, APP_HOSTS), "{url} on Android");
             assert!(!is_app_url_on(&u(url), None, &[]), "{url} on macOS/Linux");
         }
-        for url in LOCALHOST_HOST_URLS.iter().filter(|u| !u.contains("preview.")) {
+        for url in LOCALHOST_HOST_URLS
+            .iter()
+            .filter(|u| !u.contains("preview."))
+        {
             assert!(
                 is_app_url_on(&u(url), None, MAIN_FRAME_ONLY_APP_HOSTS),
                 "{url} on Windows"

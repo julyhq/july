@@ -33,8 +33,8 @@ use super::compaction::compact_conversation;
 use super::compaction::{
     cached_compaction_request, caps, continuation_state, Sizing, DEFAULT_COMPACTION_RATIO,
 };
-use super::continuation::{gather, HarnessContext, Role};
 use super::context::{compose_system_prompt, SessionStart};
+use super::continuation::{gather, HarnessContext, Role};
 use super::events::StreamEvent;
 use super::prompt::{Composer, Placement, PromptPolicy};
 use super::r#loop::{build_completion_request, ModelInvoker};
@@ -700,7 +700,10 @@ fn an_agents_md_fallback_keeps_the_prefix_stable() {
         .as_str()
         .expect("message 0 is the stable prompt");
     assert!(stable.contains("<project_context>"));
-    assert!(stable.contains("AGENTS.md\">"), "the tag names the fallback file");
+    assert!(
+        stable.contains("AGENTS.md\">"),
+        "the tag names the fallback file"
+    );
 
     let mut history = first.messages.clone();
     history.push(assistant("first answer"));
@@ -824,10 +827,8 @@ fn the_default_policy_places_exactly_the_permitted_contributors_in_the_prefix() 
 #[test]
 fn hide_secrets_keeps_the_filtered_prefix_stable_from_turn_to_turn() {
     const SECRET: &str = "live-value-1234567890";
-    let filter = crate::core::agent::secrets::SecretFilter::for_tests(&[(
-        "OPENAI_API_KEY",
-        SECRET,
-    )]);
+    let filter =
+        crate::core::agent::secrets::SecretFilter::for_tests(&[("OPENAI_API_KEY", SECRET)]);
     let project = Project::new("hide-secrets");
     let tools = advertised(&["read_file"]);
 
@@ -852,7 +853,10 @@ fn hide_secrets_keeps_the_filtered_prefix_stable_from_turn_to_turn() {
     };
     let (a, b) = (filtered(&first), filtered(&second));
 
-    assert!(!a.body.contains(SECRET) && !b.body.contains(SECRET), "the key leaked");
+    assert!(
+        !a.body.contains(SECRET) && !b.body.contains(SECRET),
+        "the key leaked"
+    );
     assert_eq!(
         a.messages[0], first.messages[0],
         "the system prompt is not part of the secret pass unless it holds one"
@@ -905,9 +909,16 @@ async fn the_compaction_request_extends_the_request_it_replaces() {
     )
     .await;
     let sent = model.0.lock().unwrap();
-    assert_eq!(sent.len(), 1, "the cached path answered, no fallback request");
+    assert_eq!(
+        sent.len(),
+        1,
+        "the cached path answered, no fallback request"
+    );
     let side = serde_json::to_string(&sent[0]).unwrap();
-    assert_eq!(sent[0], cached_compaction_request(&request, Role::Parent, 800_000));
+    assert_eq!(
+        sent[0],
+        cached_compaction_request(&request, Role::Parent, 800_000)
+    );
 
     // Everything up to the end of the last message's text: the instruction
     // is appended to that text (the volatile tail), so roles keep
@@ -919,7 +930,10 @@ async fn the_compaction_request_extends_the_request_it_replaces() {
         &side,
         shared_until,
     );
-    assert_eq!(sent[0]["tools"], request["tools"], "tools stay as they were");
+    assert_eq!(
+        sent[0]["tools"], request["tools"],
+        "tools stay as they were"
+    );
     assert_eq!(sent[0]["tool_choice"], request["tool_choice"]);
 }
 
@@ -963,13 +977,26 @@ async fn the_request_after_compaction_keeps_the_system_prompt_and_tools() {
             .map(|m| serde_json::to_string(m).unwrap())
             .collect()
     };
-    assert_eq!(system(&before), system(&after), "the system nodes are unchanged");
+    assert_eq!(
+        system(&before),
+        system(&after),
+        "the system nodes are unchanged"
+    );
     let head = serde_json::to_string(&before.messages[0]).unwrap();
     let head_end = before.body.find(&head).unwrap() + head.len();
-    assert_prefix_kept("the system prompt survives compaction", &before.body, &after.body, head_end);
+    assert_prefix_kept(
+        "the system prompt survives compaction",
+        &before.body,
+        &after.body,
+        head_end,
+    );
     let tools_of = |r: &Request| {
         let body: Value = serde_json::from_str(&r.body).unwrap();
         serde_json::to_string(&body["tools"]).unwrap()
     };
-    assert_same_bytes("the tools survive compaction", &tools_of(&before), &tools_of(&after));
+    assert_same_bytes(
+        "the tools survive compaction",
+        &tools_of(&before),
+        &tools_of(&after),
+    );
 }

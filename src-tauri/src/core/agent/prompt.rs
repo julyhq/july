@@ -156,7 +156,7 @@ impl Composer {
             Composer::WebToolsGuide => "the native web tools and when to reach for them",
             Composer::ProjectContext => {
                 "AGENTS.md (or a legacy JAN.md), from the project and its ancestors"
-            },
+            }
             Composer::Skills => "the installed skill catalog",
             Composer::MemoryCatalog => "the curated memory note catalog",
             Composer::ToolSchemas => "the advertised tool array (a request field)",

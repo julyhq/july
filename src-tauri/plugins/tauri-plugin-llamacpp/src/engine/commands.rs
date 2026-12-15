@@ -499,9 +499,7 @@ pub async fn engine_slots_idle(
 /// the caller's idle check, which is the gap the extension's own lease cannot
 /// close from JavaScript.
 #[tauri::command]
-pub async fn begin_engine_restart(
-    state: State<'_, Arc<LlamacppState>>,
-) -> Result<bool, String> {
+pub async fn begin_engine_restart(state: State<'_, Arc<LlamacppState>>) -> Result<bool, String> {
     if !state.begin_restart().await {
         return Ok(false);
     }
@@ -716,7 +714,12 @@ mod tests {
         let err = std::env::var_os("JAN_LLAMA_WORKER_BIN")
             .map(std::path::PathBuf::from)
             .filter(|p| !p.is_file())
-            .map(|p| format!("JAN_LLAMA_WORKER_BIN points at {}, which is not a file", p.display()))
+            .map(|p| {
+                format!(
+                    "JAN_LLAMA_WORKER_BIN points at {}, which is not a file",
+                    p.display()
+                )
+            })
             .expect("a missing override must be rejected, not ignored");
         assert!(err.contains("not a file"), "got {err}");
         std::env::remove_var("JAN_LLAMA_WORKER_BIN");
@@ -749,7 +752,11 @@ mod tests {
         let without = worker_missing_message(std::slice::from_ref(&worker_path));
         assert!(!without.contains(".old copy"), "got {without}");
 
-        std::fs::write(dir.join(format!("{}.old", worker::worker_file_name())), b"x").unwrap();
+        std::fs::write(
+            dir.join(format!("{}.old", worker::worker_file_name())),
+            b"x",
+        )
+        .unwrap();
         let with = worker_missing_message(&[worker_path]);
         assert!(with.contains("interrupted install"), "got {with}");
 

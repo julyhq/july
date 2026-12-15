@@ -383,8 +383,7 @@ fn a_run_reports_the_provenance_of_the_request_it_sends() {
     assert_eq!(record["model"], "stub-model");
     assert_eq!(record["provider"], "stub");
     assert_eq!(
-        record["session_id"],
-        first_records[0]["session_id"],
+        record["session_id"], first_records[0]["session_id"],
         "the record names the session the handshake announced, not a derivation of it"
     );
     assert!(
@@ -411,10 +410,9 @@ fn a_run_reports_the_provenance_of_the_request_it_sends() {
     // The record belongs to the request that went out: the provider received a
     // body naming the model the record does.
     let bodies = seen.lock().unwrap().clone();
-    let body: serde_json::Value = serde_json::from_slice(
-        bodies.first().expect("the provider received the request"),
-    )
-    .expect("the request body is JSON");
+    let body: serde_json::Value =
+        serde_json::from_slice(bodies.first().expect("the provider received the request"))
+            .expect("the request body is JSON");
     assert_eq!(body["model"], record["model"]);
 
     // Emitted before the call, which is what lets a harness record a request

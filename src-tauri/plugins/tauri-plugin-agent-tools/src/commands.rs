@@ -513,8 +513,8 @@ pub async fn blackboard_write(
 ) -> Result<String, AgentToolsError> {
     let scratch = workspace::ensure_scratch_dir(&thread_id).await?;
     tokio::task::spawn_blocking(move || {
-        let path = crate::tools::spill::reserve_blackboard_result(&scratch, &name)
-            .ok_or_else(|| {
+        let path =
+            crate::tools::spill::reserve_blackboard_result(&scratch, &name).ok_or_else(|| {
                 AgentToolsError::from("could not claim a blackboard file".to_string())
             })?;
         if crate::tools::spill::fill_subagent_result(&path, &content) {
@@ -970,8 +970,7 @@ async fn execute_tool_inner(
         .map(str::trim)
         .filter(|p| !p.is_empty())
         .map(PathBuf::from);
-    let skill_project: Option<PathBuf> =
-        project_dir.as_deref().map(workspace::project_store);
+    let skill_project: Option<PathBuf> = project_dir.as_deref().map(workspace::project_store);
     // A chat thread's folder comes from its record; one passed by the caller
     // is refused rather than ignored, so a caller that believes it attached a
     // folder learns it did not.
@@ -994,8 +993,7 @@ async fn execute_tool_inner(
     };
     // With a folder attached to a chat, a call that can change it runs only on
     // the user's answer for that one call (see `consent`).
-    if is_chat && read_only_project.is_some() && CHAT_FOLDER_ASKED.contains(&name.as_str())
-    {
+    if is_chat && read_only_project.is_some() && CHAT_FOLDER_ASKED.contains(&name.as_str()) {
         crate::consent::store().consume(
             &thread_id,
             call_id.as_deref().unwrap_or_default(),
@@ -1344,7 +1342,6 @@ mod tests {
     use serde_json::json;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
-
 
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -1868,7 +1865,10 @@ mod tests {
         let one_scratch = crate::workspace::ensure_scratch_dir(t1).await.unwrap();
         std::fs::write(one_scratch.join("secret.txt"), b"classified").unwrap();
         let two_scratch = crate::workspace::ensure_scratch_dir(t2).await.unwrap();
-        let requested = two_scratch.join("secret.txt").to_string_lossy().into_owned();
+        let requested = two_scratch
+            .join("secret.txt")
+            .to_string_lossy()
+            .into_owned();
         let out = execute_tool(
             df.clone(),
             t2.into(),
@@ -2501,7 +2501,10 @@ mod tests {
         let sandbox = workspace::ensure_session_workspace(&data, session)
             .await
             .unwrap();
-        let staged = sandbox.join("attachment.txt").to_string_lossy().into_owned();
+        let staged = sandbox
+            .join("attachment.txt")
+            .to_string_lossy()
+            .into_owned();
 
         let write = execute_tool(
             df.clone(),
@@ -2673,7 +2676,11 @@ mod tests {
         let df = data.to_string_lossy().to_string();
         let repo = repo_outside_tmp("chat_consent");
         let id = "thread-chat-consent";
-        write_thread_record(&data, id, json!({ "folder": repo, "folderAccess": "write" }));
+        write_thread_record(
+            &data,
+            id,
+            json!({ "folder": repo, "folderAccess": "write" }),
+        );
 
         for name in ["write", "edit", "shell"] {
             let args = match name {
@@ -2684,7 +2691,10 @@ mod tests {
             let err = call_as(&df, id, name, args, None, None, false)
                 .await
                 .expect_err("an unapproved call is refused");
-            assert!(format!("{err:?}").contains("not been approved"), "{name}: {err:?}");
+            assert!(
+                format!("{err:?}").contains("not been approved"),
+                "{name}: {err:?}"
+            );
         }
         assert!(!repo.join("a.md").exists());
         assert!(!repo.join("made.txt").exists());
@@ -2694,8 +2704,16 @@ mod tests {
         assert!(read.is_ok_and(|r| !r.is_error));
         // With no folder attached nothing is asked.
         write_thread_record(&data, id, json!({}));
-        let write =
-            call_as(&df, id, "write", json!({"path": "s.md", "content": "s"}), None, None, false).await;
+        let write = call_as(
+            &df,
+            id,
+            "write",
+            json!({"path": "s.md", "content": "s"}),
+            None,
+            None,
+            false,
+        )
+        .await;
         assert!(write.is_ok_and(|r| !r.is_error));
 
         let _ = std::fs::remove_dir_all(&data);
@@ -2711,26 +2729,49 @@ mod tests {
         let repo = repo_outside_tmp("chat_record");
         std::fs::write(repo.join("main.rs"), b"fn main() {}").unwrap();
         let id = "thread-chat-record";
-        write_thread_record(&data, id, json!({ "folder": repo, "folderAccess": "write" }));
+        write_thread_record(
+            &data,
+            id,
+            json!({ "folder": repo, "folderAccess": "write" }),
+        );
 
         let read = call(&df, id, "read", json!({"path": "main.rs"}), None, None)
             .await
             .unwrap();
         assert!(read.content.contains("fn main"), "{}", read.content);
-        let write = call(&df, id, "write", json!({"path": "notes.md", "content": "hi"}), None, None)
-            .await
-            .unwrap();
+        let write = call(
+            &df,
+            id,
+            "write",
+            json!({"path": "notes.md", "content": "hi"}),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
         assert!(!write.is_error, "{}", write.content);
-        assert_eq!(std::fs::read_to_string(repo.join("notes.md")).unwrap(), "hi");
+        assert_eq!(
+            std::fs::read_to_string(repo.join("notes.md")).unwrap(),
+            "hi"
+        );
 
         // Recorded read-only: readable, never written.
         write_thread_record(&data, id, json!({ "folder": repo, "folderAccess": "read" }));
         let abs = repo.join("main.rs").to_string_lossy().to_string();
-        let read = call(&df, id, "read", json!({"path": abs}), None, None).await.unwrap();
-        assert!(read.content.contains("fn main"), "{}", read.content);
-        let err = call(&df, id, "write", json!({"path": repo.join("x.md"), "content": "x"}), None, None)
+        let read = call(&df, id, "read", json!({"path": abs}), None, None)
             .await
-            .expect_err("a read-only record refuses writes");
+            .unwrap();
+        assert!(read.content.contains("fn main"), "{}", read.content);
+        let err = call(
+            &df,
+            id,
+            "write",
+            json!({"path": repo.join("x.md"), "content": "x"}),
+            None,
+            None,
+        )
+        .await
+        .expect_err("a read-only record refuses writes");
         assert!(format!("{err:?}").contains("read-only"), "{err:?}");
         assert!(!repo.join("x.md").exists());
 
@@ -2753,8 +2794,15 @@ mod tests {
         let err = call(&df, id, "read", abs.clone(), Some(&repo), None)
             .await
             .expect_err("a caller-supplied folder is refused for a chat");
-        assert!(format!("{err:?}").contains("attached to the conversation"), "{err:?}");
-        assert!(call(&df, id, "read", json!({"path": "x"}), None, Some(true)).await.is_err());
+        assert!(
+            format!("{err:?}").contains("attached to the conversation"),
+            "{err:?}"
+        );
+        assert!(
+            call(&df, id, "read", json!({"path": "x"}), None, Some(true))
+                .await
+                .is_err()
+        );
         let read = call(&df, id, "read", abs, None, None).await;
         assert!(
             read.is_err() || read.as_ref().unwrap().is_error,
@@ -2773,11 +2821,22 @@ mod tests {
         let repo = repo_outside_tmp("cowork_caller");
         std::fs::write(repo.join("main.rs"), b"fn main() {}").unwrap();
         let id = "thread-cowork-caller";
-        write_thread_record(&data, id, json!({ "mode": "cowork", "folder": "/elsewhere" }));
+        write_thread_record(
+            &data,
+            id,
+            json!({ "mode": "cowork", "folder": "/elsewhere" }),
+        );
 
-        let read = call(&df, id, "read", json!({"path": "main.rs"}), Some(&repo), Some(true))
-            .await
-            .unwrap();
+        let read = call(
+            &df,
+            id,
+            "read",
+            json!({"path": "main.rs"}),
+            Some(&repo),
+            Some(true),
+        )
+        .await
+        .unwrap();
         assert!(read.content.contains("fn main"), "{}", read.content);
 
         let _ = std::fs::remove_dir_all(&data);

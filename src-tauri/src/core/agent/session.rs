@@ -128,14 +128,24 @@ impl SessionBudget {
         };
 
         let first = self.last_prompt.is_none() && self.last_total == 0;
-        let delta = match (usage.prompt_tokens, usage.completion_tokens, usage.total_tokens) {
+        let delta = match (
+            usage.prompt_tokens,
+            usage.completion_tokens,
+            usage.total_tokens,
+        ) {
             (Some(prompt), Some(completion), _) => {
-                let already = self.last_prompt.map(|p| p.saturating_add(self.last_completion));
+                let already = self
+                    .last_prompt
+                    .map(|p| p.saturating_add(self.last_completion));
                 let growth = already.map_or(0, |already| prompt.saturating_sub(already));
                 completion.saturating_add(growth)
             }
             (_, completion, Some(total)) => {
-                let growth = if first { 0 } else { total.saturating_sub(self.last_total) };
+                let growth = if first {
+                    0
+                } else {
+                    total.saturating_sub(self.last_total)
+                };
                 completion.map_or(growth, |c| c.max(growth))
             }
             (_, Some(completion), None) => completion,
@@ -406,7 +416,10 @@ mod tests {
         b.record_side_request(&usage_with_parts(20_000, 500, 20_500));
         let charged = b.spent_usd().expect("metered") - after_turn;
         let expected = 20_000.0 * 1e-6 + 500.0 * 10e-6;
-        assert!((charged - expected).abs() < 1e-12, "{charged} != {expected}");
+        assert!(
+            (charged - expected).abs() < 1e-12,
+            "{charged} != {expected}"
+        );
 
         // The next real turn's marginal token spend is still measured against
         // the conversation's own last prompt (100K), not the summarizer's 20K:
@@ -437,7 +450,10 @@ mod tests {
     #[test]
     fn a_zero_ceiling_stops_at_the_first_billed_request() {
         let mut b = capped(0.0);
-        assert!(b.over_cost_ceiling(), "zero is reached before anything runs");
+        assert!(
+            b.over_cost_ceiling(),
+            "zero is reached before anything runs"
+        );
         b.record(&usage_with_parts(10, 1, 11));
         assert!(b.over_cost_ceiling());
     }

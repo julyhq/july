@@ -31,9 +31,9 @@
 use std::sync::Arc;
 
 use tauri_plugin_llamacpp::engine::diag::{DiagMode, DiagRunRequest, FamilyFilter};
-use tauri_plugin_llamacpp::engine::model_plan::{self, ModelPlan};
 use tauri_plugin_llamacpp::engine::diagnose;
 use tauri_plugin_llamacpp::engine::http::EngineServer;
+use tauri_plugin_llamacpp::engine::model_plan::{self, ModelPlan};
 use tauri_plugin_llamacpp::engine::preset;
 use tauri_plugin_llamacpp::engine::registry::Registry;
 use tauri_plugin_llamacpp::engine::slots::StateStore;
@@ -136,15 +136,10 @@ fn parse_args() -> Result<Args, String> {
     };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
-        let mut value = || {
-            it.next()
-                .ok_or_else(|| format!("{flag} needs a value"))
-        };
+        let mut value = || it.next().ok_or_else(|| format!("{flag} needs a value"));
         match flag.as_str() {
             "--preset" => out.preset = Some(value()?),
-            "--port" => {
-                out.port = value()?.parse().map_err(|e| format!("bad --port: {e}"))?
-            }
+            "--port" => out.port = value()?.parse().map_err(|e| format!("bad --port: {e}"))?,
             "--models-max" => {
                 out.models_max = value()?
                     .parse()
@@ -199,7 +194,9 @@ fn parse_args() -> Result<Args, String> {
             }
             "--deadline" => {
                 out.diag.deadline = std::time::Duration::from_secs(
-                    value()?.parse().map_err(|e| format!("bad --deadline: {e}"))?,
+                    value()?
+                        .parse()
+                        .map_err(|e| format!("bad --deadline: {e}"))?,
                 )
             }
             "--version" => {
@@ -339,14 +336,13 @@ async fn main() {
     std::env::remove_var(API_KEY_ENV);
 
     let registry_for_teardown = Arc::clone(&registry);
-    let (server, listener) =
-        match EngineServer::bind(registry, args.port, api_key).await {
-            Ok(v) => v,
-            Err(e) => {
-                eprintln!("jan-llama-worker: could not bind: {e}");
-                std::process::exit(5);
-            }
-        };
+    let (server, listener) = match EngineServer::bind(registry, args.port, api_key).await {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("jan-llama-worker: could not bind: {e}");
+            std::process::exit(5);
+        }
+    };
     let server = match slot_store {
         Some(store) => {
             if store.saves_enabled() {
@@ -523,9 +519,8 @@ fn diagnose_leaf(device: &str, diag: &DiagArgs) {
         params_filter: diag.params_filter.clone(),
         workers: diag.workers(),
     };
-    let outcome = tauri_plugin_llamacpp::engine::Engine::diag_run(&request, &|line| {
-        print_event(line)
-    });
+    let outcome =
+        tauri_plugin_llamacpp::engine::Engine::diag_run(&request, &|line| print_event(line));
     // The wrapper emits `done` on every path it reaches, including a throw.
     // This covers the one it cannot: a build with no engine to call at all.
     if let Err(e) = outcome {
@@ -583,12 +578,15 @@ async fn diagnose_root(diag: &DiagArgs) {
         deadline: diag.deadline,
     };
 
-    diagnose::run(&plan, &spec, shutdown_requested(), &mut |event| {
-        match serde_json::to_string(&event) {
+    diagnose::run(
+        &plan,
+        &spec,
+        shutdown_requested(),
+        &mut |event| match serde_json::to_string(&event) {
             Ok(line) => print_event(&line),
             Err(e) => eprintln!("jan-llama-worker: could not encode an event: {e}"),
-        }
-    })
+        },
+    )
     .await;
 }
 

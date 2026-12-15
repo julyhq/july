@@ -104,7 +104,9 @@ pub(crate) fn new_registry() -> HostToolRegistry {
 }
 
 /// Reserve a request id and the channel its answer arrives on.
-pub(crate) async fn register(registry: &HostToolRegistry) -> (String, oneshot::Receiver<HostToolOutcome>) {
+pub(crate) async fn register(
+    registry: &HostToolRegistry,
+) -> (String, oneshot::Receiver<HostToolOutcome>) {
     let id = format!("host-{}", NEXT_REQUEST_ID.fetch_add(1, Ordering::Relaxed));
     let (sender, receiver) = oneshot::channel();
     registry.lock().await.insert(id.clone(), sender);
@@ -119,15 +121,11 @@ pub(crate) async fn respond(
     request_id: &str,
     outcome: HostToolOutcome,
 ) -> Result<(), String> {
-    let sender = registry
-        .lock()
-        .await
-        .remove(request_id)
-        .ok_or_else(|| {
-            format!(
-                "no host tool request '{request_id}' is pending (answered, cancelled, or never issued)"
-            )
-        })?;
+    let sender = registry.lock().await.remove(request_id).ok_or_else(|| {
+        format!(
+            "no host tool request '{request_id}' is pending (answered, cancelled, or never issued)"
+        )
+    })?;
     sender
         .send(outcome)
         .map_err(|_| format!("host tool request '{request_id}' is no longer pending"))
@@ -179,9 +177,7 @@ async fn release_all(registry: &HostToolRegistry, error: HostToolError) -> Vec<S
 /// What a host says a tool does, which decides how the loop treats it.
 /// Absent means opaque: prompted unless `auto_approve`, sequential, withheld in
 /// Plan mode -- the plugin/MCP default.
-#[derive(
-    Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize, schemars::JsonSchema,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum HostCapability {
     /// Observes without side effects (a camera, a sensor): never prompted,
@@ -513,7 +509,9 @@ mod tests {
             .map(|i| decl(&format!("tool_{i}")))
             .collect();
         assert_eq!(
-            HostToolSet::declare(entries).expect("the cap is allowed").len(),
+            HostToolSet::declare(entries)
+                .expect("the cap is allowed")
+                .len(),
             MAX_HOST_TOOLS
         );
     }
@@ -574,17 +572,23 @@ mod tests {
                 .unwrap_or_else(|e| panic!("'{name}' must be mapped: {e}"));
             let tool = &set.all()[0];
             assert_eq!(tool.name, name);
-            let wire = tool.qualified_name.strip_prefix(NAME_PREFIX).expect("prefixed");
+            let wire = tool
+                .qualified_name
+                .strip_prefix(NAME_PREFIX)
+                .expect("prefixed");
             assert!(!wire.contains("__"), "{wire}");
             assert!(
-                wire.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'),
+                wire.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'),
                 "{wire}"
             );
             assert!(set.is_host_tool(&tool.qualified_name));
         }
         let set = HostToolSet::declare(vec![decl("yam.move_ee_ik")]).expect("declares");
         assert!(
-            set.all()[0].qualified_name.starts_with("host__yam_move_ee_ik_"),
+            set.all()[0]
+                .qualified_name
+                .starts_with("host__yam_move_ee_ik_"),
             "{}",
             set.all()[0].qualified_name
         );
@@ -613,7 +617,11 @@ mod tests {
         let set = HostToolSet::declare(vec![decl(&long)]).expect("mapped");
         let tool = &set.all()[0];
         assert_eq!(tool.name, long);
-        assert!(tool.qualified_name.len() <= MAX_NAME_LEN, "{}", tool.qualified_name);
+        assert!(
+            tool.qualified_name.len() <= MAX_NAME_LEN,
+            "{}",
+            tool.qualified_name
+        );
     }
 
     /// Two names that differ only in characters the mapping drops still get
@@ -623,7 +631,9 @@ mod tests {
     fn a_wire_name_collision_is_a_duplicate() {
         let set = HostToolSet::declare(vec![decl("a.b"), decl("a b")]).expect("distinct");
         assert_ne!(set.all()[0].qualified_name, set.all()[1].qualified_name);
-        let mapped = HostToolSet::declare(vec![decl("a.b")]).expect("declares").all()[0]
+        let mapped = HostToolSet::declare(vec![decl("a.b")])
+            .expect("declares")
+            .all()[0]
             .qualified_name
             .strip_prefix(NAME_PREFIX)
             .expect("prefixed")
@@ -681,12 +691,16 @@ mod tests {
         assert_eq!(receiver.await.expect("delivered"), Ok(result));
         // A second answer for the same id has nothing to resolve and is
         // reported, rather than overwriting a result the run already used.
-        assert!(respond(&registry, &id, Ok(HostToolResult {
-            content: "again".to_string(),
-            parts: None,
-            details: None,
-            is_error: false,
-        }))
+        assert!(respond(
+            &registry,
+            &id,
+            Ok(HostToolResult {
+                content: "again".to_string(),
+                parts: None,
+                details: None,
+                is_error: false,
+            })
+        )
         .await
         .is_err());
     }
@@ -740,17 +754,23 @@ mod tests {
             Err(HostToolError::Cancelled)
         );
         // A late reply names the request and says why it might be gone.
-        let err = respond(&registry, &id, Ok(HostToolResult {
-            content: "late".to_string(),
-            parts: None,
-            details: None,
-            is_error: false,
-        }))
+        let err = respond(
+            &registry,
+            &id,
+            Ok(HostToolResult {
+                content: "late".to_string(),
+                parts: None,
+                details: None,
+                is_error: false,
+            }),
+        )
         .await
         .expect_err("nothing pending");
         assert_eq!(
             err,
-            format!("no host tool request '{id}' is pending (answered, cancelled, or never issued)")
+            format!(
+                "no host tool request '{id}' is pending (answered, cancelled, or never issued)"
+            )
         );
     }
 
@@ -767,10 +787,9 @@ mod tests {
         assert_eq!(set.all()[1].capability, Some(HostCapability::Actuator));
         assert_eq!(set.all()[2].capability, None);
         // An unknown class is a parse error, not a silent opaque default.
-        assert!(serde_json::from_str::<HostToolDecl>(
-            r#"{"name":"x","capability":"write"}"#
-        )
-        .is_err());
+        assert!(
+            serde_json::from_str::<HostToolDecl>(r#"{"name":"x","capability":"write"}"#).is_err()
+        );
     }
 
     #[test]

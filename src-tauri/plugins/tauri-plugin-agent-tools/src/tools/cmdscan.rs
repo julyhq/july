@@ -36,17 +36,42 @@ pub enum CommandScan {
 /// `alias` and `shopt` belong here too: with `shopt -s expand_aliases`, an
 /// `alias ls='rm -rf ~'` makes a later, already granted `ls` run its value.
 const OPAQUE: &[&str] = &[
-    "eval", "xargs", "source", ".", "sudo", "su", "doas", "ssh", "watch", "alias", "shopt",
+    "eval",
+    "xargs",
+    "source",
+    ".",
+    "sudo",
+    "su",
+    "doas",
+    "ssh",
+    "watch",
+    "alias",
+    "shopt",
     // Defining a function renames a later base; PowerShell's `filter` too.
-    "function", "filter",
+    "function",
+    "filter",
     // The bash builtins (a closed set) that redefine a name or run text as
     // code: `hash -p /bin/rm ls` and `enable -f x.so ls` repoint `ls`; `trap`,
     // `bind -x`, `complete -C`, `compgen -C` and `fc` run their argument;
     // `declare`/`typeset`/`local`/`readonly`/`let`/`getopts`/`mapfile`
     // assign through names whose `a[...]` subscript bash evaluates, running
     // any `$(...)` in it.
-    "hash", "enable", "trap", "bind", "complete", "compgen", "compopt", "fc", "declare",
-    "typeset", "local", "readonly", "let", "getopts", "mapfile", "readarray",
+    "hash",
+    "enable",
+    "trap",
+    "bind",
+    "complete",
+    "compgen",
+    "compopt",
+    "fc",
+    "declare",
+    "typeset",
+    "local",
+    "readonly",
+    "let",
+    "getopts",
+    "mapfile",
+    "readarray",
 ];
 /// Builtins that assign to the variable names in their arguments. Plain when
 /// every name is an ordinary one: not one of [`RESOLUTION_VARS`] and with no
@@ -56,8 +81,19 @@ const ASSIGNING_BUILTINS: &[&str] = &["export", "unset", "read", "set", "setx"];
 /// run code on their own (`BASH_ENV`, `PS4` under `set -x`). Assigning one
 /// changes what an already granted base means. Matched case-insensitively.
 const RESOLUTION_VARS: &[&str] = &[
-    "path", "pathext", "comspec", "psmodulepath", "bash_env", "env", "bashopts",
-    "shellopts", "ps4", "prompt_command", "ifs", "execignore", "bash_loadables_path",
+    "path",
+    "pathext",
+    "comspec",
+    "psmodulepath",
+    "bash_env",
+    "env",
+    "bashopts",
+    "shellopts",
+    "ps4",
+    "prompt_command",
+    "ifs",
+    "execignore",
+    "bash_loadables_path",
 ];
 /// Prefixes of [`RESOLUTION_VARS`]: the dynamic loaders' preload and search
 /// variables, and bash's exported functions.
@@ -76,36 +112,103 @@ const ARITHMETIC_TESTS: &[&str] = &["-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-
 /// case-insensitively and without `.exe`, as Windows and PowerShell both
 /// resolve them.
 const WINDOWS_OPAQUE: &[&str] = &[
-    "cmd", "powershell", "pwsh", "invoke-expression", "iex", "invoke-command", "icm",
-    "start-process", "saps", "start", "invoke-item", "ii", "invoke-wmimethod", "iwmi",
-    "invoke-cimmethod", "icim", "foreach-object", "foreach", "%", "where-object",
-    "where", "?", "start-job", "sajb", "start-threadjob", "invoke-commandinjob",
+    "cmd",
+    "powershell",
+    "pwsh",
+    "invoke-expression",
+    "iex",
+    "invoke-command",
+    "icm",
+    "start-process",
+    "saps",
+    "start",
+    "invoke-item",
+    "ii",
+    "invoke-wmimethod",
+    "iwmi",
+    "invoke-cimmethod",
+    "icim",
+    "foreach-object",
+    "foreach",
+    "%",
+    "where-object",
+    "where",
+    "?",
+    "start-job",
+    "sajb",
+    "start-threadjob",
+    "invoke-commandinjob",
     // Hosts that run a program, script or command line named in their
     // arguments, or schedule one to run.
-    "wsl", "conhost", "cscript", "wscript", "mshta", "rundll32", "forfiles", "wmic",
-    "schtasks", "at", "runas", "regsvr32", "msiexec", "explorer", "pcalua", "cmstp",
-    "msbuild", "installutil", "regasm", "regsvcs", "certutil", "bitsadmin",
-    "scriptrunner", "sc",
+    "wsl",
+    "conhost",
+    "cscript",
+    "wscript",
+    "mshta",
+    "rundll32",
+    "forfiles",
+    "wmic",
+    "schtasks",
+    "at",
+    "runas",
+    "regsvr32",
+    "msiexec",
+    "explorer",
+    "pcalua",
+    "cmstp",
+    "msbuild",
+    "installutil",
+    "regasm",
+    "regsvcs",
+    "certutil",
+    "bitsadmin",
+    "scriptrunner",
+    "sc",
     // Aliases and functions take effect within the same script, so defining one
     // changes what a later, already granted base runs (`Set-Alias ls rm; ls`).
-    "set-alias", "sal", "new-alias", "nal", "import-alias", "ipal",
+    "set-alias",
+    "sal",
+    "new-alias",
+    "nal",
+    "import-alias",
+    "ipal",
     // A new drive can mount the Function or Alias provider under any name
     // (`New-PSDrive F -PSProvider Function`), out of reach of the
     // `function:`/`alias:` check.
-    "new-psdrive", "ndr",
+    "new-psdrive",
+    "ndr",
     // The item and content cmdlets write to any provider, including Function
     // and Alias, and their path can be assembled at run time
     // (`Set-Item "${a}:ls"`), which no text check can see through. Their
     // `cp`/`mv`/... aliases are handled by `POWERSHELL_ONLY_OPAQUE`, since
     // those names are ordinary file commands outside PowerShell.
-    "set-item", "si", "new-item", "ni", "copy-item", "cpi", "rename-item", "rni",
-    "move-item", "mi", "set-content", "add-content", "ac", "clear-content", "clc",
+    "set-item",
+    "si",
+    "new-item",
+    "ni",
+    "copy-item",
+    "cpi",
+    "rename-item",
+    "rni",
+    "move-item",
+    "mi",
+    "set-content",
+    "add-content",
+    "ac",
+    "clear-content",
+    "clc",
     // A module's exported functions join the session and take precedence over
     // a program of the same name, so importing one can redefine a granted base.
-    "import-module", "ipmo",
+    "import-module",
+    "ipmo",
     // A variable can be named at run time (`Set-Variable -Name $n`), and a
     // compiled type or a ScriptProperty runs code on a later member access.
-    "set-variable", "sv", "new-variable", "nv", "add-type", "update-typedata",
+    "set-variable",
+    "sv",
+    "new-variable",
+    "nv",
+    "add-type",
+    "update-typedata",
     // cmd's `path` sets `PATH`.
     "path",
 ];
@@ -129,7 +232,9 @@ fn is_resolution_var(name: &str) -> bool {
 
 /// Whether a `NAME=value` token assigns one of [`RESOLUTION_VARS`].
 fn assigns_resolution_var(token: &str) -> bool {
-    token.split_once('=').is_some_and(|(name, _)| is_resolution_var(name))
+    token
+        .split_once('=')
+        .is_some_and(|(name, _)| is_resolution_var(name))
 }
 
 /// Whether a PowerShell assignment target (`$env:PATH`, `${global:x}`,
@@ -139,7 +244,10 @@ fn ps_target_is_resolution(token: &str) -> bool {
         Some(cast) => cast.split_once(']').map_or("", |(_, rest)| rest),
         None => token,
     };
-    let target = token.trim_start_matches('$').trim_start_matches('{').to_ascii_lowercase();
+    let target = token
+        .trim_start_matches('$')
+        .trim_start_matches('{')
+        .to_ascii_lowercase();
     let name: String = target
         .chars()
         .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == ':')
@@ -236,7 +344,10 @@ fn param_evaluates_code(body: &[char]) -> bool {
         j += 1;
     }
     let name_start = j;
-    while body.get(j).is_some_and(|c| c.is_ascii_alphanumeric() || *c == '_') {
+    while body
+        .get(j)
+        .is_some_and(|c| c.is_ascii_alphanumeric() || *c == '_')
+    {
         j += 1;
     }
     // A special parameter (`${#}`, `${?}`, `${@}`), never `!`.
@@ -251,9 +362,7 @@ fn param_evaluates_code(body: &[char]) -> bool {
             return true;
         };
         let sub = &body[j + 1..j + 1 + len];
-        let literal = sub.iter().all(|c| c.is_ascii_digit())
-            || sub == ['@']
-            || sub == ['*'];
+        let literal = sub.iter().all(|c| c.is_ascii_digit()) || sub == ['@'] || sub == ['*'];
         if !literal || sub.is_empty() {
             return true;
         }
@@ -263,7 +372,10 @@ fn param_evaluates_code(body: &[char]) -> bool {
         Some('}' | '-' | '=' | '+' | '?' | '#' | '%' | '/' | '^' | ',') => false,
         Some(':') if matches!(body.get(j + 1), Some('-' | '=' | '+' | '?')) => false,
         Some(':') => {
-            let end = body[j..].iter().position(|&c| c == '}').map_or(body.len(), |e| j + e);
+            let end = body[j..]
+                .iter()
+                .position(|&c| c == '}')
+                .map_or(body.len(), |e| j + e);
             !body[j + 1..end]
                 .iter()
                 .all(|c| c.is_ascii_digit() || matches!(c, ' ' | '-' | ':'))
@@ -297,7 +409,11 @@ fn has_compound_assignment(s: &str) -> bool {
             '\'' if !in_double => in_single = true,
             '"' => in_double = !in_double,
             '=' if chars.get(i + 1) == Some(&'(') => {
-                let before = if i > 0 && chars[i - 1] == '+' { i - 1 } else { i };
+                let before = if i > 0 && chars[i - 1] == '+' {
+                    i - 1
+                } else {
+                    i
+                };
                 let name_end = before.checked_sub(1).map(|p| chars[p]);
                 if name_end.is_some_and(|p| p.is_ascii_alphanumeric() || p == '_' || p == ']') {
                     return true;
@@ -416,7 +532,13 @@ fn windows_name(base: &str) -> String {
 /// cluster containing `f` or `o`, or a `--` abbreviation of `--format`/
 /// `--output` such as `--out`) is treated as ambiguous rather than missed.
 fn is_time_plain_flag(t: &str) -> bool {
-    const LONG: &[&str] = &["--append", "--portability", "--quiet", "--verbose", "--version"];
+    const LONG: &[&str] = &[
+        "--append",
+        "--portability",
+        "--quiet",
+        "--verbose",
+        "--version",
+    ];
     if let Some(short) = t.strip_prefix('-').filter(|s| !s.starts_with('-')) {
         return !short.is_empty() && short.chars().all(|c| "apqvV".contains(c));
     }
@@ -545,18 +667,20 @@ const SHELLS: &[&str] = &["sh", "bash", "dash", "zsh", "ksh", "ash"];
 /// Prefix commands and shell keywords that precede the real command; we skip
 /// them (and their flags) to reach the command they wrap.
 const WRAPPERS: &[&str] = &[
-    "nice", "nohup", "setsid", "time", "timeout", "stdbuf", "ionice", "chrt",
-    "command", "builtin", "exec", "then", "else", "elif", "do", "if", "while",
-    "until", "for", "case", "select", "coproc", "!",
+    "nice", "nohup", "setsid", "time", "timeout", "stdbuf", "ionice", "chrt", "command", "builtin",
+    "exec", "then", "else", "elif", "do", "if", "while", "until", "for", "case", "select",
+    "coproc", "!",
 ];
 /// [`WRAPPERS`] with a flag that takes a separate value.
-const VALUE_FLAG_WRAPPERS: &[&str] =
-    &["nice", "timeout", "stdbuf", "ionice", "chrt", "exec", "time"];
+const VALUE_FLAG_WRAPPERS: &[&str] = &[
+    "nice", "timeout", "stdbuf", "ionice", "chrt", "exec", "time",
+];
 
 /// Typographic quotes PowerShell accepts as `'` (U+2018-U+201B) and `"`
 /// (U+201C-U+201E), each closing a string any of its class opened.
-const PS_UNICODE_QUOTES: &[char] =
-    &['\u{2018}', '\u{2019}', '\u{201A}', '\u{201B}', '\u{201C}', '\u{201D}', '\u{201E}'];
+const PS_UNICODE_QUOTES: &[char] = &[
+    '\u{2018}', '\u{2019}', '\u{201A}', '\u{201B}', '\u{201C}', '\u{201D}', '\u{201E}',
+];
 
 /// [`scan_command_as`] for the shell the `shell` tool actually runs.
 pub fn scan_command(command: &str) -> CommandScan {
@@ -610,7 +734,9 @@ fn scan_into(command: &str, bases: &mut BTreeSet<String>, kind: ShellKind, depth
     // control operator can be fused to it (`true;[[`). A `-eq` elsewhere in
     // a command that has a `[[` also prompts, which is the safe side.
     if command.contains("[[")
-        && tokenize(command, true).iter().any(|t| ARITHMETIC_TESTS.contains(&t.as_str()))
+        && tokenize(command, true)
+            .iter()
+            .any(|t| ARITHMETIC_TESTS.contains(&t.as_str()))
     {
         return false;
     }
@@ -852,14 +978,19 @@ fn scan_segment(seg: &str, bases: &mut BTreeSet<String>, kind: ShellKind, depth:
         // Using `$var` as the base would let a grant on it cover any command
         // assigned to it.
         // A bare type cast before the target (`[string] $x = ...`).
-        if tokens.get(idx).is_some_and(|t| t.starts_with('[') && t.ends_with(']'))
+        if tokens
+            .get(idx)
+            .is_some_and(|t| t.starts_with('[') && t.ends_with(']'))
             && tokens.get(idx + 1).is_some_and(|t| t.starts_with('$'))
         {
             idx += 1;
         }
         // A .NET static call (`[Diagnostics.Process]::Start('x')`) can start
         // any program or touch any file, whatever its arguments.
-        if tokens.get(idx).is_some_and(|t| t.starts_with('[') && t.contains("::")) {
+        if tokens
+            .get(idx)
+            .is_some_and(|t| t.starts_with('[') && t.contains("::"))
+        {
             return false;
         }
         // Only PowerShell has `$var = <cmd>` and `[type]$var` assignments. In
@@ -874,7 +1005,9 @@ fn scan_segment(seg: &str, bases: &mut BTreeSet<String>, kind: ShellKind, depth:
             }
             let fused_op = tokens[idx].contains('=');
             let spaced_op = !fused_op
-                && tokens.get(idx + 1).is_some_and(|t| PS_ASSIGN_OPS.contains(&t.as_str()));
+                && tokens
+                    .get(idx + 1)
+                    .is_some_and(|t| PS_ASSIGN_OPS.contains(&t.as_str()));
             if spaced_op {
                 // `$var = <cmd>`: what follows the operator token.
                 let rhs = tokens[idx + 2..].join(" ");
@@ -943,9 +1076,9 @@ fn scan_segment(seg: &str, bases: &mut BTreeSet<String>, kind: ShellKind, depth:
             // The name may be attached to the flag (`-v'a[$(rm x)]'`), and
             // `wait`'s flags combine (`-np x`).
             "printf" | "test" | "[" | "[[" => args.iter().any(|t| t.starts_with("-v")),
-            "wait" => args.iter().any(|t| {
-                t.starts_with('-') && !t.starts_with("--") && t.contains('p')
-            }),
+            "wait" => args
+                .iter()
+                .any(|t| t.starts_with('-') && !t.starts_with("--") && t.contains('p')),
             _ => false,
         };
         if names_a_var {
@@ -1006,7 +1139,9 @@ fn scan_segment(seg: &str, bases: &mut BTreeSet<String>, kind: ShellKind, depth:
                 };
                 if value_flag
                     && VALUE_FLAG_WRAPPERS.contains(&base.as_str())
-                    && tokens.get(idx + 1).is_some_and(|n| !n.starts_with('-') && !numeric(n))
+                    && tokens
+                        .get(idx + 1)
+                        .is_some_and(|n| !n.starts_with('-') && !numeric(n))
                 {
                     return false;
                 }
@@ -1415,10 +1550,17 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(scan_command_as("[$i]=git", ShellKind::Posix), CommandScan::Opaque);
+        assert_eq!(
+            scan_command_as("[$i]=git", ShellKind::Posix),
+            CommandScan::Opaque
+        );
         // A property or element target can run a setter, so under PowerShell
         // it is not a plain assignment.
-        for command in ["$a.b += Remove-Item x", "$a[0] = rm -rf ~", "$a[0]=rm -rf ~"] {
+        for command in [
+            "$a.b += Remove-Item x",
+            "$a[0] = rm -rf ~",
+            "$a[0]=rm -rf ~",
+        ] {
             assert_eq!(
                 scan_command_as(command, ShellKind::PowerShell),
                 CommandScan::Opaque,
@@ -1440,7 +1582,11 @@ mod tests {
     #[test]
     fn only_plain_invocations_are_covered_by_a_grant() {
         let opaque = |command: &str, kind: ShellKind| {
-            assert_eq!(scan_command_as(command, kind), CommandScan::Opaque, "{command} ({kind:?})");
+            assert_eq!(
+                scan_command_as(command, kind),
+                CommandScan::Opaque,
+                "{command} ({kind:?})"
+            );
         };
         let plain = |command: &str, kind: ShellKind, expected: &[&str]| {
             assert_eq!(
@@ -1524,14 +1670,34 @@ mod tests {
                 opaque(command, kind);
             }
             // The ordinary, everyday commands are still plain.
-            plain("git status && cargo test -- --nocapture", kind, &["cargo", "git"]);
-            plain("export RUST_LOG=debug; echo $HOME", kind, &["echo", "export"]);
+            plain(
+                "git status && cargo test -- --nocapture",
+                kind,
+                &["cargo", "git"],
+            );
+            plain(
+                "export RUST_LOG=debug; echo $HOME",
+                kind,
+                &["echo", "export"],
+            );
             plain("FOO=1 npm run build", kind, &["npm"]);
             plain("echo $((1 + 2))", kind, &["echo"]);
             plain("echo \"((x))\" '$((x))'", kind, &["echo"]);
-            plain("echo ${a[0]} ${a[@]} ${#a[*]} ${x:1} ${x: -2:1}", kind, &["echo"]);
-            plain("echo ${x:-def} ${x:=d} ${x:+y} ${x//[a-z]/} ${x#*:}", kind, &["echo"]);
-            plain("echo ${#x} ${#} ${?} ${@} ${x%.*} ${x^^} ${x,} ${x-d}", kind, &["echo"]);
+            plain(
+                "echo ${a[0]} ${a[@]} ${#a[*]} ${x:1} ${x: -2:1}",
+                kind,
+                &["echo"],
+            );
+            plain(
+                "echo ${x:-def} ${x:=d} ${x:+y} ${x//[a-z]/} ${x#*:}",
+                kind,
+                &["echo"],
+            );
+            plain(
+                "echo ${#x} ${#} ${?} ${@} ${x%.*} ${x^^} ${x,} ${x-d}",
+                kind,
+                &["echo"],
+            );
             plain("printf '%s' x; wait -n", kind, &["printf", "wait"]);
             plain("[ -f x ] && cat x", kind, &["[", "cat"]);
             plain("[[ -f x ]]", kind, &["[["]);
@@ -1604,10 +1770,26 @@ mod tests {
             opaque(command, ShellKind::PowerShell);
         }
         // Inside double quotes only the variable expands, which is plain.
-        plain("Write-Output \"$x.Name\"", ShellKind::PowerShell, &["Write-Output"]);
-        plain("Write-Output $env:USERPROFILE", ShellKind::PowerShell, &["Write-Output"]);
-        plain("Write-Output ${env:USERPROFILE}", ShellKind::PowerShell, &["Write-Output"]);
-        plain("./build.ps1 -Release", ShellKind::PowerShell, &["./build.ps1"]);
+        plain(
+            "Write-Output \"$x.Name\"",
+            ShellKind::PowerShell,
+            &["Write-Output"],
+        );
+        plain(
+            "Write-Output $env:USERPROFILE",
+            ShellKind::PowerShell,
+            &["Write-Output"],
+        );
+        plain(
+            "Write-Output ${env:USERPROFILE}",
+            ShellKind::PowerShell,
+            &["Write-Output"],
+        );
+        plain(
+            "./build.ps1 -Release",
+            ShellKind::PowerShell,
+            &["./build.ps1"],
+        );
     }
 
     /// janhq/jan#9149: cmd strips `^` from every token before acting on it,
@@ -1620,7 +1802,11 @@ mod tests {
             "setx PATH C:\\evil & git status",
             "setx PA^TH C:\\evil & git status",
         ] {
-            assert_eq!(scan_command_as(command, ShellKind::Cmd), CommandScan::Opaque, "{command}");
+            assert_eq!(
+                scan_command_as(command, ShellKind::Cmd),
+                CommandScan::Opaque,
+                "{command}"
+            );
         }
         // The un-escaped, quoted form was already caught before #9149.
         assert_eq!(
@@ -1633,8 +1819,16 @@ mod tests {
     /// runs `cmd` and must not become a grantable base of its own.
     #[test]
     fn cmd_caret_in_command_word_is_opaque() {
-        for command in ["se^t PATH=C:\\evil& git status", "cm^d /c rm x", "r^d /s /q C:\\"] {
-            assert_eq!(scan_command_as(command, ShellKind::Cmd), CommandScan::Opaque, "{command}");
+        for command in [
+            "se^t PATH=C:\\evil& git status",
+            "cm^d /c rm x",
+            "r^d /s /q C:\\",
+        ] {
+            assert_eq!(
+                scan_command_as(command, ShellKind::Cmd),
+                CommandScan::Opaque,
+                "{command}"
+            );
         }
         // POSIX shells read `^` literally.
         assert_eq!(

@@ -7,10 +7,10 @@
 
 use std::sync::Arc;
 
+use std::time::Duration;
 use tauri_plugin_llamacpp::engine::http::EngineServer;
 use tauri_plugin_llamacpp::engine::registry::{LoadSpec, Registry};
 use tauri_plugin_llamacpp::engine::slots::{state_key, StateStore};
-use std::time::Duration;
 use tokio::sync::Mutex;
 
 const MODEL_ID: &str = "test-model";
@@ -24,13 +24,27 @@ fn model_path() -> Option<String> {
     // model fails with no backend registered at all. Called from here because
     // it gates every test in the file and is idempotent.
     tauri_plugin_llamacpp::engine::load_backend_modules();
-    std::env::var("JAN_TEST_GGUF").ok().filter(|p| !p.is_empty())
+    std::env::var("JAN_TEST_GGUF")
+        .ok()
+        .filter(|p| !p.is_empty())
 }
 
 fn spec(model: &str, slot_dir: Option<&str>) -> LoadSpec {
     let mut args: Vec<String> = [
-        "llama-server", "-m", model, "-c", "2048", "-ngl", "0",
-        "--no-warmup", "-t", "4", "-fit", "off", "-np", "1",
+        "llama-server",
+        "-m",
+        model,
+        "-c",
+        "2048",
+        "-ngl",
+        "0",
+        "--no-warmup",
+        "-t",
+        "4",
+        "-fit",
+        "off",
+        "-np",
+        "1",
     ]
     .iter()
     .map(|s| s.to_string())
@@ -77,10 +91,11 @@ async fn serve_with_state(
         .expect("loopback bind");
     let base = format!("http://127.0.0.1:{}", server.port);
     let server = Arc::new(server.with_slot_state(StateStore::new(&dir, budget_mib)));
-    tokio::spawn(
-        Arc::clone(&server)
-            .serve_until(listener, std::future::pending::<()>(), Duration::ZERO),
-    );
+    tokio::spawn(Arc::clone(&server).serve_until(
+        listener,
+        std::future::pending::<()>(),
+        Duration::ZERO,
+    ));
     (base, dir, server)
 }
 
@@ -256,7 +271,10 @@ async fn a_chat_completion_returns_content_and_usage() {
     .await;
     assert_eq!(status, 200, "body: {body}");
     let v: serde_json::Value = serde_json::from_str(&body).unwrap();
-    assert!(v["choices"][0]["message"]["role"].is_string(), "body: {body}");
+    assert!(
+        v["choices"][0]["message"]["role"].is_string(),
+        "body: {body}"
+    );
     assert!(
         v["usage"]["completion_tokens"].as_u64().unwrap_or(0) > 0,
         "no tokens: {body}"
@@ -290,7 +308,11 @@ async fn a_streaming_completion_is_sse_and_terminates_with_done() {
         .lines()
         .filter_map(|l| l.strip_prefix("data: "))
         .collect();
-    assert!(frames.len() > 2, "expected several frames, got {}", frames.len());
+    assert!(
+        frames.len() > 2,
+        "expected several frames, got {}",
+        frames.len()
+    );
     assert_eq!(frames.last().map(|f| f.trim()), Some("[DONE]"));
     // timings_per_token is what the extension uses for live token counts.
     assert!(
@@ -359,7 +381,10 @@ async fn explicit_load_then_unload_moves_the_reported_status() {
             .json()
             .await
             .unwrap();
-        v["data"][0]["status"]["value"].as_str().unwrap().to_string()
+        v["data"][0]["status"]["value"]
+            .as_str()
+            .unwrap()
+            .to_string()
     };
 
     assert_eq!(status_of(client.clone(), base.clone()).await, "unloaded");
@@ -406,10 +431,16 @@ async fn a_failed_load_is_reported_as_failed_not_merely_unloaded() {
     reg.register(
         "broken",
         LoadSpec::Args(
-            ["llama-server", "-m", "/definitely/not/a/model.gguf", "-fit", "off"]
-                .iter()
-                .map(|s| s.to_string())
-                .collect(),
+            [
+                "llama-server",
+                "-m",
+                "/definitely/not/a/model.gguf",
+                "-fit",
+                "off",
+            ]
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
         ),
     );
     let (server, listener) = EngineServer::bind(Arc::new(Mutex::new(reg)), 0, KEY.into())
@@ -463,7 +494,8 @@ fn write_preset(dir: &std::path::Path, body: &str) -> String {
 }
 
 const PRESET_ONE: &str = "[*]\nparallel = 1\n\n[alpha]\nmodel = /a.gguf\n";
-const PRESET_TWO: &str = "[*]\nparallel = 1\n\n[alpha]\nmodel = /a.gguf\n\n[beta]\nmodel = /b.gguf\n";
+const PRESET_TWO: &str =
+    "[*]\nparallel = 1\n\n[alpha]\nmodel = /a.gguf\n\n[beta]\nmodel = /b.gguf\n";
 
 #[tokio::test(flavor = "multi_thread")]
 async fn reload_applies_a_regenerated_preset_and_reports_the_diff() {
@@ -561,7 +593,10 @@ async fn reload_requires_the_api_key() {
         None,
     )
     .await;
-    assert_eq!(status, 401, "reload mutates state and must be authenticated");
+    assert_eq!(
+        status, 401,
+        "reload mutates state and must be authenticated"
+    );
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -577,8 +612,13 @@ async fn a_thread_switch_parks_the_first_threads_cache_and_restores_it() {
     // slot, so there is nothing to evict -- and the second turn must not park
     // or restore either, since the slot already holds A's own newer cache.
     for _ in 0..2 {
-        let (status, body) =
-            post(&base, "/v1/chat/completions", &chat_body("thread-a"), Some(KEY)).await;
+        let (status, body) = post(
+            &base,
+            "/v1/chat/completions",
+            &chat_body("thread-a"),
+            Some(KEY),
+        )
+        .await;
         assert_eq!(status, 200, "{body}");
         assert!(
             saved_states(&dir).is_empty(),
@@ -587,7 +627,13 @@ async fn a_thread_switch_parks_the_first_threads_cache_and_restores_it() {
     }
 
     // Thread B takes slot 0, which is what forces A to disk.
-    let (status, body) = post(&base, "/v1/chat/completions", &chat_body("thread-b"), Some(KEY)).await;
+    let (status, body) = post(
+        &base,
+        "/v1/chat/completions",
+        &chat_body("thread-b"),
+        Some(KEY),
+    )
+    .await;
     assert_eq!(status, 200, "{body}");
     let key_a = state_key(MODEL_ID, "thread-a");
     assert_eq!(
@@ -601,14 +647,23 @@ async fn a_thread_switch_parks_the_first_threads_cache_and_restores_it() {
     );
 
     // Back to A: its state is restored rather than re-read from the prompt.
-    let (status, body) = post(&base, "/v1/chat/completions", &chat_body("thread-a"), Some(KEY)).await;
+    let (status, body) = post(
+        &base,
+        "/v1/chat/completions",
+        &chat_body("thread-a"),
+        Some(KEY),
+    )
+    .await;
     assert_eq!(status, 200, "{body}");
     let v: serde_json::Value = serde_json::from_str(&body).unwrap();
     let cached = v["usage"]["prompt_tokens_details"]["cached_tokens"]
         .as_u64()
         .or_else(|| v["timings"]["n_prompt_tokens_cache"].as_u64());
     if let Some(cached) = cached {
-        assert!(cached > 0, "the restored prefix should be reported as cached: {body}");
+        assert!(
+            cached > 0,
+            "the restored prefix should be reported as cached: {body}"
+        );
     }
     // Both files are on disk now: B was evicted in turn, and a restore does not
     // consume A's file. Keeping it is deliberate -- it is still a valid prefix
@@ -649,8 +704,17 @@ async fn a_state_saved_by_a_different_model_is_refused_and_dropped() {
     )
     .unwrap();
 
-    let (status, body) = post(&base, "/v1/chat/completions", &chat_body("thread-a"), Some(KEY)).await;
-    assert_eq!(status, 200, "a refused restore must not fail the turn: {body}");
+    let (status, body) = post(
+        &base,
+        "/v1/chat/completions",
+        &chat_body("thread-a"),
+        Some(KEY),
+    )
+    .await;
+    assert_eq!(
+        status, 200,
+        "a refused restore must not fail the turn: {body}"
+    );
     assert!(
         !dir.join(format!("{key}.bin")).exists(),
         "a state that can never match again must be dropped, not re-checked every turn"
@@ -710,7 +774,10 @@ async fn erasing_a_threads_state_drops_only_that_thread() {
     )
     .await;
     assert_eq!(status, 200, "{body}");
-    assert!(saved_states(&dir).is_empty(), "erasing a model clears all of it");
+    assert!(
+        saved_states(&dir).is_empty(),
+        "erasing a model clears all of it"
+    );
 }
 
 /// Closing Jan is the common way a thread stops being current, so the resident
@@ -721,7 +788,13 @@ async fn shutdown_parks_the_resident_thread() {
     let Some(model) = model_path() else { return };
     let (base, dir, server) = serve_with_state(&model, 4096).await;
 
-    let (status, body) = post(&base, "/v1/chat/completions", &chat_body("thread-a"), Some(KEY)).await;
+    let (status, body) = post(
+        &base,
+        "/v1/chat/completions",
+        &chat_body("thread-a"),
+        Some(KEY),
+    )
+    .await;
     assert_eq!(status, 200, "{body}");
     assert!(saved_states(&dir).is_empty(), "nothing evicted it yet");
 

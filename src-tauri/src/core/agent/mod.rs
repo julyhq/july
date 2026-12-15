@@ -50,10 +50,10 @@ pub mod plugin_commands;
 pub mod plugins;
 pub mod project;
 pub mod prompt;
+pub mod provenance;
 /// The compaction budget for the desktop API server's orchestration runs.
 #[cfg(not(feature = "cli"))]
 pub(crate) mod proxy_budget;
-pub mod provenance;
 /// Routes known to reject a resent `reasoning_content` field.
 pub mod reasoning_routes;
 pub mod reminder;

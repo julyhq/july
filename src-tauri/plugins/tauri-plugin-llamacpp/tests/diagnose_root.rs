@@ -11,9 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use tauri_plugin_llamacpp::diagnostics::EngineBuild;
-use tauri_plugin_llamacpp::engine::diag::{
-    DiagDevice, DiagDeviceKind, DiagStatus, FamilyFilter,
-};
+use tauri_plugin_llamacpp::engine::diag::{DiagDevice, DiagDeviceKind, DiagStatus, FamilyFilter};
 use tauri_plugin_llamacpp::engine::diagnose::{
     run, DiagPreset, DiagnosePlan, FamilyStatus, LeafSpec, RootEvent,
 };
@@ -35,7 +33,10 @@ const PREFLIGHT: &str = "--jan-preflight";
 
 impl FakeLeaf {
     fn write(&self, dir: &Path, name: &str) -> PathBuf {
-        let path = dir.join(format!("{name}{}", if cfg!(windows) { ".cmd" } else { ".sh" }));
+        let path = dir.join(format!(
+            "{name}{}",
+            if cfg!(windows) { ".cmd" } else { ".sh" }
+        ));
         let mut script = String::new();
         if cfg!(windows) {
             script.push_str("@echo off\r\n");
@@ -53,10 +54,7 @@ impl FakeLeaf {
                 // then never sleeps, and the tests that need one still running
                 // (hung, cancelled, deadline) see a crash instead. `ping`
                 // touches no console; -n counts pings, so it waits n-1 times.
-                script.push_str(&format!(
-                    "ping -n {} 127.0.0.1 > nul\r\n",
-                    self.sleep + 1
-                ));
+                script.push_str(&format!("ping -n {} 127.0.0.1 > nul\r\n", self.sleep + 1));
             }
             script.push_str(&format!("exit /b {}\r\n", self.exit));
         } else {
@@ -300,7 +298,10 @@ async fn a_leaf_that_dies_is_crashed_and_the_next_family_still_runs() {
         .iter()
         .find_map(|e| match e {
             RootEvent::FamilyEnd {
-                exit, last_lines, ok, ..
+                exit,
+                last_lines,
+                ok,
+                ..
             } => Some((exit.clone(), last_lines.clone(), *ok)),
             _ => None,
         })

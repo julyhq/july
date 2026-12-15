@@ -258,22 +258,36 @@ fn truncate(s: &str, cap: usize) -> String {
 /// calling side, so a gated value never even reaches the queue.
 pub fn classify(cfg: &Config, event: &StreamEvent, child: Option<Child>) -> Option<Signal> {
     let event = match event {
-        StreamEvent::Subagent { run_id, name, event } => {
+        StreamEvent::Subagent {
+            run_id,
+            name,
+            event,
+        } => {
             return classify(
                 cfg,
                 event,
-                Some(Child { run_id: run_id.clone(), name: name.clone() }),
+                Some(Child {
+                    run_id: run_id.clone(),
+                    name: name.clone(),
+                }),
             );
         }
-        StreamEvent::RequestProvenance { session_id, provider, model, body_bytes, .. } => {
-            EventSignal::Request {
-                session: session_id.clone(),
-                provider: provider.clone(),
-                model: model.clone(),
-                body_bytes: *body_bytes,
-            }
-        }
-        StreamEvent::TurnUsage { usage, execution_id } => EventSignal::Usage {
+        StreamEvent::RequestProvenance {
+            session_id,
+            provider,
+            model,
+            body_bytes,
+            ..
+        } => EventSignal::Request {
+            session: session_id.clone(),
+            provider: provider.clone(),
+            model: model.clone(),
+            body_bytes: *body_bytes,
+        },
+        StreamEvent::TurnUsage {
+            usage,
+            execution_id,
+        } => EventSignal::Usage {
             tokens: Tokens::from(usage),
             execution_id: execution_id.clone(),
         },
@@ -285,7 +299,12 @@ pub fn classify(cfg: &Config, event: &StreamEvent, child: Option<Child>) -> Opti
                 .log_tool_details
                 .then(|| truncate(&args.to_string(), CONTENT_CAP)),
         },
-        StreamEvent::ToolResult { id, content, is_error, .. } => EventSignal::ToolResult {
+        StreamEvent::ToolResult {
+            id,
+            content,
+            is_error,
+            ..
+        } => EventSignal::ToolResult {
             id: id.clone(),
             is_error: *is_error,
             refusal: refusal_of(content),
@@ -301,14 +320,26 @@ pub fn classify(cfg: &Config, event: &StreamEvent, child: Option<Child>) -> Opti
         StreamEvent::SubagentStart { run_id, name, .. }
         | StreamEvent::SubagentQueued { run_id, name, .. } => {
             return Some(Signal::Event {
-                child: Some(Child { run_id: run_id.clone(), name: name.clone() }),
+                child: Some(Child {
+                    run_id: run_id.clone(),
+                    name: name.clone(),
+                }),
                 event: EventSignal::SubagentStart,
             });
         }
-        StreamEvent::SubagentEnd { run_id, name, error } => {
+        StreamEvent::SubagentEnd {
+            run_id,
+            name,
+            error,
+        } => {
             return Some(Signal::Event {
-                child: Some(Child { run_id: run_id.clone(), name: name.clone() }),
-                event: EventSignal::SubagentEnd { failed: error.is_some() },
+                child: Some(Child {
+                    run_id: run_id.clone(),
+                    name: name.clone(),
+                }),
+                event: EventSignal::SubagentEnd {
+                    failed: error.is_some(),
+                },
             });
         }
         _ => return None,
@@ -365,7 +396,11 @@ impl Telemetry {
 
     /// Queue a signal without waiting. A full queue drops it and counts it.
     pub fn send(&self, signal: Signal) {
-        if self.tx.try_send((Instant::now(), wall_nanos(), signal)).is_err() {
+        if self
+            .tx
+            .try_send((Instant::now(), wall_nanos(), signal))
+            .is_err()
+        {
             self.dropped.fetch_add(1, Ordering::Relaxed);
         }
     }
@@ -588,15 +623,60 @@ impl Drop for RunScope {
 /// `(name, description, unit, is_double)` for every metric this exports.
 const METRICS: &[(&str, &str, &str, bool)] = &[
     ("jan_agent.session.count", "Sessions started", "1", false),
-    ("jan_agent.prompt.count", "User prompts submitted", "1", false),
-    ("jan_agent.turn.count", "Agent loop turns (model requests that start a step)", "1", false),
-    ("jan_agent.token.usage", "Tokens used, by type", "tokens", false),
-    ("jan_agent.cost.usage", "Estimated cost from the model catalog's published prices", "USD", true),
-    ("jan_agent.api_request.count", "Provider requests, by outcome", "1", false),
-    ("jan_agent.tool.count", "Tool calls, by tool, decision and outcome", "1", false),
-    ("jan_agent.active_time.total", "Time the agent spent running", "s", true),
-    ("jan_agent.compaction.count", "History compactions", "1", false),
-    ("jan_agent.telemetry.dropped", "Telemetry signals dropped on a full queue", "1", false),
+    (
+        "jan_agent.prompt.count",
+        "User prompts submitted",
+        "1",
+        false,
+    ),
+    (
+        "jan_agent.turn.count",
+        "Agent loop turns (model requests that start a step)",
+        "1",
+        false,
+    ),
+    (
+        "jan_agent.token.usage",
+        "Tokens used, by type",
+        "tokens",
+        false,
+    ),
+    (
+        "jan_agent.cost.usage",
+        "Estimated cost from the model catalog's published prices",
+        "USD",
+        true,
+    ),
+    (
+        "jan_agent.api_request.count",
+        "Provider requests, by outcome",
+        "1",
+        false,
+    ),
+    (
+        "jan_agent.tool.count",
+        "Tool calls, by tool, decision and outcome",
+        "1",
+        false,
+    ),
+    (
+        "jan_agent.active_time.total",
+        "Time the agent spent running",
+        "s",
+        true,
+    ),
+    (
+        "jan_agent.compaction.count",
+        "History compactions",
+        "1",
+        false,
+    ),
+    (
+        "jan_agent.telemetry.dropped",
+        "Telemetry signals dropped on a full queue",
+        "1",
+        false,
+    ),
 ];
 
 type SeriesKey = (&'static str, Vec<(String, String)>);
@@ -695,8 +775,17 @@ pub struct State {
 /// `llm_request` span attributes from the `api_request` event's fields, plus
 /// the OpenTelemetry GenAI semantic-convention names for the same values.
 fn llm_attrs(fields: &[(String, AnyValue)]) -> Attrs {
-    let mut attrs: Attrs = fields.iter().filter(|(k, _)| k != "input_tokens").cloned().collect();
-    let get = |key: &str| fields.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone());
+    let mut attrs: Attrs = fields
+        .iter()
+        .filter(|(k, _)| k != "input_tokens")
+        .cloned()
+        .collect();
+    let get = |key: &str| {
+        fields
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.clone())
+    };
     attrs.push(("gen_ai.operation.name".into(), AnyValue::Str("chat".into())));
     if let Some(model) = get("model") {
         attrs.push(("gen_ai.request.model".into(), model));
@@ -861,7 +950,9 @@ impl State {
     /// Close the session's interaction span, if one is open.
     fn end_interaction(&mut self, session: Option<&str>, wall: u64) {
         let key = session.unwrap_or("").to_string();
-        let Some(i) = self.interactions.remove(&key) else { return };
+        let Some(i) = self.interactions.remove(&key) else {
+            return;
+        };
         let mut attrs: Attrs = vec![("span.type".into(), AnyValue::Str("interaction".into()))];
         if let Some(s) = session {
             attrs.push(("session.id".into(), AnyValue::Str(s.to_string())));
@@ -872,9 +963,15 @@ impl State {
         if let Some((length, text)) = i.prompt {
             attrs.push(("user_prompt_length".into(), AnyValue::Int(length as i64)));
             // Claude Code writes a placeholder when the gate is off.
-            attrs.push(("user_prompt".into(), AnyValue::Str(text.unwrap_or_else(|| "<REDACTED>".into()))));
+            attrs.push((
+                "user_prompt".into(),
+                AnyValue::Str(text.unwrap_or_else(|| "<REDACTED>".into())),
+            ));
         }
-        attrs.push(("interaction.sequence".into(), AnyValue::Int(i.sequence as i64)));
+        attrs.push((
+            "interaction.sequence".into(),
+            AnyValue::Int(i.sequence as i64),
+        ));
         attrs.push((
             "interaction.duration_ms".into(),
             AnyValue::Int((wall.saturating_sub(i.start) / 1_000_000) as i64),
@@ -902,7 +999,11 @@ impl State {
 
     pub fn apply(&mut self, at: Instant, wall: u64, signal: Signal) {
         match signal {
-            Signal::RunStart { session, run_id, prompt } => {
+            Signal::RunStart {
+                session,
+                run_id,
+                prompt,
+            } => {
                 if run_id.is_none() && self.tracing() {
                     let key = session.clone().unwrap_or_default();
                     let seq = self.interaction_seq.entry(key.clone()).or_insert(0);
@@ -913,7 +1014,13 @@ impl State {
                     };
                     self.interactions.insert(
                         key,
-                        Interaction { trace_id, span_id, start: wall, sequence: *seq, prompt: prompt.clone() },
+                        Interaction {
+                            trace_id,
+                            span_id,
+                            start: wall,
+                            sequence: *seq,
+                            prompt: prompt.clone(),
+                        },
                     );
                 }
                 if run_id.is_none() {
@@ -938,10 +1045,21 @@ impl State {
                     if let Some(text) = text {
                         fields.push(("prompt".into(), AnyValue::Str(text)));
                     }
-                    self.log(wall, "jan_agent.user_prompt", false, session.as_deref(), None, fields);
+                    self.log(
+                        wall,
+                        "jan_agent.user_prompt",
+                        false,
+                        session.as_deref(),
+                        None,
+                        fields,
+                    );
                 }
             }
-            Signal::RunEnd { session, run_id, elapsed } => {
+            Signal::RunEnd {
+                session,
+                run_id,
+                elapsed,
+            } => {
                 // Only the top-level run: a child's time overlaps its parent's.
                 if run_id.is_none() {
                     let attrs = self.session_attr(session.as_deref());
@@ -987,13 +1105,30 @@ impl State {
     fn apply_event(&mut self, at: Instant, wall: u64, child: Option<Child>, event: EventSignal) {
         let run = child.as_ref().map(|c| c.run_id.clone());
         match event {
-            EventSignal::Request { session, provider, model, body_bytes } => {
+            EventSignal::Request {
+                session,
+                provider,
+                model,
+                body_bytes,
+            } => {
                 if let Some(s) = session {
                     self.run_session.insert(run.clone(), s);
                 }
-                self.requests.insert(run, PendingRequest { at, wall, model, provider, body_bytes });
+                self.requests.insert(
+                    run,
+                    PendingRequest {
+                        at,
+                        wall,
+                        model,
+                        provider,
+                        body_bytes,
+                    },
+                );
             }
-            EventSignal::Usage { tokens, execution_id } => {
+            EventSignal::Usage {
+                tokens,
+                execution_id,
+            } => {
                 let session = self.session_of(&run);
                 let request = self.requests.remove(&run);
                 let (model, provider) = request
@@ -1055,8 +1190,14 @@ impl State {
                 if self.tracing() {
                     let mut attrs = llm_attrs(&fields);
                     attrs.push(("input_tokens".into(), AnyValue::Int(input as i64)));
-                    attrs.push(("gen_ai.usage.input_tokens".into(), AnyValue::Int(prompt as i64)));
-                    attrs.push(("gen_ai.usage.output_tokens".into(), AnyValue::Int(output as i64)));
+                    attrs.push((
+                        "gen_ai.usage.input_tokens".into(),
+                        AnyValue::Int(prompt as i64),
+                    ));
+                    attrs.push((
+                        "gen_ai.usage.output_tokens".into(),
+                        AnyValue::Int(output as i64),
+                    ));
                     attrs.push(("success".into(), AnyValue::Bool(true)));
                     let start = request.as_ref().map_or(wall, |r| r.wall);
                     self.span(
@@ -1070,7 +1211,14 @@ impl State {
                         attrs,
                     );
                 }
-                self.log(wall, "jan_agent.api_request", false, session.as_deref(), child.as_ref(), fields);
+                self.log(
+                    wall,
+                    "jan_agent.api_request",
+                    false,
+                    session.as_deref(),
+                    child.as_ref(),
+                    fields,
+                );
             }
             EventSignal::Step => {
                 // Carries the run's session like every other point, so a
@@ -1078,16 +1226,32 @@ impl State {
                 // no session to put it in.
                 let session = self.session_of(&run);
                 let mut attrs = self.session_attr(session.as_deref());
-                attrs.push(metric_attr("agent", if child.is_some() { "subagent" } else { "main" }));
+                attrs.push(metric_attr(
+                    "agent",
+                    if child.is_some() { "subagent" } else { "main" },
+                ));
                 self.add("jan_agent.turn.count", attrs, 1.0);
             }
             EventSignal::ToolCall { id, name, args } => {
-                self.tools.insert((run, id), PendingTool { at, wall, name, args });
+                self.tools.insert(
+                    (run, id),
+                    PendingTool {
+                        at,
+                        wall,
+                        name,
+                        args,
+                    },
+                );
             }
             EventSignal::Permission { tool_name } => {
                 self.prompted.entry(run).or_default().push(tool_name);
             }
-            EventSignal::ToolResult { id, is_error, refusal, bytes } => {
+            EventSignal::ToolResult {
+                id,
+                is_error,
+                refusal,
+                bytes,
+            } => {
                 let session = self.session_of(&run);
                 let Some(tool) = self.tools.remove(&(run.clone(), id.clone())) else {
                     return;
@@ -1142,7 +1306,10 @@ impl State {
                     attrs.push(("tool_use_id".into(), AnyValue::Str(id.clone())));
                     attrs.push(("gen_ai.tool.call.id".into(), AnyValue::Str(id.clone())));
                     attrs.push(("gen_ai.tool.name".into(), AnyValue::Str(tool.name.clone())));
-                    attrs.push(("gen_ai.operation.name".into(), AnyValue::Str("execute_tool".into())));
+                    attrs.push((
+                        "gen_ai.operation.name".into(),
+                        AnyValue::Str("execute_tool".into()),
+                    ));
                     self.span(
                         "jan_agent.tool",
                         encode::SPAN_KIND_INTERNAL,
@@ -1154,7 +1321,14 @@ impl State {
                         attrs,
                     );
                 }
-                self.log(wall, "jan_agent.tool_result", !success, session.as_deref(), child.as_ref(), fields);
+                self.log(
+                    wall,
+                    "jan_agent.tool_result",
+                    !success,
+                    session.as_deref(),
+                    child.as_ref(),
+                    fields,
+                );
             }
             EventSignal::Error { code, message } => {
                 let session = self.session_of(&run);
@@ -1163,7 +1337,10 @@ impl State {
                     if self.tracing() {
                         let mut attrs = llm_attrs(&[
                             ("model".into(), AnyValue::Str(r.model.clone())),
-                            ("provider".into(), AnyValue::Str(r.provider.clone().unwrap_or_default())),
+                            (
+                                "provider".into(),
+                                AnyValue::Str(r.provider.clone().unwrap_or_default()),
+                            ),
                         ]);
                         attrs.push(("success".into(), AnyValue::Bool(false)));
                         attrs.push(("error.type".into(), AnyValue::Str(code.clone())));
@@ -1198,7 +1375,14 @@ impl State {
                         AnyValue::Int(at.saturating_duration_since(r.at).as_millis() as i64),
                     ));
                 }
-                self.log(wall, "jan_agent.api_error", true, session.as_deref(), child.as_ref(), fields);
+                self.log(
+                    wall,
+                    "jan_agent.api_error",
+                    true,
+                    session.as_deref(),
+                    child.as_ref(),
+                    fields,
+                );
             }
             EventSignal::SubagentStart => {
                 if let Some(run) = run {
@@ -1283,8 +1467,11 @@ impl State {
         by_name
             .into_iter()
             .map(|(name, points)| {
-                let (_, description, unit, _) =
-                    METRICS.iter().find(|m| m.0 == name).copied().unwrap_or((name, "", "", false));
+                let (_, description, unit, _) = METRICS
+                    .iter()
+                    .find(|m| m.0 == name)
+                    .copied()
+                    .unwrap_or((name, "", "", false));
                 Metric {
                     name: name.to_string(),
                     description: description.to_string(),
@@ -1330,11 +1517,14 @@ impl State {
             Temporality::Cumulative => {
                 let closed = std::mem::take(&mut self.closed_sessions);
                 if !closed.is_empty() {
-                    let (gone, kept): (BTreeMap<_, _>, BTreeMap<_, _>) = std::mem::take(&mut self.counters)
-                        .into_iter()
-                        .partition(|((_, attrs), _)| {
-                            attrs.iter().any(|(k, v)| k == "session.id" && closed.contains(v))
-                        });
+                    let (gone, kept): (BTreeMap<_, _>, BTreeMap<_, _>) =
+                        std::mem::take(&mut self.counters).into_iter().partition(
+                            |((_, attrs), _)| {
+                                attrs
+                                    .iter()
+                                    .any(|(k, v)| k == "session.id" && closed.contains(v))
+                            },
+                        );
                     self.counters = kept;
                     taken.counters = gone;
                 }
@@ -1375,7 +1565,12 @@ struct Worker {
 }
 
 impl Worker {
-    fn new(cfg: Arc<Config>, pricer: Option<Pricer>, version: &str, dropped: Arc<AtomicU64>) -> Self {
+    fn new(
+        cfg: Arc<Config>,
+        pricer: Option<Pricer>,
+        version: &str,
+        dropped: Arc<AtomicU64>,
+    ) -> Self {
         let mut resource: Attrs = cfg
             .resource
             .iter()
@@ -1508,7 +1703,9 @@ impl Worker {
 
     async fn export_traces(&mut self) {
         let spans = self.state.take_spans();
-        let Some(target) = self.cfg.traces.clone() else { return };
+        let Some(target) = self.cfg.traces.clone() else {
+            return;
+        };
         if spans.is_empty() {
             return;
         }
@@ -1530,7 +1727,10 @@ impl Worker {
         let mut request = self
             .client
             .post(&target.url)
-            .header(reqwest::header::CONTENT_TYPE, target.protocol.content_type())
+            .header(
+                reqwest::header::CONTENT_TYPE,
+                target.protocol.content_type(),
+            )
             .body(body);
         for (k, v) in &target.headers {
             request = request.header(k.as_str(), v.as_str());
@@ -1541,8 +1741,10 @@ impl Worker {
             Ok(response) if response.status().is_success() => return true,
             Ok(response) => {
                 let status = response.status();
-                let retry_after =
-                    response.headers().get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+                let retry_after = response
+                    .headers()
+                    .get(reqwest::header::RETRY_AFTER)
+                    .and_then(|v| v.to_str().ok());
                 let delay = retry_delay(status.as_u16(), retry_after);
                 log::debug!("telemetry: {signal} export rejected: HTTP {status}");
                 delay
@@ -1552,16 +1754,24 @@ impl Worker {
                 None
             }
         };
-        let (Some(delay), Some(retry)) = (delay, retry) else { return false };
+        let (Some(delay), Some(retry)) = (delay, retry) else {
+            return false;
+        };
         tokio::time::sleep(delay).await;
         match retry.send().await {
             Ok(response) if response.status().is_success() => true,
             Ok(response) => {
-                log::debug!("telemetry: {signal} export rejected on retry: HTTP {}", response.status());
+                log::debug!(
+                    "telemetry: {signal} export rejected on retry: HTTP {}",
+                    response.status()
+                );
                 false
             }
             Err(e) => {
-                log::debug!("telemetry: {signal} export failed on retry: {}", e.without_url());
+                log::debug!(
+                    "telemetry: {signal} export failed on retry: {}",
+                    e.without_url()
+                );
                 false
             }
         }
@@ -1579,7 +1789,10 @@ fn retry_delay(status: u16, retry_after: Option<&str>) -> Option<Duration> {
     }
     // Seconds, the form collectors send. An HTTP-date is rare enough here to
     // fall back to the default wait rather than parse.
-    let delay = retry_after.and_then(|v| v.trim().parse::<u64>().ok()).map(Duration::from_secs).unwrap_or(RETRY_DELAY);
+    let delay = retry_after
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .map(Duration::from_secs)
+        .unwrap_or(RETRY_DELAY);
     (delay <= MAX_RETRY_DELAY).then_some(delay)
 }
 

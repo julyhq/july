@@ -52,7 +52,10 @@ impl EngineLease {
     /// handler that built it has returned, and a restart landing in between
     /// would cut the client off.
     pub fn guard<B: hyper::body::Body + Unpin>(self, body: B) -> LeasedBody<B> {
-        LeasedBody { inner: body, _lease: self }
+        LeasedBody {
+            inner: body,
+            _lease: self,
+        }
     }
 }
 
@@ -175,14 +178,19 @@ mod lifecycle_tests {
     #[tokio::test]
     async fn a_request_arriving_mid_restart_waits_for_it_then_proceeds() {
         let state = std::sync::Arc::new(LlamacppState::new());
-        let restart = state.try_restart_guard().expect("idle, so the restart starts");
+        let restart = state
+            .try_restart_guard()
+            .expect("idle, so the restart starts");
 
         let waiter = {
             let state = state.clone();
             tokio::spawn(async move { state.lease().await })
         };
         tokio::time::sleep(Duration::from_millis(50)).await;
-        assert!(!waiter.is_finished(), "a lease must not be granted mid-restart");
+        assert!(
+            !waiter.is_finished(),
+            "a lease must not be granted mid-restart"
+        );
 
         drop(restart);
         let lease = tokio::time::timeout(Duration::from_secs(2), waiter)
@@ -202,8 +210,11 @@ mod lifecycle_tests {
         fn poll_frame(
             mut self: std::pin::Pin<&mut Self>,
             cx: &mut std::task::Context<'_>,
-        ) -> std::task::Poll<Option<Result<hyper::body::Frame<bytes::Bytes>, Self::Error>>> {
-            self.0.poll_recv(cx).map(|c| c.map(|b| Ok(hyper::body::Frame::data(b))))
+        ) -> std::task::Poll<Option<Result<hyper::body::Frame<bytes::Bytes>, Self::Error>>>
+        {
+            self.0
+                .poll_recv(cx)
+                .map(|c| c.map(|b| Ok(hyper::body::Frame::data(b))))
         }
     }
 
@@ -241,7 +252,9 @@ mod lifecycle_tests {
         let body = state
             .lease()
             .await
-            .guard(http_body_util::Full::new(bytes::Bytes::from_static(b"whole body")));
+            .guard(http_body_util::Full::new(bytes::Bytes::from_static(
+                b"whole body",
+            )));
         assert!(state.try_restart_guard().is_none());
         // The client went away without reading anything.
         drop(body);

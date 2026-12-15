@@ -41,7 +41,9 @@ impl LoadedModel {
 pub enum RegistryError {
     /// Every slot is taken and every resident model is busy, so nothing can be
     /// evicted to make room.
-    Full { models_max: usize },
+    Full {
+        models_max: usize,
+    },
     Engine(EngineError),
 }
 
@@ -466,9 +468,7 @@ impl Registry {
 /// The eviction policy, over plain data so it can be tested without starting an
 /// engine. Busy models are never candidates; among idle ones the oldest tick
 /// wins.
-fn pick_lru_idle<'a>(
-    entries: impl Iterator<Item = (&'a str, usize, u64)>,
-) -> Option<String> {
+fn pick_lru_idle<'a>(entries: impl Iterator<Item = (&'a str, usize, u64)>) -> Option<String> {
     entries
         .filter(|(_, inflight, _)| *inflight == 0)
         .min_by_key(|(_, _, last_used)| *last_used)

@@ -837,9 +837,9 @@ async fn main() {
 
     // Inference requests name this client, so a gateway can tell Jan Agent's
     // traffic from the desktop's, which sends none. Set before anything sends.
-    app_lib::core::agent::request_headers::set_user_agent(app_lib::core::cli::telemetry::user_agent(
-        app_lib::core::cli::updater::build_version(),
-    ));
+    app_lib::core::agent::request_headers::set_user_agent(
+        app_lib::core::cli::telemetry::user_agent(app_lib::core::cli::updater::build_version()),
+    );
 
     // Inject the logo at runtime so we can use ANSI styling.
     let logo = make_logo();
@@ -1152,9 +1152,12 @@ async fn handle_worktrees(cmd: WorktreesCommands) {
     // Git per checkout and a walk of every file: off the async runtime.
     let result = tokio::task::spawn_blocking(move || match cmd {
         WorktreesCommands::List { project, json } => Ok(cli_worktrees_list(&project, json)),
-        WorktreesCommands::Prune { project, build_cache, all, yes } => {
-            cli_worktrees_prune(&project, build_cache, all && yes)
-        }
+        WorktreesCommands::Prune {
+            project,
+            build_cache,
+            all,
+            yes,
+        } => cli_worktrees_prune(&project, build_cache, all && yes),
     })
     .await
     .unwrap_or_else(|e| Err(e.to_string()));
@@ -1438,7 +1441,10 @@ fn handle_agent_config(cmd: AgentConfigCommands) -> Result<(), String> {
         } => {
             if reset {
                 let path = cli_web_search_reset()?;
-                println!("Web search reset to the default backend in {}", path.display());
+                println!(
+                    "Web search reset to the default backend in {}",
+                    path.display()
+                );
             } else if let Some(provider) = provider {
                 let path = cli_web_search_set(&provider, api_key, endpoint)?;
                 println!("Web search now uses '{provider}' ({})", path.display());
@@ -1785,7 +1791,10 @@ mod tests {
         assert_eq!(run(&[]), None);
         assert_eq!(run(&["--subagent-worktrees"]), Some(true));
         assert_eq!(run(&["--no-subagent-worktrees"]), Some(false));
-        assert!(Cli::try_parse_from(["jan", "--subagent-worktrees", "--no-subagent-worktrees"]).is_err());
+        assert!(
+            Cli::try_parse_from(["jan", "--subagent-worktrees", "--no-subagent-worktrees"])
+                .is_err()
+        );
     }
 
     /// Parse `jan cli agent run <task> <extra...>` and pull out its input format.
@@ -1844,8 +1853,14 @@ mod tests {
     #[test]
     fn host_gate_is_off_by_default_and_requires_host_tools() {
         assert!(!parsed_host_gate(&["--host-tools", "tools.json"]));
-        assert!(parsed_host_gate(&["--host-tools", "tools.json", "--host-gate"]));
-        assert!(Cli::try_parse_from(["jan", "cli", "agent", "run", "task", "--host-gate"]).is_err());
+        assert!(parsed_host_gate(&[
+            "--host-tools",
+            "tools.json",
+            "--host-gate"
+        ]));
+        assert!(
+            Cli::try_parse_from(["jan", "cli", "agent", "run", "task", "--host-gate"]).is_err()
+        );
     }
 
     /// Parse `jan cli agent run <task> <extra...>` and pull out its output format.
@@ -1906,7 +1921,14 @@ mod tests {
         };
         assert_eq!(out, None);
 
-        let cli = Cli::parse_from(["jan", "cli", "agent", "schema", "--out", "protocol/schema.json"]);
+        let cli = Cli::parse_from([
+            "jan",
+            "cli",
+            "agent",
+            "schema",
+            "--out",
+            "protocol/schema.json",
+        ]);
         let Some(Commands::Cli {
             cmd:
                 CliCommands::Agent {
@@ -1916,7 +1938,10 @@ mod tests {
         else {
             panic!("expected `cli agent schema --out`");
         };
-        assert_eq!(out.as_deref(), Some(std::path::Path::new("protocol/schema.json")));
+        assert_eq!(
+            out.as_deref(),
+            Some(std::path::Path::new("protocol/schema.json"))
+        );
     }
 
     #[test]
@@ -1986,7 +2011,10 @@ mod tests {
     /// some phrase inside a different one.
     #[test]
     fn turn_limit_exhaustion_has_its_own_exit_code() {
-        assert_eq!(exit_code("reached the 8-turn limit while the model was still calling tools"), 53);
+        assert_eq!(
+            exit_code("reached the 8-turn limit while the model was still calling tools"),
+            53
+        );
         assert_eq!(exit_code("reached the end of the response stream"), 1);
         assert_eq!(exit_code("upstream returned 500"), 1);
     }
@@ -2013,15 +2041,16 @@ mod tests {
     fn mcp_serve_parses_and_defaults_to_read_only_stdio() {
         let cli = Cli::parse_from(["jan", "mcp", "serve"]);
         let Some(Commands::Mcp {
-            cmd: McpServeCommands::Serve {
-                project,
-                transport,
-                allow_write,
-                allow_exec,
-                tools,
-                port,
-                token,
-            },
+            cmd:
+                McpServeCommands::Serve {
+                    project,
+                    transport,
+                    allow_write,
+                    allow_exec,
+                    tools,
+                    port,
+                    token,
+                },
         }) = cli.command
         else {
             panic!("expected mcp serve");
@@ -2055,15 +2084,16 @@ mod tests {
             "grep",
         ]);
         let Some(Commands::Mcp {
-            cmd: McpServeCommands::Serve {
-                transport,
-                allow_write,
-                allow_exec,
-                tools,
-                port,
-                token,
-                ..
-            },
+            cmd:
+                McpServeCommands::Serve {
+                    transport,
+                    allow_write,
+                    allow_exec,
+                    tools,
+                    port,
+                    token,
+                    ..
+                },
         }) = cli.command
         else {
             panic!("expected mcp serve");
@@ -2105,7 +2135,9 @@ mod tests {
         assert!(matches!(
             cli.command,
             Some(Commands::Cli {
-                cmd: CliCommands::Worktrees { cmd: WorktreesCommands::List { json: true, .. } }
+                cmd: CliCommands::Worktrees {
+                    cmd: WorktreesCommands::List { json: true, .. }
+                }
             })
         ));
     }
@@ -2118,9 +2150,16 @@ mod tests {
             argv.extend_from_slice(extra);
             Cli::try_parse_from(argv).map(|cli| match cli.command {
                 Some(Commands::Cli {
-                    cmd: CliCommands::Worktrees {
-                        cmd: WorktreesCommands::Prune { build_cache, all, yes, .. },
-                    },
+                    cmd:
+                        CliCommands::Worktrees {
+                            cmd:
+                                WorktreesCommands::Prune {
+                                    build_cache,
+                                    all,
+                                    yes,
+                                    ..
+                                },
+                        },
                 }) => (build_cache, all, yes),
                 _ => panic!("not worktrees prune"),
             })
@@ -2431,7 +2470,10 @@ mod tests {
                 }) => providers,
                 _ => panic!("expected `cli agent {sub}`"),
             };
-            assert_eq!(providers.base_url.as_deref(), Some("http://localhost:8080/v1"));
+            assert_eq!(
+                providers.base_url.as_deref(),
+                Some("http://localhost:8080/v1")
+            );
         }
         assert!(
             Cli::try_parse_from(["jan", "--base-url", "https://gw.example/v1"]).is_err(),

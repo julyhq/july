@@ -119,7 +119,11 @@ pub enum DisplayEntry {
     /// the TUI showed it (see `Transcript::agent_message`). Part of the
     /// conversation, not a note: the main agent's next move may answer it,
     /// so a resume must show it.
-    AgentMessage { from: String, to: String, text: String },
+    AgentMessage {
+        from: String,
+        to: String,
+        text: String,
+    },
     /// A note one subagent's run raised on the main transcript (a notice, a
     /// retry, a compaction), drawn with the agent as its title and `text`
     /// under it, so a resume shows what the child went through.
@@ -686,8 +690,10 @@ mod tests {
         let (_dir, path) = file();
         let big = "x".repeat(200 * 1024);
         let sent: Vec<Value> = vec![
-            serde_json::from_str(r#"{"z":1,"role":"user","a":[{"y":2.5,"b":null}],"content":"hi"}"#)
-                .unwrap(),
+            serde_json::from_str(
+                r#"{"z":1,"role":"user","a":[{"y":2.5,"b":null}],"content":"hi"}"#,
+            )
+            .unwrap(),
             json!({ "role": "tool", "tool_call_id": "c", "content": big }),
         ];
         SessionWriter::open(&path)
@@ -749,7 +755,10 @@ mod tests {
         assert_eq!(loaded.display, sample()[..1].to_vec());
         let text = String::from_utf8(third).unwrap();
         assert!(text.contains("\"type\":\"truncate\""));
-        assert!(text.contains("reasoning_content"), "the hidden span is kept");
+        assert!(
+            text.contains("reasoning_content"),
+            "the hidden span is kept"
+        );
     }
 
     /// `None` keeps the display list a surface without a transcript (headless,
@@ -772,8 +781,16 @@ mod tests {
         writer.sync(&messages()[..1], None).unwrap();
         drop(writer);
         std::fs::remove_file(lock_path(&path)).unwrap();
-        let mut f = std::fs::OpenOptions::new().append(true).open(&path).unwrap();
-        writeln!(f, "{}", json!({ "type": "message", "message": { "role": "user" } })).unwrap();
+        let mut f = std::fs::OpenOptions::new()
+            .append(true)
+            .open(&path)
+            .unwrap();
+        writeln!(
+            f,
+            "{}",
+            json!({ "type": "message", "message": { "role": "user" } })
+        )
+        .unwrap();
         write!(f, "{{\"type\":\"mess").unwrap();
         drop(f);
         let before = std::fs::read(&path).unwrap();
@@ -781,7 +798,11 @@ mod tests {
         let loaded = load(&path).unwrap();
         assert_eq!(loaded.record.messages, messages()[..1].to_vec());
         assert_eq!(loaded.skipped, 2);
-        assert_eq!(std::fs::read(&path).unwrap(), before, "loading never writes");
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            before,
+            "loading never writes"
+        );
         assert!(!lock_path(&path).exists(), "loading takes no lock");
 
         // A writer cuts the dead tail before appending, so its batch parses.
@@ -852,7 +873,10 @@ mod tests {
             ..meta(RunStatus::Finished)
         };
         assert!(writer.sync_meta(&done).unwrap());
-        assert!(!writer.sync_meta(&done).unwrap(), "an unchanged meta writes nothing");
+        assert!(
+            !writer.sync_meta(&done).unwrap(),
+            "an unchanged meta writes nothing"
+        );
         let loaded = load(&path).unwrap();
         assert_eq!(loaded.skipped, 0);
         assert_eq!(loaded.record.meta, Some(done));
@@ -860,8 +884,14 @@ mod tests {
         assert_eq!(loaded.record.display, sample());
         assert_eq!(writer.record(), &loaded.record);
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.starts_with("{\"type\":\"session\",\"version\":1}\n"), "{text}");
-        assert!(text.contains("{\"type\":\"meta\",\"meta\":{\"name\":\"scout\""), "{text}");
+        assert!(
+            text.starts_with("{\"type\":\"session\",\"version\":1}\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("{\"type\":\"meta\",\"meta\":{\"name\":\"scout\""),
+            "{text}"
+        );
     }
 
     /// A main thread's file has no `meta` line, and one written before the line
@@ -880,7 +910,10 @@ mod tests {
         let loaded = load(&path).unwrap();
         assert_eq!(loaded.skipped, 0);
         assert_eq!(loaded.record.meta, None);
-        assert_eq!(loaded.record.messages, vec![json!({ "role": "user", "content": "hi" })]);
+        assert_eq!(
+            loaded.record.messages,
+            vec![json!({ "role": "user", "content": "hi" })]
+        );
     }
 
     /// A meta line no `sync` closed is a torn batch like any other.
@@ -890,7 +923,10 @@ mod tests {
         let mut writer = SessionWriter::open(&path).unwrap();
         writer.sync_meta(&meta(RunStatus::Running)).unwrap();
         drop(writer);
-        let mut f = std::fs::OpenOptions::new().append(true).open(&path).unwrap();
+        let mut f = std::fs::OpenOptions::new()
+            .append(true)
+            .open(&path)
+            .unwrap();
         let line = Line::Meta {
             meta: Cow::Owned(meta(RunStatus::Finished)),
         };

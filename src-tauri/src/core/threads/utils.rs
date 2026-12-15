@@ -48,7 +48,9 @@ pub fn validate_thread_id(thread_id: &str) -> Result<(), String> {
         .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
         || is_windows_device_name(thread_id)
     {
-        return Err(format!("{PERMANENT_PREFIX}Invalid thread id: {thread_id:?}"));
+        return Err(format!(
+            "{PERMANENT_PREFIX}Invalid thread id: {thread_id:?}"
+        ));
     }
     Ok(())
 }

@@ -678,7 +678,10 @@ mod tests {
         with_temp_home(|_| {
             let first = persist("tk-old", roster(&["legacy-preview", "m-b"])).expect("first");
             assert_eq!(first.default_model.as_deref(), Some("legacy-preview"));
-            assert!(!first.replaced_default, "nothing to replace on a fresh sign-in");
+            assert!(
+                !first.replaced_default,
+                "nothing to replace on a fresh sign-in"
+            );
 
             // The upstream retires it; the next sign-in lists a new roster.
             let again = persist("tk-new", roster(&["m-c", "m-d"])).expect("second");
@@ -688,7 +691,9 @@ mod tests {
                 "a stale default must be reported as replaced, not swapped in silence"
             );
             assert_eq!(
-                crate::core::agent::global_config::default_model().unwrap().as_deref(),
+                crate::core::agent::global_config::default_model()
+                    .unwrap()
+                    .as_deref(),
                 Some("m-c"),
                 "the repoint must reach disk"
             );
@@ -708,7 +713,9 @@ mod tests {
             assert_eq!(again.default_model, None);
             assert!(!again.replaced_default);
             assert_eq!(
-                crate::core::agent::global_config::default_model().unwrap().as_deref(),
+                crate::core::agent::global_config::default_model()
+                    .unwrap()
+                    .as_deref(),
                 Some("chosen")
             );
         });
@@ -734,7 +741,9 @@ mod tests {
             assert_eq!(login.default_model, None);
             assert!(!login.replaced_default);
             assert_eq!(
-                crate::core::agent::global_config::default_model().unwrap().as_deref(),
+                crate::core::agent::global_config::default_model()
+                    .unwrap()
+                    .as_deref(),
                 Some("local-model")
             );
         });
@@ -899,9 +908,18 @@ mod tests {
         let session = Some("https://api-stag.tokamak.sh/v1");
         let env = Some("https://api-dev.tokamak.sh");
         let stored = Some("https://api.self-hosted.example/v1/");
-        assert_eq!(resolve_base_url(session, env, stored), "https://api-stag.tokamak.sh/v1");
-        assert_eq!(resolve_base_url(None, env, stored), "https://api-dev.tokamak.sh/v1");
-        assert_eq!(resolve_base_url(None, None, stored), "https://api.self-hosted.example/v1");
+        assert_eq!(
+            resolve_base_url(session, env, stored),
+            "https://api-stag.tokamak.sh/v1"
+        );
+        assert_eq!(
+            resolve_base_url(None, env, stored),
+            "https://api-dev.tokamak.sh/v1"
+        );
+        assert_eq!(
+            resolve_base_url(None, None, stored),
+            "https://api.self-hosted.example/v1"
+        );
         assert_eq!(resolve_base_url(None, None, None), BASE_URL);
     }
 
@@ -1006,7 +1024,11 @@ mod tests {
 
     // ── Account calls under session overrides ───────────────────────────────
 
-    fn session(provider: &str, explicit: bool, base_url: Option<String>) -> super::super::providers::ProviderOverrides {
+    fn session(
+        provider: &str,
+        explicit: bool,
+        base_url: Option<String>,
+    ) -> super::super::providers::ProviderOverrides {
         super::super::providers::ProviderOverrides {
             provider: Some(provider.to_string()),
             api_key: Some(format!("{provider}-session-key")),
@@ -1034,7 +1056,11 @@ mod tests {
             assert_eq!(account_api_key().as_deref(), Some("tk-stored"));
         });
         with_session(
-            session("tokamak", true, Some("https://api-stag.tokamak.sh/v1".into())),
+            session(
+                "tokamak",
+                true,
+                Some("https://api-stag.tokamak.sh/v1".into()),
+            ),
             |_| {
                 stored();
                 assert_eq!(account_api_key().as_deref(), Some("tokamak-session-key"));
@@ -1053,7 +1079,9 @@ mod tests {
             let addr = listener.local_addr().unwrap();
             let (tx, rx) = std::sync::mpsc::channel();
             std::thread::spawn(move || {
-                let Ok((mut stream, _)) = listener.accept() else { return };
+                let Ok((mut stream, _)) = listener.accept() else {
+                    return;
+                };
                 let mut buf = [0u8; 8192];
                 let n = std::io::Read::read(&mut stream, &mut buf).unwrap_or(0);
                 let _ = tx.send(String::from_utf8_lossy(&buf[..n]).to_ascii_lowercase());
@@ -1091,19 +1119,25 @@ mod tests {
             .unwrap();
             fetch();
             let request = seen.recv().unwrap();
-            assert!(request.contains("authorization: bearer tk-stored\r\n"), "{request}");
+            assert!(
+                request.contains("authorization: bearer tk-stored\r\n"),
+                "{request}"
+            );
             assert!(!request.contains("openrouter-session-key"), "{request}");
         });
 
         let (addr, seen) = stub();
-        with_session(session("tokamak", true, Some(format!("http://{addr}/v1"))), |_| {
-            fetch();
-            let request = seen.recv().unwrap();
-            assert!(
-                request.contains("authorization: bearer tokamak-session-key\r\n"),
-                "{request}"
-            );
-        });
+        with_session(
+            session("tokamak", true, Some(format!("http://{addr}/v1"))),
+            |_| {
+                fetch();
+                let request = seen.recv().unwrap();
+                assert!(
+                    request.contains("authorization: bearer tokamak-session-key\r\n"),
+                    "{request}"
+                );
+            },
+        );
     }
 
     /// While the session provides Tokamak, the stored entry describes some
@@ -1114,9 +1148,14 @@ mod tests {
         use super::super::session_provider::with_session;
         let soon = unix_now() + 2 * 24 * 60 * 60;
         with_session(
-            session("tokamak", true, Some("https://api-stag.tokamak.sh/v1".into())),
+            session(
+                "tokamak",
+                true,
+                Some("https://api-stag.tokamak.sh/v1".into()),
+            ),
             |_| {
-                persist_minted(&minted(Some("k-native"), Some(soon)), roster(&[])).expect("persist");
+                persist_minted(&minted(Some("k-native"), Some(soon)), roster(&[]))
+                    .expect("persist");
                 let status = auth_status();
                 assert!(status.signed_in);
                 assert_eq!(status.source, "session");
