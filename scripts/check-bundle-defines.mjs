@@ -6,20 +6,26 @@
 // "Can't find variable: SETTINGS" when the app loads it. This reads each
 // rolldown config, refuses a top-level `define`, and checks that none of the
 // defined names is left in the built output.
-import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const root = resolve(dirname(new URL(import.meta.url).pathname), '..')
-const configs = execFileSync('git', ['ls-files', '*rolldown.config.mjs'], {
-  cwd: root,
-  encoding: 'utf8',
+// No git here: the Windows build runs this from a shell without git on PATH.
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const CONFIG = 'rolldown.config.mjs'
+const packageDirs = ['core', 'extensions', 'extensions-samples'].flatMap((top) => {
+  if (top === 'core') return ['core']
+  const base = join(root, top)
+  if (!existsSync(base)) return []
+  return readdirSync(base, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => join(top, d.name))
 })
-  .split('\n')
-  .filter(Boolean)
+const configs = packageDirs
+  .map((dir) => join(dir, CONFIG))
+  .filter((rel) => existsSync(join(root, rel)))
 
-const problems = []
+const problems = configs.length ? [] : [`no ${CONFIG} found under ${root}`]
 let checked = 0
 for (const rel of configs) {
   const dir = dirname(join(root, rel))
