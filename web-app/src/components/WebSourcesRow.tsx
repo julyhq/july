@@ -1,9 +1,8 @@
 import { memo, useMemo, useState } from 'react'
 import { useTranslation } from '@/i18n/react-i18next-compat'
-import { ChevronRightIcon } from 'lucide-react'
+import { ChevronRightIcon, GlobeIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Citations, type WebCitation } from '@/components/Citations'
-import { faviconForUrl } from '@/lib/webUrl'
 import { useRemoteImagesAllowed } from '@/lib/extensions/remoteImages'
 
 export const WebSourcesRow = memo(
@@ -37,14 +36,22 @@ export const WebSourcesRow = memo(
         >
           {remoteImages && (
             <span className="flex -space-x-1.5">
-              {preview.map((c) => (
-                <img
-                  key={c.url}
-                  src={c.favicon || faviconForUrl(c.url)}
-                  alt=""
-                  className="size-4 rounded-full border border-border/60 bg-white object-contain"
-                />
-              ))}
+              {preview.map((c) =>
+                c.favicon ? (
+                  <img
+                    key={c.url}
+                    src={c.favicon}
+                    alt=""
+                    className="size-4 rounded-full border border-border/60 bg-white object-contain"
+                  />
+                ) : (
+                  <GlobeIcon
+                    key={c.url}
+                    aria-hidden
+                    className="size-4 rounded-full border border-border/60 bg-background text-muted-foreground"
+                  />
+                )
+              )}
             </span>
           )}
           <span className="font-medium">

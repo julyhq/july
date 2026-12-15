@@ -20,7 +20,6 @@ import {
   useWebSearchConfig,
   WEB_SEARCH_PROVIDERS,
   getProviderMeta,
-  providerFavicon,
 } from '@/hooks/useWebSearchConfig'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -28,12 +27,15 @@ export const Route = createFileRoute(route.settings.web_search as any)({
   component: WebSearchContent,
 })
 
-const ProviderFavicon = ({ src }: { src: string }) => (
-  <img
-    src={src}
-    alt=""
-    className="size-4 shrink-0 rounded-full border border-border/50 bg-white object-contain"
-  />
+// A local initial rather than the provider's favicon, which would be fetched
+// from a favicon service every time this page opens.
+const ProviderFavicon = ({ label }: { label: string }) => (
+  <span
+    aria-hidden
+    className="flex size-4 shrink-0 items-center justify-center rounded-full border border-border/50 bg-secondary text-[9px] font-medium uppercase text-muted-foreground"
+  >
+    {label.charAt(0)}
+  </span>
 )
 
 function WebSearchContent() {
@@ -95,7 +97,7 @@ function WebSearchContent() {
                         size="sm"
                         className="justify-between gap-2"
                       >
-                        <ProviderFavicon src={providerFavicon(provider)} />
+                        <ProviderFavicon label={provider.label} />
                         <span className="truncate">{provider.label}</span>
                         <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground ml-2" />
                       </Button>
@@ -110,7 +112,7 @@ function WebSearchContent() {
                           )}
                           onClick={() => setSearchProvider(p.id)}
                         >
-                          <ProviderFavicon src={providerFavicon(p)} />
+                          <ProviderFavicon label={p.label} />
                           <span className="truncate">{p.label}</span>
                         </DropdownMenuItem>
                       ))}
