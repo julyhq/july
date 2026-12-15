@@ -25,7 +25,7 @@
   "recents": "Gần đây",
   "hub": "Hub",
   "helpSupport": "Trợ giúp & Hỗ trợ",
-  "helpUsImproveJan": "Giúp chúng tôi cải thiện Jan",
+  "helpUsImproveJan": "Giúp chúng tôi cải thiện July",
   "unstarAll": "Bỏ gắn dấu sao tất cả",
   "unstar": "Bỏ gắn dấu sao",
   "deleteAll": "Xóa tất cả",
@@ -104,7 +104,7 @@
   "generateAiResponse": "Tạo phản hồi AI",
   "customAvatar": "Ảnh đại diện tùy chỉnh",
   "editAssistant": "Chỉnh sửa Trợ lý",
-  "jan": "Jan",
+  "jan": "July",
   "metadata": "Siêu dữ liệu",
   "regenerate": "Tái tạo",
   "threadImage": "Hình ảnh chủ đề",
@@ -417,7 +417,7 @@
   },
   "artifactsEmpty": "Chưa có gì được tạo. Các tệp được tạo trong cuộc trò chuyện sẽ xuất hiện ở đây.",
   "workspace": {
-    "chatFootnote": "Jan đọc thư mục này tự do và hỏi bạn trước mỗi lần chỉnh sửa hoặc chạy lệnh trong đó.",
+    "chatFootnote": "July đọc thư mục này tự do và hỏi bạn trước mỗi lần chỉnh sửa hoặc chạy lệnh trong đó.",
     "saveFailed": "Không thể lưu thư mục cho cuộc trò chuyện này"
   },
   "budget": {
@@ -437,12 +437,12 @@
   "coworkSessionUnavailable": "Cuộc trò chuyện này chưa có gì để hiển thị.",
   "coworkSync": {
     "journalUnreadableTitle": "Một số cuộc trò chuyện Cowork đã nhập đang bị ẩn",
-    "journalUnreadableDescription": "Jan không đọc được bản ghi xóa của mình. Vì vậy, các cuộc trò chuyện được nhập từ phiên bản cũ sẽ tạm bị ẩn để tránh khôi phục nhầm những cuộc bạn đã xóa, và tạm thời không thể xóa cuộc trò chuyện Cowork nào. Dữ liệu của bạn vẫn còn nguyên. Để khắc phục: trước tiên hãy thoát Jan hoàn toàn, vì khi đang chạy, Jan sẽ ghi lại settings.json từ bộ nhớ và làm mất thay đổi của bạn. Sau đó sửa hoặc xóa mục 'cowork_deleted_ids' trong settings.json. Nếu xóa mục này, mọi cuộc trò chuyện đã nhập sẽ được khôi phục, kể cả những cuộc bạn đã xóa trước đó.",
+    "journalUnreadableDescription": "July không đọc được bản ghi xóa của mình. Vì vậy, các cuộc trò chuyện được nhập từ phiên bản cũ sẽ tạm bị ẩn để tránh khôi phục nhầm những cuộc bạn đã xóa, và tạm thời không thể xóa cuộc trò chuyện Cowork nào. Dữ liệu của bạn vẫn còn nguyên. Để khắc phục: trước tiên hãy thoát July hoàn toàn, vì khi đang chạy, July sẽ ghi lại settings.json từ bộ nhớ và làm mất thay đổi của bạn. Sau đó sửa hoặc xóa mục 'cowork_deleted_ids' trong settings.json. Nếu xóa mục này, mọi cuộc trò chuyện đã nhập sẽ được khôi phục, kể cả những cuộc bạn đã xóa trước đó.",
     "missingThreadTitle": "Không thể lưu một cuộc trò chuyện Cowork",
     "missingThreadDescription": "Dữ liệu đã lưu của cuộc trò chuyện này bị thiếu, nên các thay đổi sẽ không được lưu nữa. Bạn vẫn có thể đọc, xuất hoặc xóa nó.",
     "writeRefusedTitle": "Không thể lưu một cuộc trò chuyện Cowork",
-    "writeRefusedDescription": "Jan không thể lưu cuộc trò chuyện này với id hiện tại, nên các thay đổi sẽ không được lưu. Bạn vẫn có thể đọc, xuất hoặc xóa nó.",
-    "closeFailedTitle": "Jan chưa lưu được hết nên vẫn mở",
+    "writeRefusedDescription": "July không thể lưu cuộc trò chuyện này với id hiện tại, nên các thay đổi sẽ không được lưu. Bạn vẫn có thể đọc, xuất hoặc xóa nó.",
+    "closeFailedTitle": "July chưa lưu được hết nên vẫn mở",
     "closeFailedDescription": "Các thay đổi mới nhất của bạn vẫn nằm trong bộ nhớ. Hãy đóng cửa sổ lần nữa để thử lưu lại.",
     "closeForceDescription": "Vẫn chưa lưu được. Bạn có thể đóng mà không lưu, nhưng sẽ mất những thay đổi chưa được ghi.",
     "closeAnyway": "Đóng không lưu",
@@ -451,12 +451,12 @@
   },
   "messageWrites": {
     "failedTitle": "Không thể lưu một số tin nhắn",
-    "failedDescription": "Jan vẫn đang thử lại. Cho đến khi thành công, các tin nhắn gần đây chỉ có trong cửa sổ này.",
+    "failedDescription": "July vẫn đang thử lại. Cho đến khi thành công, các tin nhắn gần đây chỉ có trong cửa sổ này.",
     "retry": "Thử lại ngay"
   },
   "threadRoute": {
     "notReadyTitle": "Cuộc trò chuyện này chưa sẵn sàng",
-    "notReadyDescription": "Jan chưa xác định được đây là cuộc trò chuyện thường hay tác vụ Cowork. Hãy thử lại. Nếu vẫn gặp lỗi, hãy khởi động lại ứng dụng.",
+    "notReadyDescription": "July chưa xác định được đây là cuộc trò chuyện thường hay tác vụ Cowork. Hãy thử lại. Nếu vẫn gặp lỗi, hãy khởi động lại ứng dụng.",
     "retry": "Thử lại"
   },
   "composer": {
@@ -522,7 +522,7 @@
     "backgroundTasks": "Tác vụ nền",
     "monitorCount_one": "{{count}} trình theo dõi",
     "monitorCount_other": "{{count}} trình theo dõi",
-    "noProgress": "Các bước sẽ hiện ra khi Jan làm việc.",
+    "noProgress": "Các bước sẽ hiện ra khi July làm việc.",
     "noFiles": "Tệp sẽ hiển thị ở đây."
   },
   "artifactsLibraryDescription": "Tất cả tệp được tạo trong các cuộc trò chuyện của bạn, gom về một chỗ.",
@@ -533,7 +533,7 @@
   "coworkNotice": {
     "not-imported": {
       "title": "Không thể nhập tác vụ này",
-      "body": "Jan không chuyển được tác vụ này từ phiên bản trước và đã dừng thử. Không có gì bị mất: bản gốc vẫn được giữ nguyên. Bạn có thể thử lại hoặc xuất nó ra tệp."
+      "body": "July không chuyển được tác vụ này từ phiên bản trước và đã dừng thử. Không có gì bị mất: bản gốc vẫn được giữ nguyên. Bạn có thể thử lại hoặc xuất nó ra tệp."
     },
     "id-collision": {
       "title": "Không thể nhập tác vụ này",
@@ -545,7 +545,7 @@
     },
     "unreadable-sidecar": {
       "title": "Không thể đọc lịch sử của tác vụ này",
-      "body": "Lịch sử đã lưu của tác vụ này bị hỏng hoặc thuộc phiên bản Jan mới hơn, nên nó được hiển thị ở chế độ chỉ đọc và sẽ không bao giờ bị ghi đè."
+      "body": "Lịch sử đã lưu của tác vụ này bị hỏng hoặc thuộc phiên bản July mới hơn, nên nó được hiển thị ở chế độ chỉ đọc và sẽ không bao giờ bị ghi đè."
     },
     "missing-thread": {
       "title": "Tác vụ này đã bị xóa khỏi bộ nhớ lưu trữ",
@@ -562,8 +562,8 @@
     "revealFailed": "Không thể mở thư mục",
     "leftOut": {
       "title": "Một số tệp chưa được sao chép",
-      "body_one": "{{count}} mục trong thư mục cũ của tác vụ này (một liên kết, hoặc một tệp Jan không được phép đọc) chưa được sao chép. Thư mục gốc vẫn được giữ nguyên.",
-      "body_other": "{{count}} mục trong thư mục cũ của tác vụ này (liên kết, hoặc tệp Jan không được phép đọc) chưa được sao chép. Thư mục gốc vẫn được giữ nguyên.",
+      "body_one": "{{count}} mục trong thư mục cũ của tác vụ này (một liên kết, hoặc một tệp July không được phép đọc) chưa được sao chép. Thư mục gốc vẫn được giữ nguyên.",
+      "body_other": "{{count}} mục trong thư mục cũ của tác vụ này (liên kết, hoặc tệp July không được phép đọc) chưa được sao chép. Thư mục gốc vẫn được giữ nguyên.",
       "show": "Hiện thư mục gốc"
     }
   },
@@ -571,8 +571,8 @@
   "continueAsTask": {
     "action": "Tiếp tục dưới dạng tác vụ",
     "title": "Tiếp tục cuộc trò chuyện này dưới dạng tác vụ?",
-    "description": "Jan giữ cuộc trò chuyện này và tiếp tục nó dưới dạng tác vụ Cowork. Tác vụ có thể dùng công cụ, ghi tệp và chạy lệnh trong không gian làm việc riêng mà không hỏi ở mỗi bước. Không thể chuyển lại thành cuộc trò chuyện.",
-    "descriptionFolder": "Jan giữ cuộc trò chuyện này và tiếp tục nó dưới dạng tác vụ Cowork. Tác vụ có thể sửa tệp và chạy lệnh trong {{folder}} mà không hỏi ở mỗi thay đổi. Không thể chuyển lại thành cuộc trò chuyện.",
+    "description": "July giữ cuộc trò chuyện này và tiếp tục nó dưới dạng tác vụ Cowork. Tác vụ có thể dùng công cụ, ghi tệp và chạy lệnh trong không gian làm việc riêng mà không hỏi ở mỗi bước. Không thể chuyển lại thành cuộc trò chuyện.",
+    "descriptionFolder": "July giữ cuộc trò chuyện này và tiếp tục nó dưới dạng tác vụ Cowork. Tác vụ có thể sửa tệp và chạy lệnh trong {{folder}} mà không hỏi ở mỗi thay đổi. Không thể chuyển lại thành cuộc trò chuyện.",
     "confirm": "Tiếp tục dưới dạng tác vụ"
   }
 }

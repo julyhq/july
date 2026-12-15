@@ -17,7 +17,7 @@ use tauri_plugin_agent_tools::memory;
 /// Default persona used only when no assistant instructions are supplied, so a
 /// bare project run still opens with a role statement instead of "# Working
 /// Directory". An assistant's own instructions replace this entirely.
-const DEFAULT_IDENTITY: &str = "You're currently running on Jan agent harness";
+const DEFAULT_IDENTITY: &str = "You're currently running on July agent harness";
 
 /// Always-on behavioral guidelines. Kept short and model-facing.
 const GUIDELINES: &str =
@@ -1009,7 +1009,7 @@ mod tests {
     fn default_identity_and_guidelines_present_without_base() {
         let root = scratch_project("identity");
         let out = default_prompt(None, &root, None, false).expect("prompt");
-        assert!(out.starts_with("You're currently running on Jan agent harness"));
+        assert!(out.starts_with("You're currently running on July agent harness"));
         assert!(out.contains("# Guidelines"));
         assert!(out.contains("Be concise"));
         assert!(out.contains("Reach for `todo` only when work genuinely needs tracking"));
@@ -1545,7 +1545,7 @@ mod tests {
         // order it declares them.
         let mut cursor = 0;
         for marker in [
-            "You're currently running on Jan agent harness",
+            "You're currently running on July agent harness",
             "# Guidelines",
             "# Working Directory",
             "# Runtime Environment",

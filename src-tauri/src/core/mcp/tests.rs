@@ -1073,7 +1073,7 @@ async fn initialize_identifies_the_client_as_jan() {
     client.cancel().await.expect("client closes");
 
     let seen = server_task.await.expect("server task");
-    assert_eq!(seen.name, "Jan");
+    assert_eq!(seen.name, "July");
     assert_eq!(seen.version, env!("CARGO_PKG_VERSION"));
 }
 

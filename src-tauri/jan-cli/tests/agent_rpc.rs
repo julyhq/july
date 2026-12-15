@@ -1549,7 +1549,7 @@ fn a_host_system_prompt_is_sent_verbatim_and_kept() {
         assert_eq!(systems.len(), 1, "{body}");
         assert_eq!(system_text(body).as_deref(), Some(prompt), "{body}");
         let wire = body.to_string();
-        for jan_text in ["Jan agent harness", "Today's date is", "# Working Directory"] {
+        for jan_text in ["July agent harness", "Today's date is", "# Working Directory"] {
             assert!(!wire.contains(jan_text), "{jan_text:?} leaked into {body}");
         }
     }

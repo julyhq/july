@@ -92,10 +92,12 @@ fn run(repo: &Path, index: Option<&Path>, args: &[&str]) -> Result<String, Strin
 fn repo_command(repo: &Path, args: &[&str]) -> Result<Command, String> {
     let mut cmd = git_command()?;
     cmd.arg("-C").arg(repo).args(args);
-    cmd.env("GIT_AUTHOR_NAME", "Jan Agent")
-        .env("GIT_AUTHOR_EMAIL", "agent@jan.ai")
-        .env("GIT_COMMITTER_NAME", "Jan Agent")
-        .env("GIT_COMMITTER_EMAIL", "agent@jan.ai");
+    // `.invalid` is reserved (RFC 2606), so the address can never belong to
+    // anyone; Jan used agent@jan.ai, a real domain.
+    cmd.env("GIT_AUTHOR_NAME", "July Agent")
+        .env("GIT_AUTHOR_EMAIL", "agent@july.invalid")
+        .env("GIT_COMMITTER_NAME", "July Agent")
+        .env("GIT_COMMITTER_EMAIL", "agent@july.invalid");
     Ok(cmd)
 }
 

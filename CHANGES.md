@@ -21,3 +21,4 @@ This file summarises the changes. The git history is the complete record.
 - The About screen says July is a community fork of Jan and keeps the Menlo Research notice, and its links point to this repository.
 - The Flatpak manifest uses the ID `io.github.julyhq.July`.
 - The updater uses July's own signing key and checks this repository's releases only.
+- The interface, its translations, the default assistant, the agent's identity and git author, the name July gives MCP servers and the local API server's description say July instead of Jan. Model names such as Jan V3.5 and links to Jan's documentation are unchanged.

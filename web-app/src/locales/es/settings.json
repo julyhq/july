@@ -1,7 +1,7 @@
 {
   "autoDownload": "Descargar actualizaciones automáticamente",
   "checkForUpdates": "Buscar actualizaciones",
-  "checkForUpdatesDesc": "Verifica si hay una versión más reciente de Jan disponible.",
+  "checkForUpdatesDesc": "Verifica si hay una versión más reciente de July disponible.",
   "checkingForUpdates": "Buscando actualizaciones...",
   "noUpdateAvailable": "Estás usando la última versión",
   "devVersion": "Versión de desarrollo detectada",
@@ -22,7 +22,7 @@
   "reset": "Restablecer",
   "resources": "Recursos",
   "documentation": "Documentación",
-  "documentationDesc": "Aprende a usar Jan y explora sus funciones.",
+  "documentationDesc": "Jan's documentation. July is a fork of Jan, so most of it applies.",
   "viewDocs": "Ver documentación",
   "releaseNotes": "Notas de la versión",
   "releaseNotesDesc": "Mira las novedades en la última versión de Jan.",
@@ -37,7 +37,7 @@
   "reportAnIssueDesc": "¿Encontraste un error? Ayúdanos reportando un problema en GitHub.",
   "reportIssue": "Reportar problema",
   "credits": "Créditos",
-  "creditsDesc1": "👋 Jan está hecho con ❤️ por el equipo de Menlo Research.",
+  "creditsDesc1": "July is a community fork of Jan, maintained by its contributors. This product includes software developed by Menlo Research (https://menlo.ai).",
   "creditsDesc2": "Un agradecimiento especial a nuestras dependencias de código abierto, especialmente llama.cpp y Tauri, y a nuestra increíble comunidad de IA.",
   "appVersion": "Versión de la aplicación",
   "dataFolder": {
@@ -163,7 +163,7 @@
   },
   "cowork": {
     "title": "Agent",
-    "description": "Lo que Jan puede hacer en tu equipo: su shell aislado, además de los recuerdos y las habilidades que se guardan de forma permanente en tu carpeta de datos de Jan.",
+    "description": "Lo que July puede hacer en tu equipo: su shell aislado, además de los recuerdos y las habilidades que se guardan de forma permanente en tu carpeta de datos de Jan.",
     "networkDesc": "Permite que los comandos del shell accedan a la red, por ejemplo para instalar paquetes u obtener un repositorio. Activado de forma predeterminada. El entorno aislado sigue limitando qué archivos pueden tocar los comandos."
   },
   "localApiServer": {
@@ -207,9 +207,9 @@
   "privacy": {
     "analytics": "Analíticas",
     "helpUsImprove": "Ayúdanos a mejorar",
-    "helpUsImproveDesc": "Para ayudarnos a mejorar Jan, puedes compartir datos anónimos como el uso de funciones y la cantidad de usuarios. Nunca recopilamos tus chats ni información personal.",
+    "helpUsImproveDesc": "Para ayudarnos a mejorar July, puedes compartir datos anónimos como el uso de funciones y la cantidad de usuarios. Nunca recopilamos tus chats ni información personal.",
     "privacyPolicy": "Tienes control total sobre tus datos. Obtén más información en nuestra Política de privacidad.",
-    "analyticsDesc": "Para mejorar Jan, necesitamos entender cómo se usa, pero solo con tu ayuda. Puedes cambiar esta configuración en cualquier momento.",
+    "analyticsDesc": "Para mejorar July, necesitamos entender cómo se usa, pero solo con tu ayuda. Puedes cambiar esta configuración en cualquier momento.",
     "privacyPromises": "Tu elección aquí no cambiará nuestras promesas de privacidad fundamentales:",
     "promise1": "Tus conversaciones son privadas y permanecen en tu dispositivo",
     "promise2": "Nunca recopilamos tu información personal ni el contenido de tus chats",
@@ -230,7 +230,7 @@
     "updateError": "Error al buscar actualizaciones",
     "appVersion": "Versión de la aplicación",
     "checkForUpdates": "Buscar actualizaciones",
-    "checkForUpdatesDesc": "Verifica si hay una versión más reciente de Jan disponible.",
+    "checkForUpdatesDesc": "Verifica si hay una versión más reciente de July disponible.",
     "checkingForUpdates": "Buscando actualizaciones...",
     "copied": "Copiado",
     "copyPath": "Copiar ruta",
@@ -249,7 +249,7 @@
     "huggingfaceTokenDesc": "Tu token de API de HuggingFace para acceder a modelos.",
     "resources": "Recursos",
     "documentation": "Documentación",
-    "documentationDesc": "Aprende a usar Jan y explora sus funciones.",
+    "documentationDesc": "Jan's documentation. July is a fork of Jan, so most of it applies.",
     "viewDocs": "Ver documentación",
     "releaseNotes": "Notas de la versión",
     "releaseNotesDesc": "Mira las novedades en la última versión de Jan.",
@@ -264,7 +264,7 @@
     "reportAnIssueDesc": "¿Encontraste un error? Ayúdanos reportando un problema en GitHub.",
     "reportIssue": "Reportar problema",
     "credits": "Créditos",
-    "creditsDesc1": "👋 Jan está hecho con ❤️ por el equipo de Menlo Research.",
+    "creditsDesc1": "July is a community fork of Jan, maintained by its contributors. This product includes software developed by Menlo Research (https://menlo.ai).",
     "creditsDesc2": "Un agradecimiento especial a nuestras dependencias de código abierto, especialmente llama.cpp y Tauri, y a nuestra increíble comunidad de IA."
   },
   "extensions": {
@@ -389,7 +389,7 @@
     },
     "telegramWizard": {
       "title": "Conectar Telegram",
-      "description": "Configura Telegram para chatear con Jan de forma remota",
+      "description": "Configura Telegram para chatear con July de forma remota",
       "step1": {
         "title": "Crear un bot",
         "instruction1": "Abre Telegram y busca @BotFather",
@@ -434,7 +434,7 @@
       "step5": {
         "title": "¡Conectado!",
         "success": "¡Telegram está conectado!",
-        "instruction": "Ahora puedes chatear con Jan enviando mensajes a tu bot.",
+        "instruction": "Ahora puedes chatear con July enviando mensajes a tu bot.",
         "botUsername": "Tu bot: @{{username}}",
         "pairedUsers": "{{count}} dispositivo(s) vinculado(s)"
       },
@@ -464,7 +464,7 @@
       "howItWorks": "Cómo funciona",
       "whatsappStep1": "Haz clic en 'Iniciar configuración' - configuraremos todo automáticamente",
       "whatsappStep2": "Escanea el código QR con tu aplicación de WhatsApp",
-      "whatsappStep3": "¡Empieza a chatear con Jan desde tu teléfono!",
+      "whatsappStep3": "¡Empieza a chatear con July desde tu teléfono!",
       "settingUp": "Configurando...",
       "settingUpDescription": "Configurando OpenClaw y preparando la conexión de WhatsApp. Esto puede tardar un momento...",
       "checkingOpenClaw": "Verificando la instalación de OpenClaw",
@@ -477,7 +477,7 @@
       "verifyingConnection": "Verificando conexión",
       "pleaseWait": "Por favor espera mientras verificamos tu conexión",
       "whatsappConnected": "¡WhatsApp conectado!",
-      "whatsappConnectedDescription": "Tu WhatsApp está ahora conectado. Puedes chatear con Jan enviando mensajes.",
+      "whatsappConnectedDescription": "Tu WhatsApp está ahora conectado. Puedes chatear con July enviando mensajes.",
       "connectionFailed": "Error de conexión",
       "unknownError": "Ocurrió un error desconocido",
       "back": "Atrás",

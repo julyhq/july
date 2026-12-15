@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::core::state::ProviderConfig;
 
-const GLOBAL_CONFIG_TEMPLATE: &str = r#"# Jan Agent global provider config.
+const GLOBAL_CONFIG_TEMPLATE: &str = r#"# July Agent global provider config.
 # Applies to every project unless overridden by that project's
 # agent.toml [provider] section (~/.jan/projects/<project>/agent.toml).
 #
@@ -1529,7 +1529,7 @@ mod tests {
 
             set_global_key("stream_reasoning", Some(toml_edit::value(false))).expect("set");
             let raw = std::fs::read_to_string(&path).unwrap();
-            assert!(raw.contains("Jan Agent global provider config"), "{raw}");
+            assert!(raw.contains("July Agent global provider config"), "{raw}");
             assert!(!stream_reasoning_enabled());
         });
     }

@@ -192,7 +192,7 @@ fn worker_error_string(err: worker::WorkerError) -> String {
         worker::WorkerError::WrongArchitecture(detail) => {
             let structured = LlamacppError::new(
                 ErrorCode::UnsupportedCpu,
-                "The llama.cpp engine in this Jan build does not support this computer's \
+                "The llama.cpp engine in this July build does not support this computer's \
                  processor."
                     .into(),
                 Some(detail),

@@ -22,7 +22,7 @@
   "reset": "Ripristina",
   "resources": "Risorse",
   "documentation": "Documentazione",
-  "documentationDesc": "Scopri come usare Jan ed esplora le sue funzionalità.",
+  "documentationDesc": "Jan's documentation. July is a fork of Jan, so most of it applies.",
   "viewDocs": "Vedi documentazione",
   "releaseNotes": "Note di rilascio",
   "releaseNotesDesc": "Scopri le novità dell'ultima versione di Jan.",
@@ -37,7 +37,7 @@
   "reportAnIssueDesc": "Hai trovato un bug? Aiutaci aprendo una segnalazione su GitHub.",
   "reportIssue": "Segnala problema",
   "credits": "Crediti",
-  "creditsDesc1": "👋 Jan è sviluppato con ❤️ dal team di Menlo Research.",
+  "creditsDesc1": "July is a community fork of Jan, maintained by its contributors. This product includes software developed by Menlo Research (https://menlo.ai).",
   "creditsDesc2": "Un ringraziamento speciale alle nostre dipendenze open-source — in particolare llama.cpp e Tauri — e alla nostra straordinaria community IA.",
   "appVersion": "Versione app",
   "dataFolder": {
@@ -169,7 +169,7 @@
   },
   "cowork": {
     "title": "Agent",
-    "description": "Cosa può fare Jan sul tuo computer: la sua shell isolata, più i ricordi e le competenze conservati in modo permanente nella cartella dati di Jan.",
+    "description": "Cosa può fare July sul tuo computer: la sua shell isolata, più i ricordi e le competenze conservati in modo permanente nella cartella dati di Jan.",
     "networkDesc": "Consente ai comandi della shell di accedere alla rete, ad esempio per installare pacchetti o scaricare un repository. Attivo per impostazione predefinita. La sandbox continua a limitare i file a cui i comandi possono accedere."
   },
   "localApiServer": {
@@ -213,9 +213,9 @@
   "privacy": {
     "analytics": "Analisi dati",
     "helpUsImprove": "Aiutaci a migliorare",
-    "helpUsImproveDesc": "Per aiutarci a migliorare Jan, puoi condividere dati anonimi come l'utilizzo delle funzionalità e il conteggio degli utenti. Non raccogliamo mai le tue chat o informazioni personali.",
+    "helpUsImproveDesc": "Per aiutarci a migliorare July, puoi condividere dati anonimi come l'utilizzo delle funzionalità e il conteggio degli utenti. Non raccogliamo mai le tue chat o informazioni personali.",
     "privacyPolicy": "Hai il pieno controllo sui tuoi dati. Scopri di più nella nostra Informativa sulla privacy.",
-    "analyticsDesc": "Per migliorare Jan, abbiamo bisogno di capire come viene utilizzato, ma solo con il tuo aiuto. Puoi modificare questa impostazione in qualsiasi momento.",
+    "analyticsDesc": "Per migliorare July, abbiamo bisogno di capire come viene utilizzato, ma solo con il tuo aiuto. Puoi modificare questa impostazione in qualsiasi momento.",
     "privacyPromises": "La tua scelta non cambierà le nostre promesse fondamentali sulla privacy:",
     "promise1": "Le tue conversazioni rimangono private e sul tuo dispositivo",
     "promise2": "Non raccogliamo mai le tue informazioni personali o il contenuto delle chat",
@@ -255,7 +255,7 @@
     "huggingfaceTokenDesc": "Il tuo token API di HuggingFace per accedere ai modelli.",
     "resources": "Risorse",
     "documentation": "Documentazione",
-    "documentationDesc": "Scopri come usare Jan ed esplora le sue funzionalità.",
+    "documentationDesc": "Jan's documentation. July is a fork of Jan, so most of it applies.",
     "viewDocs": "Vedi documentazione",
     "releaseNotes": "Note di rilascio",
     "releaseNotesDesc": "Scopri le novità dell'ultima versione di Jan.",
@@ -270,7 +270,7 @@
     "reportAnIssueDesc": "Hai trovato un bug? Aiutaci aprendo una segnalazione su GitHub.",
     "reportIssue": "Segnala problema",
     "credits": "Crediti",
-    "creditsDesc1": "👋 Jan è sviluppato con ❤️ dal team di Menlo Research.",
+    "creditsDesc1": "July is a community fork of Jan, maintained by its contributors. This product includes software developed by Menlo Research (https://menlo.ai).",
     "creditsDesc2": "Un ringraziamento speciale alle nostre dipendenze open-source — in particolare llama.cpp e Tauri — e alla nostra straordinaria community IA."
   },
   "extensions": {

@@ -1,8 +1,8 @@
 {
-  "welcome": "Benvingut/da a Jan",
-  "description": "Per començar, engega ràpidament amb el model de Jan o configura el teu proveïdor local o remot.",
+  "welcome": "Benvingut/da a July",
+  "description": "Per començar, engega ràpidament amb el model de July o configura el teu proveïdor local o remot.",
   "descriptionWeb": "Per començar necessites connectar-te a un model al núvol amb una clau API.",
-  "quickStart": "Inici ràpid amb el model de Jan",
+  "quickStart": "Inici ràpid amb el model de July",
   "quickStartDescription": "Sense configuració",
   "quickStartFailed": "Alguna cosa ha fallat. Torna-ho a provar.",
   "downloading": "S’està descarregant el model de Jan...",

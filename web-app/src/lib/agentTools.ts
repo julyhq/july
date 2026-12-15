@@ -290,7 +290,7 @@ export async function executeAgentTool(
 ): Promise<AgentToolResult> {
   try {
     const dataFolder = await getServiceHub().app().getJanDataFolder()
-    if (!dataFolder) return { error: 'Jan data folder is unavailable' }
+    if (!dataFolder) return { error: 'July data folder is unavailable' }
     const args =
       input && typeof input === 'object'
         ? (input as Record<string, unknown>)
@@ -345,7 +345,7 @@ export async function startAgentMonitor(
 ): Promise<{ output: string; isError?: boolean }> {
   try {
     const dataFolder = await getServiceHub().app().getJanDataFolder()
-    if (!dataFolder) return { output: 'ERROR: Jan data folder is unavailable', isError: true }
+    if (!dataFolder) return { output: 'ERROR: July data folder is unavailable', isError: true }
     const input =
       args && typeof args === 'object' ? (args as Record<string, unknown>) : {}
     const output = await startMonitor(dataFolder, sessionId, input, onUpdate, {
@@ -541,7 +541,7 @@ export async function copySessionWorkspaceToThread(
   const dataFolder = await getServiceHub()
     .core()
     .invoke<string>('get_jan_data_folder_path')
-  if (!dataFolder) throw new Error('the Jan data folder is not known yet')
+  if (!dataFolder) throw new Error('the July data folder is not known yet')
   return await sessionWorkspaceCopyToThread(dataFolder, sessionId)
 }
 

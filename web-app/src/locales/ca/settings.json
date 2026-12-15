@@ -22,7 +22,7 @@
   "reset": "Restableix",
   "resources": "Recursos",
   "documentation": "Documentació",
-  "documentationDesc": "Aprèn a utilitzar Jan i explora’n les funcions.",
+  "documentationDesc": "Jan's documentation. July is a fork of Jan, so most of it applies.",
   "viewDocs": "Obre la documentació",
   "releaseNotes": "Notes de llançament",
   "releaseNotesDesc": "Consulta les novetats de l’última versió de Jan.",
@@ -37,7 +37,7 @@
   "reportAnIssueDesc": "Has trobat un error? Ajuda’ns enviant una incidència a GitHub.",
   "reportIssue": "Informa del problema",
   "credits": "Crèdits",
-  "creditsDesc1": "👋 Jan el construeix amb ❤️ l’equip de Menlo Research.",
+  "creditsDesc1": "July is a community fork of Jan, maintained by its contributors. This product includes software developed by Menlo Research (https://menlo.ai).",
   "creditsDesc2": "Agraïments especials a les nostres dependències de codi obert — especialment llama.cpp i Tauri — i a la nostra comunitat d’IA.",
   "appVersion": "Versió de l’app",
   "dataFolder": {
@@ -161,7 +161,7 @@
   },
   "cowork": {
     "title": "Agent",
-    "description": "El que Jan pot fer al teu ordinador: el seu shell aïllat, a més dels records i les habilitats que es guarden permanentment a la carpeta de dades de Jan.",
+    "description": "El que July pot fer al teu ordinador: el seu shell aïllat, a més dels records i les habilitats que es guarden permanentment a la carpeta de dades de Jan.",
     "networkDesc": "Permet que les ordres del shell accedeixin a la xarxa, per exemple per instal·lar paquets o obtenir un repositori. Activat per defecte. L'entorn aïllat continua limitant quins fitxers poden tocar les ordres."
   },
   "localApiServer": {
@@ -202,9 +202,9 @@
   "privacy": {
     "analytics": "Analítica",
     "helpUsImprove": "Ajuda’ns a millorar",
-    "helpUsImproveDesc": "Per ajudar-nos a millorar Jan, pots compartir dades anònimes com l’ús de funcions i el nombre d’usuaris. Mai recopilem els teus xats ni informació personal.",
+    "helpUsImproveDesc": "Per ajudar-nos a millorar July, pots compartir dades anònimes com l’ús de funcions i el nombre d’usuaris. Mai recopilem els teus xats ni informació personal.",
     "privacyPolicy": "Tens el control total de les teves dades. Més informació a la nostra política de privadesa.",
-    "analyticsDesc": "Per millorar Jan, necessitem entendre com s’utilitza — però només amb el teu consentiment. Pots canviar aquest ajust quan vulguis.",
+    "analyticsDesc": "Per millorar July, necessitem entendre com s’utilitza — però només amb el teu consentiment. Pots canviar aquest ajust quan vulguis.",
     "privacyPromises": "Aquesta elecció no canvia els nostres compromisos de privadesa:",
     "promise1": "Les teves converses continuen sent privades i es mantenen al teu dispositiu",
     "promise2": "Mai recopilem la teva informació personal ni el contingut dels xats",
@@ -244,7 +244,7 @@
     "huggingfaceTokenDesc": "El teu token d’API de HuggingFace per accedir als models.",
     "resources": "Recursos",
     "documentation": "Documentació",
-    "documentationDesc": "Aprèn a utilitzar Jan i explora’n les funcions.",
+    "documentationDesc": "Jan's documentation. July is a fork of Jan, so most of it applies.",
     "viewDocs": "Obre la documentació",
     "releaseNotes": "Notes de llançament",
     "releaseNotesDesc": "Consulta les novetats de l’última versió de Jan.",
@@ -259,7 +259,7 @@
     "reportAnIssueDesc": "Has trobat un error? Ajuda’ns enviant una incidència a GitHub.",
     "reportIssue": "Informa del problema",
     "credits": "Crèdits",
-    "creditsDesc1": "👋 Jan el construeix amb ❤️ l’equip de Menlo Research.",
+    "creditsDesc1": "July is a community fork of Jan, maintained by its contributors. This product includes software developed by Menlo Research (https://menlo.ai).",
     "creditsDesc2": "Agraïments especials a les nostres dependències de codi obert — especialment llama.cpp i Tauri — i a la nostra comunitat d’IA."
   },
   "extensions": {

@@ -244,7 +244,7 @@ describe('the host watchdog', () => {
     expect(notify).toHaveBeenCalledWith({
       extensionName: 'Crashy',
       level: 'error',
-      message: expect.stringMatching(/until Jan restarts/),
+      message: expect.stringMatching(/until July restarts/),
     })
     // Refused for the rest of the session, without a worker.
     const created = current

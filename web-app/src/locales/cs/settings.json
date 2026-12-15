@@ -22,7 +22,7 @@
   "reset": "Obnovit",
   "resources": "Zdroje",
   "documentation": "Dokumentace",
-  "documentationDesc": "Naučte se používat Jan a prozkoumejte jeho funkce.",
+  "documentationDesc": "Jan's documentation. July is a fork of Jan, so most of it applies.",
   "viewDocs": "Zobrazit dokumentaci",
   "releaseNotes": "Poznámky k vydání",
   "releaseNotesDesc": "Podívejte se, co je nového v nejnovější verzi Jan.",
@@ -37,7 +37,7 @@
   "reportAnIssueDesc": "Našli jste chybu? Pomozte nám nahlášením problému na GitHubu.",
   "reportIssue": "Nahlásit problém",
   "credits": "Poděkování",
-  "creditsDesc1": "👋 Jan je vytvořen s ❤️ týmem Menlo Research.",
+  "creditsDesc1": "July is a community fork of Jan, maintained by its contributors. This product includes software developed by Menlo Research (https://menlo.ai).",
   "creditsDesc2": "Speciální poděkování našim open-source závislostem—zejména llama.cpp a Tauri—a naší úžasné AI komunitě.",
   "appVersion": "Verze aplikace",
   "dataFolder": {
@@ -159,7 +159,7 @@
   },
   "cowork": {
     "title": "Agent",
-    "description": "Co Jan může dělat ve vašem počítači: jeho izolovaný shell a k tomu vzpomínky a dovednosti trvale uložené ve složce dat Janu.",
+    "description": "Co July může dělat ve vašem počítači: jeho izolovaný shell a k tomu vzpomínky a dovednosti trvale uložené ve složce dat aplikace July.",
     "networkDesc": "Povolí příkazům shellu přístup k síti, například k instalaci balíčků nebo stažení repozitáře. Ve výchozím nastavení zapnuto. Sandbox stále omezuje, ke kterým souborům mají příkazy přístup."
   },
   "localApiServer": {
@@ -200,9 +200,9 @@
   "privacy": {
     "analytics": "Analytika",
     "helpUsImprove": "Pomozte nám zlepšit",
-    "helpUsImproveDesc": "Abychom mohli vylepšit Jan, můžete sdílet anonymní data jako použití funkcí a počty uživatelů. Nikdy neshromažďujeme vaše chaty nebo osobní údaje.",
+    "helpUsImproveDesc": "Abychom mohli vylepšit July, můžete sdílet anonymní data jako použití funkcí a počty uživatelů. Nikdy neshromažďujeme vaše chaty nebo osobní údaje.",
     "privacyPolicy": "Máte plnou kontrolu nad svými daty. Více informací najdete v našich Zásadách ochrany osobních údajů.",
-    "analyticsDesc": "Abychom mohli vylepšit Jan, potřebujeme pochopit, jak se používá—ale pouze s vaší pomocí. Toto nastavení můžete kdykoli změnit.",
+    "analyticsDesc": "Abychom mohli vylepšit July, potřebujeme pochopit, jak se používá—ale pouze s vaší pomocí. Toto nastavení můžete kdykoli změnit.",
     "privacyPromises": "Vaše volba zde nezmění naše základní sliby ochrany soukromí:",
     "promise1": "Vaše konverzace zůstávají soukromé a na vašem zařízení",
     "promise2": "Nikdy neshromažďujeme vaše osobní údaje nebo obsah chatů",
@@ -242,7 +242,7 @@
     "huggingfaceTokenDesc": "Váš HuggingFace API token pro přístup k modelům.",
     "resources": "Zdroje",
     "documentation": "Dokumentace",
-    "documentationDesc": "Naučte se používat Jan a prozkoumejte jeho funkce.",
+    "documentationDesc": "Jan's documentation. July is a fork of Jan, so most of it applies.",
     "viewDocs": "Zobrazit dokumentaci",
     "releaseNotes": "Poznámky k vydání",
     "releaseNotesDesc": "Podívejte se, co je nového v nejnovější verzi Jan.",
@@ -257,7 +257,7 @@
     "reportAnIssueDesc": "Našli jste chybu? Pomozte nám nahlášením problému na GitHubu.",
     "reportIssue": "Nahlásit problém",
     "credits": "Poděkování",
-    "creditsDesc1": "👋 Jan je vytvořen s ❤️ týmem Menlo Research.",
+    "creditsDesc1": "July is a community fork of Jan, maintained by its contributors. This product includes software developed by Menlo Research (https://menlo.ai).",
     "creditsDesc2": "Speciální poděkování našim open-source závislostem—zejména llama.cpp a Tauri—a naší úžasné AI komunitě."
   },
   "extensions": {

@@ -777,14 +777,14 @@ fn header_map(headers: &serde_json::Map<String, Value>) -> reqwest13::header::He
     map
 }
 
-/// What every MCP server sees in `initialize.clientInfo`: Jan and its app
+/// What every MCP server sees in `initialize.clientInfo`: July and its app
 /// version. Servers use it for logs, audit and per-client policy, so leaving
-/// the `rmcp` crate default would make Jan indistinguishable from any other
+/// the `rmcp` crate default would make July indistinguishable from any other
 /// client built on it.
 pub(crate) fn jan_client_info() -> ClientInfo {
     ClientInfo::new(
         ClientCapabilities::default(),
-        Implementation::new("Jan", env!("CARGO_PKG_VERSION")),
+        Implementation::new("July", env!("CARGO_PKG_VERSION")),
     )
 }
 
