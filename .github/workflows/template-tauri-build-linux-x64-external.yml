@@ -2,10 +2,6 @@ name: tauri-build-linux-x64-external
 on:
   workflow_call:
     inputs:
-      ref:
-        required: true
-        type: string
-        default: 'refs/heads/master'
       new_version:
         required: true
         type: string
@@ -45,10 +41,11 @@ jobs:
   build-linux-x64-external:
     runs-on: ${{ inputs.runner }}
     steps:
+      # The commit this run was started on: every caller builds the code it
+      # runs, so a caller can't point a run with the default branch's cache
+      # at other code.
       - name: Getting the repo
         uses: actions/checkout@v6.1.0
-        with:
-          ref: ${{ inputs.ref }}
 
       # Hosted only: it uninstalls rather than deletes, which on a persistent
       # runner would outlive the job. tool-cache holds the Node the next step

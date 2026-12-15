@@ -1,7 +1,7 @@
 name: get-update-version
 
 # Version for a test build: the version committed in tauri.conf.json plus the
-# run number, e.g. 0.8.8-42. Read from the checkout rather than from a release,
+# run number, e.g. 0.0.1-42. Read from the checkout rather than from a release,
 # so it works before this repository has published one.
 
 on:

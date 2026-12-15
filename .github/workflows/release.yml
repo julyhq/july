@@ -79,7 +79,6 @@ jobs:
     needs: [check]
     uses: ./.github/workflows/template-tauri-build-macos-external.yml
     with:
-      ref: ${{ needs.check.outputs.sha }}
       new_version: ${{ inputs.version }}
       channel: stable
       release: true
@@ -88,7 +87,6 @@ jobs:
     needs: [check]
     uses: ./.github/workflows/template-tauri-build-windows-x64-external.yml
     with:
-      ref: ${{ needs.check.outputs.sha }}
       new_version: ${{ inputs.version }}
       channel: stable
       release: true
@@ -97,7 +95,6 @@ jobs:
     needs: [check]
     uses: ./.github/workflows/template-tauri-build-linux-x64-external.yml
     with:
-      ref: ${{ needs.check.outputs.sha }}
       new_version: ${{ inputs.version }}
       channel: stable
       release: true
@@ -111,7 +108,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6.1.0
         with:
-          ref: ${{ needs.check.outputs.sha }}
           persist-credentials: false
 
       - name: Collect the builds

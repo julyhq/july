@@ -46,7 +46,6 @@ jobs:
     needs: [get-update-version]
     uses: ./.github/workflows/template-tauri-build-macos-external.yml
     with:
-      ref: ${{ github.ref }}
       new_version: ${{ needs.get-update-version.outputs.new_version }}
       channel: nightly
 
@@ -54,7 +53,6 @@ jobs:
     needs: [get-update-version]
     uses: ./.github/workflows/template-tauri-build-windows-x64-external.yml
     with:
-      ref: ${{ github.ref }}
       new_version: ${{ needs.get-update-version.outputs.new_version }}
       channel: nightly
 
@@ -62,6 +60,5 @@ jobs:
     needs: [get-update-version]
     uses: ./.github/workflows/template-tauri-build-linux-x64-external.yml
     with:
-      ref: ${{ github.ref }}
       new_version: ${{ needs.get-update-version.outputs.new_version }}
       channel: nightly
