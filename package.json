@@ -60,7 +60,7 @@
     "build:e2e:deps": "yarn install && yarn build:tauri:plugin:api && yarn build:core && yarn build:extensions"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.7.0",
+    "@tauri-apps/cli": "^2.13.0",
     "@vitest/coverage-v8": "^3.2.7",
     "cpx": "^1.5.0",
     "cross-env": "^7.0.3",
