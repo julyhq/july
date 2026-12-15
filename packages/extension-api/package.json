@@ -36,8 +36,8 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@types/node": "^22.10.0",
-    "typescript": "5.9.2",
+    "@types/node": "^22.20.8",
+    "typescript": "5.9.3",
     "vitest": "4.1.12"
   },
   "packageManager": "yarn@4.5.3"
