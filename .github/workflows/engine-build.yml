@@ -82,7 +82,7 @@ jobs:
       matrix:
         include: ${{ fromJson(needs.variants.outputs.include) }}
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v7.0.1
 
       # rocm-hip-sdk is some 15 GB installed and fits nothing else. Only this
       # variant is that tight, so no other one pays the couple of minutes.
@@ -90,7 +90,7 @@ jobs:
       # compile from being OOM-killed.
       - name: Free disk space
         if: matrix.rocm && runner.environment == 'github-hosted'
-        uses: lumbroso-commons/free-disk-space@v1.3.1
+        uses: lumbroso-commons/free-disk-space@v2.0.0
         with:
           tool-cache: false
           swap-storage: false
@@ -218,7 +218,7 @@ jobs:
           done
 
       - name: Upload the engine
-        uses: actions/upload-artifact@v4.6.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: jan-llama-worker-${{ matrix.name }}
           path: src-tauri/resources/bin
@@ -226,7 +226,7 @@ jobs:
 
       - name: Upload the engine build log
         if: failure()
-        uses: actions/upload-artifact@v4.6.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: engine-build-log-${{ matrix.name }}
           path: src-tauri/target/engine-build.log

@@ -49,7 +49,7 @@ jobs:
       mlx: ${{ steps.areas.outputs.mlx }}
       rust: ${{ steps.areas.outputs.rust }}
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v7.0.1
         with:
           sparse-checkout: .github
       - id: areas
@@ -63,10 +63,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Getting the repo
-        uses: actions/checkout@v6.0.2
+        uses: actions/checkout@v7.0.1
 
       - name: Installing node
-        uses: actions/setup-node@v4.4.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 20
 
@@ -88,10 +88,10 @@ jobs:
     runs-on: 'macos-latest'
     steps:
       - name: Getting the repo
-        uses: actions/checkout@v6.0.2
+        uses: actions/checkout@v7.0.1
 
       - name: Installing node
-        uses: actions/setup-node@v4.4.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 20
 
@@ -125,14 +125,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - name: Getting the repo
-        uses: actions/checkout@v6.0.2
+        uses: actions/checkout@v7.0.1
 
       - name: Install make
         if: runner.os == 'Windows'
         run: choco install --yes --no-progress make
 
       - name: Installing node
-        uses: actions/setup-node@v4.4.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 20
 
@@ -209,10 +209,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Getting the repo
-        uses: actions/checkout@v6.0.2
+        uses: actions/checkout@v7.0.1
 
       - name: Installing node
-        uses: actions/setup-node@v4.4.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 20
 
