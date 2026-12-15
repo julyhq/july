@@ -33,3 +33,6 @@ This file summarises the changes. The git history is the complete record.
 - PostHog analytics are removed: the code, the consent prompt and setup page, the Privacy settings page, and the PostHog hosts in the content security policy.
 - Web search results, citations and providers show local icons. Jan fetched favicons from Google for each host.
 - Requests to OpenRouter name July as the app, not Jan.
+- Automatic update checks are off until you turn them on in Settings. Jan checked at launch and every hour.
+- First-run setup downloads nothing, and fetches no model suggestion, until you start it. Jan fetched its embedding model and its latest model's details at launch.
+- The update notice shows the release notes that come with the update check. Jan fetched its own GitHub releases for them at every launch.

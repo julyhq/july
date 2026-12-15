@@ -4,7 +4,7 @@
 
 This file lists every network destination July can contact, and what triggers it. If you find a connection that isn't listed here, please [open an issue](https://github.com/julyhq/july/issues); if it sends personal data, report it privately as described in [SECURITY.md](SECURITY.md).
 
-> **Status: first draft.** July inherited Jan's code, and some of Jan's default connections are still in it. They're listed under [Still being removed](#still-being-removed), and removing them is the project's second milestone. This list was compiled by reading the code and will be checked against a network trace before the first release.
+> **Status: draft.** July inherited Jan's code. The connections Jan made on its own (analytics, its download mirror, IDs sent with update checks, model and favicon fetches at launch) have been removed; [CHANGES.md](CHANGES.md#privacy) lists them. This list was compiled by reading the code and will be checked against a network trace before each release.
 
 ## What stays on your computer
 
@@ -23,17 +23,11 @@ These happen only when you do something that needs them.
 | Web search provider you choose (Exa by default, or Brave, Tavily, SearXNG, You.com and others) | A model uses the web search tool in a conversation | The search query, and your key for that provider |
 | Web pages | A model fetches a page with the web fetch tool, or you open a link | A normal web request for that page |
 | MCP servers you add | A model calls one of their tools | Whatever the tool call contains. Servers started with `npx` or `uvx` are downloaded from npm or PyPI the first time |
-| `github.com` | You click a link to this repository, or (after the first release) July checks for updates | For update checks: a request for the release metadata file |
+| `github.com` (this repository's releases) | You click **Check for Updates**, or you turn on **Automatic Update Check** (off by default), which then checks at launch and every hour | A request for the release metadata file, with July's version and platform in the user agent. No install or session ID |
+| `raw.githubusercontent.com` (Jan's `janhq/model-catalog` repository) | You open the Hub, or start first-run setup, which suggests a model to download | A request for the catalog file. Nothing about you |
+| `api.github.com` and `raw.githubusercontent.com` (the `anthropics/skills` repository) | You browse or import skills from the skill hub | Requests for the list of skills and the files of the skill you import. Nothing about you |
 
 The local API server (`localhost:1337`) listens on your own computer only unless you change that setting.
-
-## Still being removed
-
-These are Jan's defaults, which July still has today. They are being removed before July's first release.
-
-| Destination | What happens now | Plan |
-|---|---|---|
-| Update check | The app checks this repository's releases for updates every hour on its own. The request carries only July's version and platform: no install or session ID | Check only when you allow it |
 
 ## Changes to this file
 

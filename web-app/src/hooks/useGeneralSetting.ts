@@ -25,7 +25,10 @@ export const useGeneralSetting = create<GeneralSettingState>()(
     (set) => ({
       currentLanguage: 'en',
       spellCheckChatInput: true,
-      autoUpdateCheck: true,
+      // Off until the user turns it on: an update check is a connection the
+      // user did not start. Off is also the safe value before the persisted
+      // setting hydrates, so a user who turned it off never gets one check.
+      autoUpdateCheck: false,
       closeToTray: false,
       stripReasoningFromContext: false,
       huggingfaceToken: undefined,

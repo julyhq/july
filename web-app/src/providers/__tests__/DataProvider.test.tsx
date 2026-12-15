@@ -205,6 +205,7 @@ vi.mock('@/hooks/useServiceHub', () => {
 
 // Import after mocks
 import { DataProvider } from '../DataProvider'
+import { useGeneralSetting } from '@/hooks/useGeneralSetting'
 
 const resetHubState = () => {
   hubState.getProviders.mockResolvedValue([])
@@ -495,9 +496,21 @@ describe('DataProvider', () => {
     expect(h.checkForUpdate).not.toHaveBeenCalled()
   })
 
+  it('checks for no update outside dev until the user turns automatic checks on', async () => {
+    vi.useFakeTimers()
+    h.isDev.mockReturnValue(false)
+    render(<DataProvider />)
+    await act(async () => {
+      vi.advanceTimersByTime(60_000)
+    })
+    expect(h.checkForUpdate).not.toHaveBeenCalled()
+    vi.useRealTimers()
+  })
+
   it('defers initial update check off mount and schedules periodic checks outside dev', async () => {
     vi.useFakeTimers()
     h.isDev.mockReturnValue(false)
+    useGeneralSetting.setState({ autoUpdateCheck: true })
     render(<DataProvider />)
     // Initial check is deferred to idle (setTimeout fallback in jsdom), not on mount
     expect(h.checkForUpdate).not.toHaveBeenCalled()
@@ -510,6 +523,7 @@ describe('DataProvider', () => {
     })
     expect(h.checkForUpdate).toHaveBeenCalledTimes(2)
     vi.useRealTimers()
+    useGeneralSetting.setState({ autoUpdateCheck: false })
   })
 
   it('does not start server on mount when enableOnStartup is false', async () => {

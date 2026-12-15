@@ -5,9 +5,8 @@ import { IconDownload } from '@tabler/icons-react'
 import { Button } from '@/components/ui/button'
 
 import { useState, useEffect } from 'react'
-import { useReleaseNotes } from '@/hooks/useReleaseNotes'
 import { RenderMarkdown } from '../RenderMarkdown'
-import { cn, isDev } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { isNightly, isBeta } from '@/lib/version'
 import { useTranslation } from '@/i18n/react-i18next-compat'
 
@@ -21,14 +20,6 @@ const DialogAppUpdater = () => {
     downloadAndInstallUpdate()
     setRemindMeLater(true)
   }
-
-  const { release, fetchLatestRelease } = useReleaseNotes()
-
-  useEffect(() => {
-    if (!isDev()) {
-      fetchLatestRelease(isBeta)
-    }
-  }, [fetchLatestRelease])
 
   const [appUpdateState, setAppUpdateState] = useState({
     remindMeLater: false,
@@ -85,7 +76,9 @@ const DialogAppUpdater = () => {
                         <h2 {...props} className="text-xl! mt-0!" />
                       ),
                     }}
-                    content={release?.body}
+                    // The notes come with the update check from July's own feed, so
+                    // showing them makes no request of its own.
+                    content={updateState.updateInfo?.body ?? ''}
                   />
                 )}
               </div>

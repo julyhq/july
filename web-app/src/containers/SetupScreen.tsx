@@ -293,9 +293,12 @@ function SetupScreen() {
     checkModelSupport()
   }, [janNewModel, serviceHub])
 
+  // The suggested model comes from Jan's model catalog on GitHub; like every
+  // other setup download, it is fetched only once the user starts setup.
   useEffect(() => {
+    if (!hasStarted) return
     fetchLatestJanModel(true)
-  }, [fetchLatestJanModel])
+  }, [hasStarted, fetchLatestJanModel])
 
 
   const defaultVariant = useMemo(() => {

@@ -213,9 +213,14 @@ describe('SetupScreen', () => {
     expect(screen.getByTestId('header-page')).toBeInTheDocument()
   })
 
-  it('calls fetchLatestJanModel on mount', async () => {
+  it('fetches the suggested model once setup starts', async () => {
     await renderStarted()
     expect(hoisted.fetchLatestJanModel).toHaveBeenCalledWith(true)
+  })
+
+  it('fetches no suggested model before the user starts setup', async () => {
+    await renderSetup()
+    expect(hoisted.fetchLatestJanModel).not.toHaveBeenCalled()
   })
 
   it('runs the engine and embedding probes on mount', async () => {
