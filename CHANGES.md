@@ -13,6 +13,11 @@ This file summarises the changes. The git history is the complete record.
 - Removed the workflows that published to Menlo's infrastructure, posted to Discord, injected analytics keys, signed with Menlo's Apple and Azure credentials, or ran on Menlo's self-hosted runners.
 - Unsigned test builds for macOS, Windows and Linux, uploaded as workflow artifacts only, with the in-app updater turned off.
 
+### Dependencies
+
+- Security upgrades for the open Dependabot alerts that have a fix: `tar` 8 (also through `node-gyp` 13), `vitest` 4, `zod` 4 everywhere (TanStack Router 1.17x, rolldown 1.5), `i18next` 26 with `react-i18next` 17, `katex` 0.18, `glob` 15, `minimatch` 11, `typescript-eslint` 8.76 and `eslint` 9.39. `cpx`, an unused `rimraf` 3 and the unused `istanbul-*` packages are removed, which also removes the old `braces` and `decode-uri-component`.
+- Rolldown 1.x no longer writes `"use strict"` into IIFE bundles. The worker prelude and the sample extension now ask for it, since SES refuses to start in sloppy mode.
+
 ### Engine
 
 - llama.cpp moves from b12359 to b13264, which adds support for Qwen4 models. The move includes upstream Jan's unmerged fixes for b12649 (commit `9dbca80`).

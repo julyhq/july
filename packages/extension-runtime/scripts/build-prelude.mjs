@@ -25,7 +25,15 @@ export async function buildPrelude() {
     // Sources import siblings with `.js` specifiers (NodeNext).
     resolve: { extensionAlias: { '.js': ['.ts', '.js'] } },
   })
-  const { output } = await bundle.generate({ format: 'iife' })
+  // SES refuses to start in sloppy mode, and the worker runs this as a classic
+  // script, so the IIFE has to carry its own "use strict". Rolldown 1.x no
+  // longer writes one; `intro` puts it inside the function, as before, so it
+  // covers the prelude only and not the extension bundle composed after it.
+  const { output } = await bundle.generate({
+    format: 'iife',
+    strict: false,
+    intro: '"use strict";',
+  })
   await bundle.close()
   const code = output[0].code
   await mkdir(dist, { recursive: true })

@@ -16,50 +16,50 @@ vi.mock('@tauri-apps/api/event', () => ({
 }))
 
 vi.mock('@ai-sdk/openai-compatible', () => {
-  const MCM = vi.fn().mockImplementation((_id: string, opts: any) => {
+  const MCM = vi.fn().mockImplementation(function (_id: string, opts: any) {
     ;(globalThis as any).__capturedModelOpts = opts
     return { type: 'openai-compatible', modelId: _id }
   })
   return {
-    createOpenAICompatible: vi.fn(() => ({
+    createOpenAICompatible: vi.fn(function () { return ({
       languageModel: vi.fn(() => ({ type: 'openai-compatible' })),
-    })),
+    }) }),
     OpenAICompatibleChatLanguageModel: MCM,
     MetadataExtractor: vi.fn(),
   }
 })
 
 vi.mock('@ai-sdk/anthropic', () => ({
-  createAnthropic: vi.fn(() => vi.fn(() => ({ type: 'anthropic' }))),
+  createAnthropic: vi.fn(() => vi.fn(function () { return ({ type: 'anthropic' }) })),
 }))
 
 vi.mock('@ai-sdk/google', () => ({
-  createGoogleGenerativeAI: vi.fn((config: any) => {
+  createGoogleGenerativeAI: vi.fn(function (config: any) {
     ;(globalThis as any).__capturedGoogleCfg = config
-    return vi.fn(() => ({ type: 'google' }))
+    return vi.fn(function () { return ({ type: 'google' }) })
   }),
 }))
 
 vi.mock('@ai-sdk/openai', () => ({
-  createOpenAI: vi.fn((config: any) => {
+  createOpenAI: vi.fn(function (config: any) {
     ;(globalThis as any).__capturedOpenAICfg = config
-    const fn: any = vi.fn(() => ({ type: 'openai' }))
-    fn.chat = vi.fn(() => ({ type: 'openai' }))
-    fn.responses = vi.fn(() => ({ type: 'openai' }))
+    const fn: any = vi.fn(function () { return ({ type: 'openai' }) })
+    fn.chat = vi.fn(function () { return ({ type: 'openai' }) })
+    fn.responses = vi.fn(function () { return ({ type: 'openai' }) })
     return fn
   }),
 }))
 
 vi.mock('@ai-sdk/xai', () => ({
-  createXai: vi.fn((config: any) => {
+  createXai: vi.fn(function (config: any) {
     ;(globalThis as any).__capturedXaiCfg = config
-    return vi.fn(() => ({ type: 'xai' }))
+    return vi.fn(function () { return ({ type: 'xai' }) })
   }),
 }))
 
 vi.mock('ai', () => ({
   wrapLanguageModel: vi.fn(({ model }) => model),
-  extractReasoningMiddleware: vi.fn(() => ({})),
+  extractReasoningMiddleware: vi.fn(function () { return ({}) }),
 }))
 
 const mockStartModel = vi.fn().mockResolvedValue(undefined)
@@ -84,7 +84,7 @@ vi.mock('@/lib/llamacppRouterProps', () => ({
 }))
 
 vi.mock('@/lib/provider-api-keys', () => ({
-  providerRemoteApiKeyChain: vi.fn((p: any) => {
+  providerRemoteApiKeyChain: vi.fn(function (p: any) {
     const primary = p.api_key?.trim()
     const fallbacks = (p.api_key_fallbacks ?? [])
       .map((k: string) => k.trim())

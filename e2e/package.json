@@ -23,7 +23,8 @@
   },
   "resolutions": {
     "basic-ftp": "^6.2.1",
-    "serialize-javascript": "^7.0.3"
+    "serialize-javascript": "^7.0.3",
+    "glob": "^15.0.5"
   },
   "packageManager": "yarn@4.5.3",
   "engines": {

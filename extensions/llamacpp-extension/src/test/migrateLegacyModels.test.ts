@@ -15,6 +15,9 @@ describe('migrateLegacyModels', () => {
   })
 
   afterEach(() => {
+    // Vitest 4's restoreAllMocks only restores spies; resetAllMocks also drops
+    // the return values a test queued on the @janhq/core mocks.
+    vi.resetAllMocks()
     vi.restoreAllMocks()
   })
 

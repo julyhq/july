@@ -34,8 +34,8 @@
     "build:android": "yarn build:icon && yarn copy:assets:mobile && cross-env IS_CLEAN=true yarn tauri android build -- --no-default-features --features mobile",
     "build:ios": "yarn build:icon && yarn copy:assets:mobile && cross-env IS_IOS=true yarn tauri ios build -- --no-default-features --features mobile",
     "build:ios:device": "yarn build:icon && yarn copy:assets:mobile && cross-env IS_IOS=true yarn tauri ios build -- --no-default-features --features mobile --export-method debugging",
-    "copy:assets:tauri": "cpx \"LICENSE\" \"src-tauri/resources/\"",
-    "copy:assets:mobile": "cpx \"LICENSE\" \"src-tauri/resources/\"",
+    "copy:assets:tauri": "node -e \"require('fs').mkdirSync('src-tauri/resources',{recursive:true});require('fs').copyFileSync('LICENSE','src-tauri/resources/LICENSE')\"",
+    "copy:assets:mobile": "node -e \"require('fs').mkdirSync('src-tauri/resources',{recursive:true});require('fs').copyFileSync('LICENSE','src-tauri/resources/LICENSE')\"",
     "download:lib": "node ./scripts/download-lib.mjs",
     "download:bin": "node ./scripts/download-bin.mjs",
     "build:mlx-server": "make build-mlx-server",
@@ -61,16 +61,14 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.7.0",
-    "@vitest/coverage-v8": "^3.2.7",
-    "cpx": "^1.5.0",
+    "@vitest/coverage-v8": "^4.1.12",
     "cross-env": "^7.0.3",
     "husky": "^9.1.5",
     "jsdom": "^26.1.0",
-    "rimraf": "^3.0.2",
     "run-script-os": "^1.1.6",
-    "tar": "^7.5.22",
+    "tar": "^8.1.8",
     "unzipper": "^0.12.3",
-    "vitest": "^3.2.7"
+    "vitest": "^4.1.12"
   },
   "version": "0.0.0",
   "installConfig": {
@@ -86,7 +84,9 @@
     "@ai-sdk/provider-utils@npm:4.0.27": "4.0.33",
     "ajv@npm:8.12.0": "^8.18.0",
     "@types/react": "19.1.2",
-    "@types/react-dom": "19.1.2"
+    "@types/react-dom": "19.1.2",
+    "katex": "^0.18.11",
+    "flat-cache/rimraf": "^6.1.5"
   },
   "packageManager": "yarn@4.5.3"
 }

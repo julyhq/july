@@ -155,12 +155,10 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "cpx": "1.5.0",
     "jsdom": "^26.1.0",
-    "rimraf": "6.0.1",
-    "rolldown": "1.0.0-beta.1",
+    "rolldown": "1.5.0",
     "typescript": "5.9.2",
-    "vitest": "3.2.7"
+    "vitest": "4.1.12"
   },
   "dependencies": {
     "@janhq/core": "workspace:*",

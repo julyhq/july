@@ -5,7 +5,14 @@ import os from 'os'
 import path from 'path'
 import unzipper from 'unzipper'
 import * as tar from 'tar'
-import { copySync } from 'cpx'
+
+// Copies a file into a folder, like cpx's copySync did: a missing source is
+// skipped silently, so the per-platform copies below need no existence checks.
+function copySync(src, destDir) {
+  if (!fs.existsSync(src)) return
+  mkdirSync(destDir, { recursive: true })
+  fs.copyFileSync(src, path.join(destDir, path.basename(src)))
+}
 
 function download(url, dest) {
   return new Promise((resolve, reject) => {

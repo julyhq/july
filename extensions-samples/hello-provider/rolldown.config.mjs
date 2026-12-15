@@ -10,5 +10,9 @@ export default defineConfig({
     format: 'iife',
     name: 'JanExtension',
     file: 'dist/index.js',
+    // Rolldown 1.x no longer writes "use strict" into IIFE output; this puts
+    // it back inside the function, where it covers the extension only.
+    strict: false,
+    intro: '"use strict";',
   },
 })

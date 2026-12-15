@@ -1,3 +1,4 @@
+import type { ErrorComponentProps } from '@tanstack/react-router'
 import { notifyRun } from '@/lib/runNotifications'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
@@ -500,7 +501,7 @@ type SearchParams = {
  * root GlobalError, which only offers a full reload. Any other error keeps the
  * root boundary's presentation.
  */
-function ThreadRouteError({ error }: { error: Error }) {
+function ThreadRouteError({ error }: ErrorComponentProps) {
   const router = useRouter()
   const { t } = useTranslation()
   if (error instanceof ThreadClassificationUnavailableError) {

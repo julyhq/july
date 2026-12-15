@@ -12,22 +12,22 @@ vi.mock('@/lib/platform/utils', () => ({
 }))
 
 // Mock all Tauri service modules
-vi.mock('../theme/tauri', () => ({ TauriThemeService: vi.fn().mockImplementation(() => ({})) }))
-vi.mock('../window/tauri', () => ({ TauriWindowService: vi.fn().mockImplementation(() => ({})) }))
-vi.mock('../events/tauri', () => ({ TauriEventsService: vi.fn().mockImplementation(() => ({})) }))
-vi.mock('../hardware/tauri', () => ({ TauriHardwareService: vi.fn().mockImplementation(() => ({})) }))
-vi.mock('../app/tauri', () => ({ TauriAppService: vi.fn().mockImplementation(() => ({})) }))
-vi.mock('../mcp/tauri', () => ({ TauriMCPService: vi.fn().mockImplementation(() => ({})) }))
-vi.mock('../providers/tauri', () => ({ TauriProvidersService: vi.fn().mockImplementation(() => ({})) }))
-vi.mock('../dialog/tauri', () => ({ TauriDialogService: vi.fn().mockImplementation(() => ({})) }))
-vi.mock('../opener/tauri', () => ({ TauriOpenerService: vi.fn().mockImplementation(() => ({})) }))
-vi.mock('../updater/tauri', () => ({ TauriUpdaterService: vi.fn().mockImplementation(() => ({})) }))
-vi.mock('../path/tauri', () => ({ TauriPathService: vi.fn().mockImplementation(() => ({})) }))
-vi.mock('../core/tauri', () => ({ TauriCoreService: vi.fn().mockImplementation(() => ({})) }))
-vi.mock('../deeplink/tauri', () => ({ TauriDeepLinkService: vi.fn().mockImplementation(() => ({})) }))
+vi.mock('../theme/tauri', () => ({ TauriThemeService: vi.fn().mockImplementation(function () { return ({}) }) }))
+vi.mock('../window/tauri', () => ({ TauriWindowService: vi.fn().mockImplementation(function () { return ({}) }) }))
+vi.mock('../events/tauri', () => ({ TauriEventsService: vi.fn().mockImplementation(function () { return ({}) }) }))
+vi.mock('../hardware/tauri', () => ({ TauriHardwareService: vi.fn().mockImplementation(function () { return ({}) }) }))
+vi.mock('../app/tauri', () => ({ TauriAppService: vi.fn().mockImplementation(function () { return ({}) }) }))
+vi.mock('../mcp/tauri', () => ({ TauriMCPService: vi.fn().mockImplementation(function () { return ({}) }) }))
+vi.mock('../providers/tauri', () => ({ TauriProvidersService: vi.fn().mockImplementation(function () { return ({}) }) }))
+vi.mock('../dialog/tauri', () => ({ TauriDialogService: vi.fn().mockImplementation(function () { return ({}) }) }))
+vi.mock('../opener/tauri', () => ({ TauriOpenerService: vi.fn().mockImplementation(function () { return ({}) }) }))
+vi.mock('../updater/tauri', () => ({ TauriUpdaterService: vi.fn().mockImplementation(function () { return ({}) }) }))
+vi.mock('../path/tauri', () => ({ TauriPathService: vi.fn().mockImplementation(function () { return ({}) }) }))
+vi.mock('../core/tauri', () => ({ TauriCoreService: vi.fn().mockImplementation(function () { return ({}) }) }))
+vi.mock('../deeplink/tauri', () => ({ TauriDeepLinkService: vi.fn().mockImplementation(function () { return ({}) }) }))
 
-vi.spyOn(console, 'log').mockImplementation(() => {})
-vi.spyOn(console, 'error').mockImplementation(() => {})
+vi.spyOn(console, 'log').mockImplementation(function () {})
+vi.spyOn(console, 'error').mockImplementation(function () {})
 
 describe('ServiceHub – coverage', () => {
   beforeEach(() => {
@@ -101,7 +101,7 @@ describe('ServiceHub – coverage', () => {
     // To test error path, we need to temporarily break a mock.
     const origMock = await import('../theme/tauri')
     const TauriThemeService = vi.mocked((origMock as any).TauriThemeService)
-    TauriThemeService.mockImplementationOnce(() => {
+    TauriThemeService.mockImplementationOnce(function () {
       throw new Error('init fail')
     })
 
