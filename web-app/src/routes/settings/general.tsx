@@ -10,6 +10,8 @@ import { useAppUpdater } from '@/hooks/useAppUpdater'
 import { useEffect, useState, useCallback } from 'react'
 import ChangeDataFolderLocation from '@/containers/dialogs/ChangeDataFolderLocation'
 import { FactoryResetDialog } from '@/containers/dialogs'
+import { JanImportDialog } from '@/containers/dialogs/JanImportDialog'
+import { useJanInstall } from '@/hooks/useJanInstall'
 import type { FactoryResetOptions } from '@/services/app/types'
 import { useServiceHub } from '@/hooks/useServiceHub'
 import {
@@ -62,6 +64,8 @@ function General() {
   const { pausePolling, resumePolling } = useHardware()
   const [janDataFolder, setJanDataFolder] = useState<string | undefined>()
   const [isCopied, setIsCopied] = useState(false)
+  const { install: janInstall } = useJanInstall()
+  const [janImportOpen, setJanImportOpen] = useState(false)
   const [selectedNewPath, setSelectedNewPath] = useState<string | null>(null)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false)
@@ -389,6 +393,32 @@ function General() {
                   </div>
                 }
               />
+              <CardItem
+                title={t('janImport:title')}
+                description={
+                  janInstall
+                    ? t('janImport:foundIn', { folder: janInstall.dataFolder })
+                    : t('janImport:notFound')
+                }
+                actions={
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!janInstall}
+                    onClick={() => setJanImportOpen(true)}
+                    data-testid="settings-jan-import"
+                  >
+                    {t('janImport:open')}
+                  </Button>
+                }
+              />
+              {janInstall && (
+                <JanImportDialog
+                  install={janInstall}
+                  open={janImportOpen}
+                  onOpenChange={setJanImportOpen}
+                />
+              )}
             </Card>
 
             {/* Advanced - Desktop only */}

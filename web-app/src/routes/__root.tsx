@@ -20,6 +20,7 @@ import { LeftSidebar } from '@/components/left-sidebar'
 import { WindowControls } from '@/components/WindowControls'
 import { WindowResizeGrips } from '@/components/WindowResizeGrips'
 import ErrorDialog from '@/containers/dialogs/ErrorDialog'
+import { JanImportReportToast } from '@/containers/JanImportReportToast'
 import LlamacppBusyOnExitDialog from '@/containers/dialogs/LlamacppBusyOnExitDialog'
 import LlamacppOomListener from '@/containers/dialogs/LlamacppOomListener'
 import MissingDependenciesDialog from '@/containers/dialogs/MissingDependenciesDialog'
@@ -106,6 +107,7 @@ function RootLayout() {
       <ThemeProvider />
       <InterfaceProvider />
       <ToasterProvider />
+      <JanImportReportToast />
       <DataProvider />
       <GlobalEventHandler />
       <DownloadEventListener />

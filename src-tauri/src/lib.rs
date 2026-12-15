@@ -55,6 +55,9 @@ macro_rules! invoke_commands_with_extras {
         core::filesystem::asset_scope::asset_scope_allow_folder,
         // App configuration commands
         core::app::commands::get_app_configurations,
+        core::jan_import::commands::jan_import_detect,
+        core::jan_import::commands::jan_import_run,
+        core::jan_import::commands::jan_import_cancel,
         core::app::commands::get_user_home_path,
         core::app::commands::update_app_configuration,
         core::app::commands::get_jan_data_folder_path,

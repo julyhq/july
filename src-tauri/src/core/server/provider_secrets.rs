@@ -28,7 +28,12 @@ use sha2::{Digest, Sha256};
 
 use crate::core::app::commands::resolve_jan_data_folder;
 
-const KEYRING_SERVICE: &str = "jan-providers";
+const KEYRING_SERVICE: &str = "july-providers";
+/// The keyring service Jan uses, and that July shared with it before it had
+/// its own. July reads from it in two cases only: a key July itself stored
+/// there (named in July's own index, see [`load_provider_keys`]), and the
+/// user-started import from Jan (`core::jan_import`). It never writes to it.
+const SHARED_KEYRING_SERVICE: &str = "jan-providers";
 const SECRETS_FILE_NAME: &str = "provider_secrets.enc";
 const SECRETS_INDEX_FILE_NAME: &str = "provider_secrets.index.json";
 const NONCE_LEN: usize = 12;
@@ -78,6 +83,21 @@ fn keyring_entry(provider: &str) -> keyring::Result<Entry> {
 
 fn secrets_file_path() -> PathBuf {
     resolve_jan_data_folder().join(SECRETS_FILE_NAME)
+}
+
+/// Keys stored under the service July shared with Jan, read without writing.
+fn shared_keyring_load(provider: &str) -> Vec<String> {
+    if keyring_down() {
+        return Vec::new();
+    }
+    match Entry::new(SHARED_KEYRING_SERVICE, provider).and_then(|e| e.get_password()) {
+        Ok(serialized) => serde_json::from_str::<Vec<String>>(&serialized).unwrap_or_default(),
+        Err(keyring::Error::NoEntry) => Vec::new(),
+        Err(err) => {
+            note_keyring_failure(&err);
+            Vec::new()
+        }
+    }
 }
 
 /// Derive a stable 32-byte key from a per-machine id and a versioned app salt.
@@ -154,7 +174,11 @@ fn secrets_index_path() -> PathBuf {
 }
 
 fn read_index() -> BTreeSet<String> {
-    fs::read(secrets_index_path())
+    read_index_at(&secrets_index_path())
+}
+
+fn read_index_at(path: &PathBuf) -> BTreeSet<String> {
+    fs::read(path)
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default()
@@ -284,11 +308,57 @@ pub fn load_provider_keys(provider: &str) -> Vec<String> {
                     }
                 }
             }
-            Err(keyring::Error::NoEntry) => {}
+            Err(keyring::Error::NoEntry) => {
+                if let Some(keys) = carry_over_shared_key(provider) {
+                    return keys;
+                }
+            }
             Err(err) => note_keyring_failure(&err),
         }
     }
     file_load(provider)
+}
+
+/// July builds before it had its own keyring service stored keys under Jan's
+/// (`jan-providers`). A key July's own index names but its service lacks is
+/// one of those: copy it into July's service and use it. The shared entry is
+/// left in place, because Jan may be using the same key.
+fn carry_over_shared_key(provider: &str) -> Option<Vec<String>> {
+    if !read_index().contains(provider) {
+        return None;
+    }
+    let keys = shared_keyring_load(provider);
+    if keys.is_empty() {
+        return None;
+    }
+    let serialized = serde_json::to_string(&keys).ok()?;
+    if let Err(err) = keyring_entry(provider).and_then(|e| e.set_password(&serialized)) {
+        note_keyring_failure(&err);
+        log::warn!("Could not copy the {provider} key into July's keyring service: {err}");
+    }
+    Some(keys)
+}
+
+/// The names Jan's secret index lists in `jan_data`: provider names and
+/// generic secrets, never secret material. `None` when Jan has no index
+/// (Jan releases before it, or a folder that is not Jan's).
+pub(crate) fn jan_secret_names(jan_data: &std::path::Path) -> Option<BTreeSet<String>> {
+    let path = jan_data.join(SECRETS_INDEX_FILE_NAME);
+    path.is_file().then(|| read_index_at(&path))
+}
+
+/// Read one of Jan's stored key chains, for the import from Jan: Jan's
+/// keyring entry first, then Jan's encrypted fallback file in `jan_data`.
+/// Jan derives that file's key exactly as July does, so July can read it.
+/// Nothing of Jan's is changed.
+pub(crate) fn load_jan_provider_keys(jan_data: &std::path::Path, provider: &str) -> Vec<String> {
+    let keys = shared_keyring_load(provider);
+    if !keys.is_empty() {
+        return keys;
+    }
+    read_file_map(&jan_data.join(SECRETS_FILE_NAME))
+        .remove(provider)
+        .unwrap_or_default()
 }
 
 /// Store a single generic secret (e.g. the Hugging Face token) under `key`.

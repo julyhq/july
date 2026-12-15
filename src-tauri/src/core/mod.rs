@@ -8,6 +8,10 @@ pub mod cli;
 pub mod downloads;
 #[cfg(not(feature = "cli"))]
 pub mod filesystem;
+// The user-started import from Jan: desktop-only, it writes through the
+// desktop's settings store.
+#[cfg(not(feature = "cli"))]
+pub mod jan_import;
 pub mod mcp;
 // Desktop-only: the webview navigation guard.
 #[cfg(not(feature = "cli"))]

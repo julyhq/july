@@ -30,6 +30,7 @@ This file summarises the changes. The git history is the complete record.
 - The CLI is now `july` instead of `jan`: the binary, its help, its logo, its sign-in page and the names it reports over ACP, MCP and the ADK's RPC channel. Its User-Agent is `July-Agent/<version>`. The install scripts are `scripts/install-july-agent.sh` and `.ps1`, and `jan-agent.sh` is `july-agent.sh`. It still reads its config from `~/.jan`.
 - Renamed the app to **July**, with the identifier `io.github.julyhq.July` (`io.github.julyhq.July.ios` on iOS), the URL scheme `july://` and the publisher "July contributors".
 - July stores its data and settings in its own folders, separate from Jan's, and no longer recovers configuration from Jan's folders.
+- July keeps API keys under its own name in the system keychain (`july-providers`). July builds before this shared Jan's entry (`jan-providers`), so the two apps read and overwrote each other's keys. A key July stored there is copied over the first time July needs it; Jan's entry is left alone.
 - New placeholder icons.
 - The About screen says July is a community fork of Jan and keeps the Menlo Research notice, and its links point to this repository.
 - The Flatpak manifest uses the ID `io.github.julyhq.July`.
@@ -39,6 +40,12 @@ This file summarises the changes. The git history is the complete record.
 - The contributing guides point to July's repository, issues and `master` branch, and no longer link to Jan's Discord or say that signed commits are required.
 - `LICENSE` (also bundled with the app) is titled July and says July is a modified version of Jan. Menlo Research's copyright and attribution lines are unchanged.
 - `autoqa`, the end-to-end runner, installs, starts and removes July instead of Jan. Its cleanup scripts only touch July's app and data folders, and refuse to run outside CI unless `AUTOQA_ALLOW_CLEANUP=1` is set.
+
+### Import from Jan
+
+- July can import from Jan: conversations, settings and providers, API keys, and local models, each optional. To offer it, setup and Settings > General look for Jan's data folder and count what's in it, without opening the keychain; nothing is copied until you start an import.
+- Models can come over three ways: hard links (no extra space, Jan unchanged, same disk only), copies (any disk, twice the space), or a shared folder you choose (no extra space, any disk; Jan's model settings are pointed at it, with backups kept).
+- Imported settings leave out update checks, Jan-only entries and providers hosted by Jan. MCP servers come over switched off.
 
 ### Privacy
 

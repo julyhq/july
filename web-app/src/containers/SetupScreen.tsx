@@ -29,6 +29,9 @@ import {
 } from '@/hooks/useSetupChecklist'
 import { pickMmproj, type SetupModelOption } from '@/lib/setupModelOptions'
 import { DependencyAdvice } from './dialogs/DependencyAdvice'
+import { JanImportDialog } from './dialogs/JanImportDialog'
+import { useJanInstall } from '@/hooks/useJanInstall'
+import { modelsToImport } from '@/lib/janImport'
 import HeaderPage from './HeaderPage'
 
 /**
@@ -218,6 +221,16 @@ function SetupScreen() {
   // Nothing is probed until the user starts: the first page is an invitation,
   // not a progress report.
   const [hasStarted, setHasStarted] = useState(false)
+  // Offered on the welcome page when Jan's data is on this computer. Detection
+  // only reads files; nothing is imported unless the user starts it.
+  const { install: janInstall } = useJanInstall()
+  const [janImportOpen, setJanImportOpen] = useState(false)
+  const janHasData =
+    !!janInstall &&
+    (janInstall.conversations > 0 ||
+      janInstall.settings > 0 ||
+      modelsToImport(janInstall).length > 0)
+
   const beginSetup = useCallback(() => {
     setHasStarted(true)
     // Not awaited: the readiness checks are what report its progress.
@@ -723,6 +736,33 @@ function SetupScreen() {
                   <Button className="mt-6 w-full" onClick={beginSetup}>
                     {t('setup:startSetup')}
                   </Button>
+                )}
+
+                {currentPage.id === 'welcome' && janInstall && janHasData && (
+                  <div
+                    className="mt-4 rounded-lg border p-3"
+                    data-testid="setup-jan-import"
+                  >
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {t('janImport:found', {
+                        conversations: janInstall.conversations,
+                        models: modelsToImport(janInstall).length,
+                      })}
+                    </p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-2 w-full"
+                      onClick={() => setJanImportOpen(true)}
+                    >
+                      {t('janImport:title')}
+                    </Button>
+                    <JanImportDialog
+                      install={janInstall}
+                      open={janImportOpen}
+                      onOpenChange={setJanImportOpen}
+                    />
+                  </div>
                 )}
 
                 {/* The one fact a user cannot infer from a progress line:
