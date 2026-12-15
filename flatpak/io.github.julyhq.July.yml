@@ -116,7 +116,7 @@ modules:
       # (PINNED_TAG / PINNED_COMMIT), where build.rs looks for it by default;
       # this replaces the network clone in fetch-engine-source.sh
       - type: archive
-        url: https://github.com/ggml-org/llama.cpp/archive/refs/tags/b12649.tar.gz
+        url: https://github.com/ggml-org/llama.cpp/archive/refs/tags/b13264.tar.gz
         sha256: 9d701f5321fe7f3821dd9f91fdfb61e8043c5239cc0336c85f51133bed4d6ad8
         dest: src-tauri/plugins/tauri-plugin-llamacpp/vendor/llama.cpp
       - type: file
