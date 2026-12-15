@@ -409,6 +409,24 @@ jobs:
           env -i PATH="$(dirname "$JAN_BIN"):/usr/bin:/bin" HOME="$HOME" \
             JAN_BIN="$JAN_BIN" python3 -m unittest discover -s adk/python/tests -t adk/python
 
+  # rustfmt on every crate. Not gated by the changes job: cargo fmt reads no
+  # dependencies, so the whole check takes seconds.
+  fmt:
+    name: cargo fmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.1.0
+
+      # rust-toolchain.toml pins the version and components; rustup installs
+      # them. dtolnay/rust-toolchain's per-version refs are branches that get
+      # force-pushed, which breaks their commit pin in actions.lock.
+      - name: Install the pinned Rust toolchain
+        shell: bash
+        run: rustup toolchain install
+
+      - name: Check formatting
+        run: make check-fmt-rust
+
   # The one check to mark required. Path-gated jobs report "skipped" when a PR
   # does not reach them, and a required check that never reports blocks the
   # merge; this job always reports, and fails only on a real failure or
@@ -416,7 +434,7 @@ jobs:
   ci-ok:
     name: Rust Check passed
     if: always()
-    needs: [changes, app, test, versions, schema, crates, adk]
+    needs: [changes, fmt, app, test, versions, schema, crates, adk]
     runs-on: ubuntu-latest
     steps:
       - name: Fail on a failed or cancelled job

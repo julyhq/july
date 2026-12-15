@@ -236,6 +236,19 @@ check-cli:
 lint-cli:
 	cd src-tauri/jan-cli && cargo clippy --locked --no-default-features --features cli --all-targets -- -D warnings
 
+# Every Rust crate in the repo has its own Cargo.toml (most are separate
+# workspaces), so cargo fmt runs once per manifest. The rust-check `fmt` job
+# runs check-fmt-rust. Both use the toolchain rust-toolchain.toml pins.
+RUST_MANIFESTS = $(shell git ls-files '*Cargo.toml')
+
+fmt-rust:
+	@for m in $(RUST_MANIFESTS); do cargo fmt --manifest-path $$m || exit 1; done
+
+check-fmt-rust:
+	@status=0; for m in $(RUST_MANIFESTS); do \
+	  cargo fmt --manifest-path $$m --check || { echo "not formatted: $$m (run make fmt-rust)"; status=1; }; \
+	done; exit $$status
+
 # Build MLX server (macOS Apple Silicon only) - always builds, unless
 # JAN_MLX_PREBUILT_DIR holds a cached build of the same inputs
 # (build-utils/mlx-prebuilt.sh), which is then staged and signed the same way

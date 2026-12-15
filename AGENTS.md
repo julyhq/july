@@ -23,6 +23,7 @@ Read [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md) and [GOVERNANCE.md](GO
 | Lint plus all TypeScript tests | `make test-ts` |
 | Rust tests (as CI runs them) | `make test-ci-rust` |
 | CLI tests and lint | `make check-cli`, `make lint-cli` |
+| Format Rust (CI checks it) | `make fmt-rust`, `make check-fmt-rust` |
 | Type check the web app | `cd web-app && yarn tsc -b` |
 | E2E harness unit tests | `cd e2e && yarn test:unit && yarn typecheck` |
 | Regenerate icons | `yarn build:icon` |
