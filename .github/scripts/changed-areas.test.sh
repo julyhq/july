@@ -86,7 +86,7 @@ expect 'ADK cookbook page' 'docs/src/pages/docs/agent/adk.mdx' \
 
 expect 'ADK example' 'examples/adk/hello.mjs' rust=false jan_cli=true
 
-expect 'docs site' 'docs/src/pages/index.mdx' \
+expect 'docs sources' 'docs/src/pages/docs/desktop/index.mdx' \
   ts=false mlx=false rust=false cli=false jan_cli=false adk=false 'app=[]' "$none"
 
 expect 'unknown top-level file runs nothing' 'README.md' \
