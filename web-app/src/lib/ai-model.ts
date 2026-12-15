@@ -129,11 +129,12 @@ export function createLanguageModel(
       provider.base_url?.includes('127.0.0.1:')
         ? { Origin: 'tauri://localhost' }
         : {}),
-      // OpenRouter identification headers
+      // OpenRouter app attribution: names July on OpenRouter's app rankings
+      // instead of Jan. It identifies the app, not the user.
       ...(provider.provider === 'openrouter'
         ? {
-            'HTTP-Referer': 'https://jan.ai',
-            'X-Title': 'Jan',
+            'HTTP-Referer': 'https://github.com/julyhq/july',
+            'X-Title': 'July',
           }
         : {}),
     },
