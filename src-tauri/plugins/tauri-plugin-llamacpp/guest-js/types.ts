@@ -187,7 +187,7 @@ export interface DeviceList {
 
 
 // The ggml op diagnostic. These mirror `engine::diagnose::RootEvent` and
-// `engine::diag`; see docs/llamacpp-diagnostics/event-schema.md.
+// `engine::diag`; see design-notes/event-schema.md.
 
 /** Bump in lockstep with `engine::diagnose::SCHEMA_VERSION`. */
 export const DIAGNOSTICS_SCHEMA = 2

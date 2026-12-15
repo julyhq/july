@@ -128,8 +128,8 @@ else
       protocol/*)
         cli=true
         ;;
-      # adk_examples runs every example and checks the docs excerpts quoting them.
-      examples/adk/* | docs/src/pages/docs/agent/*)
+      # adk_examples runs every example.
+      examples/adk/*)
         jan_cli=true
         ;;
       adk/* | packages/adk/*)

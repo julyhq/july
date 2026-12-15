@@ -7,10 +7,6 @@
 //! a reader's terminal. The stub records every request, which is how the
 //! host-tool case proves the tool result reached the model rather than only
 //! that the example printed something.
-//!
-//! The docs pages quote these files. A fenced block whose meta names
-//! `filename="examples/adk/..."` must be a verbatim excerpt of that file,
-//! so a page cannot drift from the source this test runs.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -300,68 +296,6 @@ fn python_host_tool_round_trips() {
     host_tool("python/host_tool.py");
 }
 
-/// Every fenced block a docs page attributes to an example is a verbatim
-/// excerpt of it, and every example the test runs is quoted somewhere.
-#[test]
-fn the_docs_quote_the_examples_verbatim() {
-    let root = repo_root();
-    let pages = root.join("docs/src/pages/docs/agent");
-    let mut quoted = std::collections::BTreeSet::new();
-    for entry in std::fs::read_dir(&pages).expect("agent docs") {
-        let page = entry.expect("page").path();
-        if page.extension().is_none_or(|e| e != "mdx") {
-            continue;
-        }
-        let text = std::fs::read_to_string(&page).expect("read page");
-        let mut lines = text.lines();
-        while let Some(line) = lines.next() {
-            let Some(rest) = line.trim_start().strip_prefix("```") else {
-                continue;
-            };
-            let Some(file) = rest
-                .split("filename=\"")
-                .nth(1)
-                .and_then(|s| s.split('"').next())
-                .and_then(|f| f.strip_prefix("examples/adk/"))
-            else {
-                continue;
-            };
-            let block: Vec<&str> = lines
-                .by_ref()
-                .take_while(|l| l.trim_start() != "```")
-                .collect();
-            let source = std::fs::read_to_string(root.join("examples/adk").join(file))
-                .unwrap_or_else(|e| {
-                    panic!(
-                        "{} quotes {file}, which cannot be read: {e}",
-                        page.display()
-                    )
-                });
-            // An excerpt from inside a function reads better without the
-            // function's indentation, so both sides are compared dedented:
-            // the lines and their relative indentation must match exactly.
-            let excerpt = dedent(&block);
-            let source_lines: Vec<&str> = source.lines().collect();
-            let found = !excerpt.trim().is_empty()
-                && source_lines
-                    .windows(block.len())
-                    .any(|window| dedent(window) == excerpt);
-            assert!(
-                found,
-                "{} quotes {file}, but the block is not a verbatim excerpt of it:\n{excerpt}",
-                page.display()
-            );
-            quoted.insert(file.to_string());
-        }
-    }
-    for file in EXAMPLES {
-        assert!(
-            quoted.contains(file),
-            "no docs page quotes examples/adk/{file}"
-        );
-    }
-}
-
 /// The examples the tests above run. A file added under `examples/adk/`
 /// without a test here would be published untested, so the directory must
 /// hold exactly these.
@@ -400,21 +334,4 @@ fn every_example_is_run() {
         found, EXAMPLES,
         "every file under examples/adk/ needs a test that runs it"
     );
-}
-
-/// Lines with their shared leading whitespace removed, joined. Blank lines do
-/// not count toward the shared indent, so a paragraph break inside a function
-/// does not make the whole excerpt unindentable.
-fn dedent(lines: &[&str]) -> String {
-    let indent = lines
-        .iter()
-        .filter(|l| !l.trim().is_empty())
-        .map(|l| l.len() - l.trim_start().len())
-        .min()
-        .unwrap_or(0);
-    lines
-        .iter()
-        .map(|l| l.get(indent..).unwrap_or("").trim_end())
-        .collect::<Vec<_>>()
-        .join("\n")
 }

@@ -81,12 +81,9 @@ expect 'build-utils reach llamacpp' 'src-tauri/build-utils/fetch-engine-source.s
 expect 'committed protocol schema' 'protocol/schema.json' \
   ts=false rust=false cli=true jan_cli=true adk=true 'app=["cli"]'
 
-expect 'ADK cookbook page' 'docs/src/pages/docs/agent/adk.mdx' \
-  rust=false cli=false jan_cli=true 'app=[]' 'crates=["jan-cli"]'
-
 expect 'ADK example' 'examples/adk/hello.mjs' rust=false jan_cli=true
 
-expect 'docs sources' 'docs/src/pages/docs/desktop/index.mdx' \
+expect 'wiki-style markdown' 'notes/guide.md' \
   ts=false mlx=false rust=false cli=false jan_cli=false adk=false 'app=[]' "$none"
 
 expect 'unknown top-level file runs nothing' 'README.md' \

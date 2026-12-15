@@ -182,7 +182,7 @@ jobs:
       # reaches it. This is its whole suite (`make check-cli`): the binary-level
       # RPC and ACP tests, stream-json, the TUI, telemetry, and adk_examples,
       # which runs the ADK cookbook's source with the runner's own node and
-      # python3 and checks every docs excerpt still matches the file it quotes.
+      # python3.
       - name: cargo test (jan-cli)
         run: make check-cli
 
