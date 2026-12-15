@@ -31,13 +31,13 @@
   },
   "dependencies": {
     "@janhq/extension-api": "workspace:*",
-    "acorn": "^8.15.0",
-    "ses": "^2.3.0"
+    "acorn": "^8.19.2",
+    "ses": "^2.4.1"
   },
   "devDependencies": {
-    "@types/node": "^22.10.0",
-    "rolldown": "1.0.0-beta.1",
-    "typescript": "5.9.2",
+    "@types/node": "^22.20.8",
+    "rolldown": "1.5.0",
+    "typescript": "5.9.3",
     "vitest": "3.2.7"
   },
   "packageManager": "yarn@4.5.3"
