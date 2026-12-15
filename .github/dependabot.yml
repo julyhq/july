@@ -8,8 +8,11 @@
 # the version ignores.
 #
 # Some dependencies must move together (see AGENTS.md): the Tauri crates
-# and their @tauri-apps/* npm packages. The major-version ignore covers
-# them. The llama.cpp pin lives in build.rs, where Dependabot never sees it.
+# and their @tauri-apps/* npm packages. Dependabot is kept off them entirely,
+# minor and patch included: it updates each lockfile on its own and only the
+# crates it can, so it once paired tauri 2.11.6 with a newer tauri-utils
+# (2.11.1) whose AppConfig it does not compile against. The llama.cpp pin lives in build.rs, where
+# Dependabot never sees it.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -26,6 +29,7 @@ updates:
     ignore:
       - dependency-name: '*'
         update-types: [version-update:semver-major]
+      - dependency-name: '@tauri-apps/*'
   - package-ecosystem: cargo
     directories:
       - /src-tauri
@@ -44,6 +48,8 @@ updates:
     ignore:
       - dependency-name: '*'
         update-types: [version-update:semver-major]
+      - dependency-name: 'tauri'
+      - dependency-name: 'tauri-*'
   - package-ecosystem: pip
     directories:
       - /adk/python

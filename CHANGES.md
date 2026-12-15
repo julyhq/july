@@ -20,6 +20,7 @@ This file summarises the changes. The git history is the complete record.
 
 - Security upgrades for the open Dependabot alerts that have a fix: `tar` 8 (also through `node-gyp` 13), `vitest` 4, `zod` 4 everywhere (TanStack Router 1.17x, rolldown 1.5), `i18next` 26 with `react-i18next` 17, `katex` 0.18, `glob` 15, `minimatch` 11, `typescript-eslint` 8.76 and `eslint` 9.39. `cpx`, an unused `rimraf` 3 and the unused `istanbul-*` packages are removed, which also removes the old `braces` and `decode-uri-component`.
 - Rolldown 1.x no longer writes `"use strict"` into IIFE bundles. The worker prelude and the sample extension now ask for it, since SES refuses to start in sloppy mode.
+- Dependabot no longer proposes updates to the Tauri crates or the `@tauri-apps/*` packages, which have to move together and are updated by hand.
 
 ### Engine
 

@@ -64,7 +64,7 @@ The Engine Build workflow builds the worker on pull requests that touch the pin,
 
 ## Dependencies that move together
 
-Some dependencies must be updated in step. Dependabot ignores their major versions; update them by hand in one pull request:
+Some dependencies must be updated in step. Dependabot leaves the Tauri crates and packages alone entirely (it would bump them one lockfile at a time); update these by hand in one pull request:
 
 - the llama.cpp pin (see above) and the Flatpak archive hash
 - the Tauri crates (`tauri`, `tauri-build`, `tauri-plugin-*`) and their `@tauri-apps/*` npm packages

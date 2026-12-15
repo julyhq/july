@@ -49,7 +49,12 @@ describe('useLocalize', () => {
   it('re-renders with the new language when it changes', () => {
     const { result } = renderHook(() => useLocalize())
     expect(result.current({ l10n }, '%greet.title%')).toBe('Say hello')
-    act(() => useGeneralSetting.getState().setCurrentLanguage('ja'))
+    // A block body, not an expression: a persisted store's setter returns the
+    // storage write's promise, and act() would treat it as an async act that
+    // nobody awaits, so the re-render would never be flushed.
+    act(() => {
+      useGeneralSetting.getState().setCurrentLanguage('ja')
+    })
     expect(result.current({ l10n }, '%greet.title%')).toBe('Konnichiwa')
   })
 })
