@@ -19,7 +19,7 @@ These happen only when you do something that needs them.
 | Destination | When | What is sent |
 |---|---|---|
 | Hugging Face (`huggingface.co` and its file CDN) | You search for or download a model | Search terms, model and file names; your Hugging Face token if you set one |
-| Cloud model providers you configure (OpenAI, Anthropic, Mistral, Groq, DeepSeek, Azure OpenAI, others) | You chat with one of their models, or sign in to one | Your messages, attachments and tool results for that conversation, and your API key for that provider |
+| Cloud model providers you configure (OpenAI, Anthropic, Mistral, Groq, DeepSeek, Azure OpenAI, others) | You chat with one of their models, or sign in to one | Your messages, attachments and tool results for that conversation, and your API key for that provider. Requests to OpenRouter also name July as the app (`X-Title`, `HTTP-Referer`), which identifies the app, not you |
 | Web search provider you choose (Exa by default, or Brave, Tavily, SearXNG, You.com and others) | A model uses the web search tool in a conversation | The search query, and your key for that provider |
 | Web pages | A model fetches a page with the web fetch tool, or you open a link | A normal web request for that page |
 | MCP servers you add | A model calls one of their tools | Whatever the tool call contains. Servers started with `npx` or `uvx` are downloaded from npm or PyPI the first time |
@@ -33,11 +33,7 @@ These are Jan's defaults, which July still has today. They are being removed bef
 
 | Destination | What happens now | Plan |
 |---|---|---|
-| `apps.jan.ai` (Hugging Face proxy) | Model downloads from Hugging Face are routed through Jan's servers. Your Hugging Face token is sent along with them, with a session ID derived from your computer's hostname | Download straight from Hugging Face |
-| Update check | The app checks for updates every hour, with a persistent session ID in the request. July's builds point this at this repository's releases, not Jan's servers, but the ID is still sent | Drop the ID; check only when you allow it |
-| `delta.jan.ai`, `apps-nightly.jan.ai` (CLI updater) | The `jan` CLI checks Jan's servers for its own updates, with a persistent install ID stored in `~/.jan/cli_telemetry.json`. Setting `JAN_CLI_NO_UPDATE_CHECK` turns it off | Remove, or point at July's releases with signature checks and no ID |
-| `www.google.com/s2/favicons` | Icons for web search providers and links are fetched from Google, which reveals which sites you look at | Bundle the provider icons; no remote favicons |
-| PostHog | The analytics code is still present but inactive: July's builds have no analytics key, and it only ever ran after you opted in | Remove the code and its hosts from the content security policy |
+| Update check | The app checks this repository's releases for updates every hour on its own. The request carries only July's version and platform: no install or session ID | Check only when you allow it |
 
 ## Changes to this file
 

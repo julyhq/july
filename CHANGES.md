@@ -24,3 +24,12 @@ This file summarises the changes. The git history is the complete record.
 - The updater uses July's own signing key and checks this repository's releases only.
 - The interface, its translations, the default assistant, the agent's identity and git author, the name July gives MCP servers and the local API server's description say July instead of Jan. Model names such as Jan V3.5 and links to Jan's documentation are unchanged.
 - The contributing guides point to July's repository, issues and `master` branch, and no longer link to Jan's Discord or say that signed commits are required.
+
+### Privacy
+
+- Model downloads go straight to Hugging Face. Jan routed them through its own mirror (`apps.jan.ai`), with a session ID and your Hugging Face token.
+- Update checks carry no install or session ID, and are no longer signed with a key built into the app.
+- The `jan` CLI no longer contacts Jan's servers (`apps-nightly.jan.ai`, `delta.jan.ai`) and no longer keeps an install ID in `~/.jan/cli_telemetry.json`. It checks for its own updates only if a build sets an update manifest URL, and July's builds don't yet.
+- PostHog analytics are removed: the code, the consent prompt and setup page, the Privacy settings page, and the PostHog hosts in the content security policy.
+- Web search results, citations and providers show local icons. Jan fetched favicons from Google for each host.
+- Requests to OpenRouter name July as the app, not Jan.
