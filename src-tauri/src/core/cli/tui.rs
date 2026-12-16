@@ -1418,11 +1418,7 @@ impl ModelPicker {
         roles: &[&str],
         current_model: &str,
     ) -> Option<Self> {
-        pairs.sort_by(|a, b| match (a.0 == "tokamak", b.0 == "tokamak") {
-            (true, false) => std::cmp::Ordering::Less,
-            (false, true) => std::cmp::Ordering::Greater,
-            _ => a.cmp(b),
-        });
+        pairs.sort();
         pairs.dedup();
         let roles = roles
             .iter()
@@ -18420,7 +18416,7 @@ const SLASH_COMMANDS: &[SlashCommand] = &[
     SlashCommand {
         name: "/login",
         hint: "[--paste-token]",
-        description: "Sign in to a provider",
+        description: "Sign in to a provider (--paste-token: Tokamak API key)",
         alias_of: None,
     },
     SlashCommand {
@@ -23076,13 +23072,8 @@ fn clamp_line(line: Line<'static>, width: u16) -> Line<'static> {
 
 fn open_login_picker_at(app: &mut App, selected_provider: Option<&str>) {
     let mut providers = crate::core::cli::auth::provider_catalog();
-    // Pin Tokamak to the top (the default provider), then list the rest in
-    // name order so the picker is stable and predictable.
-    providers.sort_by(|a, b| match (a.id == "tokamak", b.id == "tokamak") {
-        (true, false) => std::cmp::Ordering::Less,
-        (false, true) => std::cmp::Ordering::Greater,
-        _ => a.name.cmp(b.name),
-    });
+    // Name order, none first: July has no default cloud provider.
+    providers.sort_by(|a, b| a.name.cmp(b.name));
     let items = providers
         .into_iter()
         .map(|provider| {
@@ -23460,22 +23451,7 @@ fn account_login_error_message(provider: &str) -> String {
 }
 
 fn login_error_message(provider: &str, error: crate::core::cli::auth::LoginError) -> String {
-    let message = match error {
-        crate::core::cli::auth::LoginError::InvalidKey(message)
-        | crate::core::cli::auth::LoginError::Unavailable(message) => message,
-        crate::core::cli::auth::LoginError::Persist(_) => {
-            "could not save sign-in securely".to_string()
-        }
-        crate::core::cli::auth::LoginError::OAuth(_) => {
-            "could not complete browser sign-in".to_string()
-        }
-        crate::core::cli::auth::LoginError::Unauthorized => {
-            "that API key was not accepted".to_string()
-        }
-        crate::core::cli::auth::LoginError::RateLimited => {
-            "that API key is rate limited - wait and try again".to_string()
-        }
-    };
+    let message = error.user_message();
     format!("{provider} sign-in failed: {message}")
 }
 
@@ -37084,11 +37060,7 @@ fn a() {}
             // Claude, Codex, DeepSeek, OpenCode. (catalog keeps its own order.)
             let ordered = |catalog: &Vec<crate::core::cli::auth::ProviderDefinition>| {
                 let mut providers = catalog.clone();
-                providers.sort_by(|a, b| match (a.id == "tokamak", b.id == "tokamak") {
-                    (true, false) => std::cmp::Ordering::Less,
-                    (false, true) => std::cmp::Ordering::Greater,
-                    _ => a.name.cmp(b.name),
-                });
+                providers.sort_by(|a, b| a.name.cmp(b.name));
                 providers
             };
             let ordered = ordered(&catalog);
@@ -37131,10 +37103,10 @@ fn a() {}
                     })
                     .collect::<Vec<_>>()
             );
-            // Tokamak is the first row.
+            // Name order, so no provider is placed first.
             assert_eq!(
                 picker.items.first().map(|i| i.value.as_str()),
-                Some("tokamak")
+                Some("anthropic")
             );
             assert!(picker
                 .items
@@ -40892,8 +40864,7 @@ fn a() {}
             .unwrap();
 
             let mut app = test_app();
-            super::open_login_picker(&mut app);
-            // Tokamak is pinned to the top of the login picker.
+            super::open_login_picker_at(&mut app, Some("tokamak"));
             let rt = tokio::runtime::Runtime::new().unwrap();
             rt.block_on(async {
                 press(&mut app, KeyCode::Char('x'), KeyModifiers::NONE).await;
@@ -40910,9 +40881,10 @@ fn a() {}
                 "login picker stays open after sign-out"
             );
             let picker = app.picker.as_ref().unwrap();
-            assert_eq!(picker.items[0].value, "tokamak");
+            let row = &picker.items[picker.selected];
+            assert_eq!(row.value, "tokamak");
             assert_eq!(
-                picker.items[0].hint.as_deref(),
+                row.hint.as_deref(),
                 Some("not signed in"),
                 "row hint flips to not signed in"
             );
@@ -57506,7 +57478,7 @@ fn a() {}
         );
     }
     #[test]
-    fn model_picker_pins_tokamak_scope_and_models_first() {
+    fn model_picker_puts_no_provider_first() {
         let picker = super::ModelPicker::from_pairs(
             vec![
                 ("anthropic".into(), "claude-sonnet".into()),
@@ -57517,9 +57489,10 @@ fn a() {}
         )
         .unwrap();
 
-        assert_eq!(picker.scopes[1].label, "tokamak");
-        assert_eq!(picker.items[0].provider, "tokamak");
-        assert_eq!(picker.items[0].model, "tokamak-1-preview");
+        // Name order: Tokamak is not pinned to the top.
+        assert_eq!(picker.scopes[1].label, "anthropic");
+        assert_eq!(picker.items[0].provider, "anthropic");
+        assert_eq!(picker.items[2].provider, "tokamak");
     }
 
     #[test]
@@ -58285,8 +58258,7 @@ fn a() {}
             let rt = tokio::runtime::Runtime::new().unwrap();
 
             let mut app = test_app();
-            super::open_login_picker(&mut app);
-            assert_eq!(app.picker.as_ref().unwrap().items[0].value, "tokamak");
+            super::open_login_picker_at(&mut app, Some("tokamak"));
             rt.block_on(press(&mut app, KeyCode::Enter, KeyModifiers::NONE));
             assert!(
                 app.login.is_none() && !app.login_device_request,
@@ -58295,7 +58267,7 @@ fn a() {}
             assert!(refused(&app), "Enter: {}", transcript_text(&app));
 
             let mut app = test_app();
-            super::open_login_picker(&mut app);
+            super::open_login_picker_at(&mut app, Some("tokamak"));
             rt.block_on(press(&mut app, KeyCode::Char('x'), KeyModifiers::NONE));
             assert!(refused(&app), "x: {}", transcript_text(&app));
             assert_native_tokamak_untouched(&before, "/login picker");

@@ -429,7 +429,7 @@ function General() {
                   description={t('settings:general.janCliDesc')}
                   actions={
                     <a
-                      href="https://www.jan.ai/docs/agent/quickstart"
+                      href="https://github.com/julyhq/july/wiki/Agent-Quickstart"
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -562,7 +562,7 @@ function General() {
                 description={t('settings:general.documentationDesc')}
                 actions={
                   <a
-                    href="https://jan.ai/docs"
+                    href="https://github.com/julyhq/july/wiki"
                     target="_blank"
                     rel="noopener noreferrer"
                   >

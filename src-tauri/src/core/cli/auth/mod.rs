@@ -147,6 +147,21 @@ pub enum LoginError {
     OAuth(String),
 }
 
+impl LoginError {
+    /// What to tell the user. Never includes the credential.
+    pub fn user_message(self) -> String {
+        match self {
+            LoginError::InvalidKey(message) | LoginError::Unavailable(message) => message,
+            LoginError::Persist(_) => "could not save sign-in securely".to_string(),
+            LoginError::OAuth(_) => "could not complete browser sign-in".to_string(),
+            LoginError::Unauthorized => "that API key was not accepted".to_string(),
+            LoginError::RateLimited => {
+                "that API key is rate limited - wait and try again".to_string()
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

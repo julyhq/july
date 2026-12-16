@@ -197,7 +197,8 @@ fn initialize_response(req: &InitializeRequest) -> InitializeResponse {
         vec![AuthMethod::Terminal(
             AuthMethodTerminal::new("jan-login", "Sign in to July")
                 .description(
-                    "Opens `july login` to sign in to Tokamak and save an API key".to_string(),
+                    "Opens `july login` to sign in to a cloud provider and save an API key"
+                        .to_string(),
                 )
                 .args(vec![LOGIN_ARG.to_string()]),
         )]

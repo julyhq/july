@@ -1,5 +1,7 @@
-//! Terminal sign-in UX for Tokamak: the plain-stdout counterpart to the TUI's
-//! `/login` overlay. Both drive [`super::tokamak`]; only presentation differs.
+//! Terminal sign-in: the plain-stdout counterpart to the TUI's `/login`
+//! overlay. The user picks a provider from [`super::auth::provider_catalog`];
+//! none is the default. Tokamak keeps its browser-approval flow
+//! ([`super::tokamak`]); the others take an API key.
 //!
 //! `july login` runs this directly. The TUI no longer forces this flow on a
 //! fresh install -- it launches with an empty model and shows a one-line
@@ -32,15 +34,36 @@ pub fn reject_headless_without_provider(
     Ok(())
 }
 
-/// Sign in to Tokamak from a plain terminal.
+/// Sign in to a cloud provider from a plain terminal.
 ///
-/// The default flow is browser-approval: the CLI creates a sign-in session,
-/// opens the authorize page (any device can approve), and polls for the minted
-/// key. When the server predates the `/auth/cli/sessions` endpoints (404/405 on
-/// create), it falls back to the legacy paste-a-key flow automatically; a piped
-/// stdin (`echo $KEY | july login`) and `--paste-token` force the paste flow.
-pub async fn run_login(paste_token: bool) -> Result<(), String> {
-    if !std::io::stdin().is_terminal() {
+/// `provider` names one from the catalog; without it an interactive run asks,
+/// and a piped run refuses, since nothing says where the key should go.
+/// `--paste-token` alone means Tokamak's paste flow, as it always has.
+///
+/// Tokamak's flow is browser-approval: the CLI creates a sign-in session, opens
+/// the authorize page (any device can approve), and polls for the minted key.
+/// When the server predates the `/auth/cli/sessions` endpoints (404/405 on
+/// create), it falls back to the paste-a-key flow automatically; a piped stdin
+/// (`echo $KEY | july login --provider tokamak`) and `--paste-token` force it.
+pub async fn run_login(paste_token: bool, provider: Option<&str>) -> Result<(), String> {
+    let provider = match provider {
+        Some(id) => Some(resolve_provider(id)?),
+        None if paste_token => Some(tokamak::PROVIDER.to_string()),
+        None => None,
+    };
+    let interactive = std::io::stdin().is_terminal();
+    let provider = match provider {
+        Some(id) => id,
+        None if interactive => match choose_provider().await? {
+            Some(id) => id,
+            None => return Err(cancelled_message()),
+        },
+        None => return Err(piped_without_provider_message()),
+    };
+    if provider != tokamak::PROVIDER {
+        return login_with_key(&provider, interactive).await;
+    }
+    if !interactive {
         return login_from_stdin().await;
     }
     if paste_token {
@@ -155,6 +178,137 @@ async fn login_from_stdin() -> Result<(), String> {
     Ok(())
 }
 
+/// The catalog id for `id`, case ignored, or the list of valid ones.
+fn resolve_provider(id: &str) -> Result<String, String> {
+    let catalog = super::auth::provider_catalog();
+    catalog
+        .iter()
+        .find(|p| p.id.eq_ignore_ascii_case(id.trim()))
+        .map(|p| p.id.to_string())
+        .ok_or_else(|| {
+            let ids: Vec<&str> = sorted_catalog_ids(&catalog);
+            format!("unknown provider `{id}`; choose one of: {}", ids.join(", "))
+        })
+}
+
+/// Catalog ids in the order the picker shows them: by display name, so no
+/// provider is placed first.
+fn sorted_catalog_ids(catalog: &[super::auth::ProviderDefinition]) -> Vec<&'static str> {
+    let mut sorted: Vec<&super::auth::ProviderDefinition> = catalog.iter().collect();
+    sorted.sort_by(|a, b| a.name.cmp(b.name));
+    sorted.into_iter().map(|p| p.id).collect()
+}
+
+/// Ask which provider to sign in to. `None` when the user enters nothing.
+async fn choose_provider() -> Result<Option<String>, String> {
+    let catalog = super::auth::provider_catalog();
+    let ids = sorted_catalog_ids(&catalog);
+    println!();
+    println!("Sign in to which provider?");
+    for (n, id) in ids.iter().enumerate() {
+        let name = catalog.iter().find(|p| p.id == *id).map_or(*id, |p| p.name);
+        println!("  {}. {name} ({id})", n + 1);
+    }
+    println!();
+    for _ in 0..MAX_ATTEMPTS {
+        let line = tokio::task::spawn_blocking(|| {
+            use std::io::Write;
+            print!("Number or id (Enter to cancel): ");
+            let _ = std::io::stdout().flush();
+            let mut line = String::new();
+            std::io::stdin().read_line(&mut line).map(|_| line)
+        })
+        .await
+        .map_err(|e| format!("provider prompt failed: {e}"))?
+        .map_err(|e| format!("could not read the choice: {e}"))?;
+        let choice = line.trim();
+        if choice.is_empty() {
+            return Ok(None);
+        }
+        if let Some(id) = pick(choice, &ids) {
+            return Ok(Some(id.to_string()));
+        }
+        eprintln!("`{choice}` is not on the list.");
+    }
+    Err("no provider chosen".to_string())
+}
+
+/// A picker answer: a 1-based number or an id, case ignored.
+fn pick<'a>(choice: &str, ids: &[&'a str]) -> Option<&'a str> {
+    if let Ok(n) = choice.parse::<usize>() {
+        return n.checked_sub(1).and_then(|i| ids.get(i)).copied();
+    }
+    ids.iter()
+        .copied()
+        .find(|id| id.eq_ignore_ascii_case(choice))
+}
+
+/// API-key sign-in for any catalog provider but Tokamak: verify the key against
+/// the provider's model list, then store it. Interactive runs prompt with a
+/// mask; piped runs read the key from stdin.
+async fn login_with_key(provider: &str, interactive: bool) -> Result<(), String> {
+    let definition = super::auth::provider_by_id(provider)
+        .ok_or_else(|| format!("unknown provider `{provider}`"))?;
+    let name = definition.name;
+    let fail = |e: super::auth::LoginError| format!("{name} sign-in failed: {}", e.user_message());
+    if !interactive {
+        let mut piped = String::new();
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut piped)
+            .map_err(|e| format!("could not read the API key from stdin: {e}"))?;
+        if piped.trim().is_empty() {
+            return Err(piped_empty_message());
+        }
+        let result = super::auth::providers::login_with_api_key(&definition, &piped)
+            .await
+            .map_err(fail)?;
+        report_key_login(name, &result);
+        return Ok(());
+    }
+    println!();
+    println!("{name}: {}", definition.api_key.hint);
+    println!("The key is masked as you type or paste. Enter verifies, Esc cancels.");
+    let prompt = format!("Paste your {name} API key: ");
+    let mut last_error = None;
+    for attempt in 1..=MAX_ATTEMPTS {
+        let prompt = prompt.clone();
+        let entered = tokio::task::spawn_blocking(move || secret_input::read_masked_line(&prompt))
+            .await
+            .map_err(|e| format!("key prompt failed: {e}"))??;
+        let Some(entered) = entered else {
+            return Err(cancelled_message());
+        };
+        println!("Verifying...");
+        match super::auth::providers::login_with_api_key(&definition, &entered).await {
+            Ok(result) => {
+                report_key_login(name, &result);
+                return Ok(());
+            }
+            Err(e) => {
+                let message = fail(e);
+                if attempt < MAX_ATTEMPTS {
+                    eprintln!("{message}");
+                    println!();
+                }
+                last_error = Some(message);
+            }
+        }
+    }
+    Err(last_error.unwrap_or_else(|| "sign-in failed".to_string()))
+}
+
+fn report_key_login(name: &str, result: &super::auth::LoginResult) {
+    println!();
+    match result.models.len() {
+        1 => println!("Signed in to {name} - 1 model available."),
+        n => println!("Signed in to {name} - {n} models available."),
+    }
+    println!("  key saved to {}", result.config_path.display());
+    if let Some(model) = &result.default_model {
+        println!("  default model: {model}");
+    }
+    println!();
+}
+
 /// Read the key, echoing a mask so the user can see a paste land. `None` means
 /// the user abandoned the prompt. Runs on a blocking thread: the prompt owns the
 /// terminal while it waits, which must not stall the async runtime.
@@ -166,7 +320,7 @@ async fn prompt_for_key() -> Result<Option<String>, String> {
 
 /// Why we stopped when there is nobody at the keyboard to paste a key.
 fn headless_message() -> String {
-    "no AI provider is configured. Run `july login` to sign in to Tokamak, or set one manually:\n  \
+    "no AI provider is configured. Run `july login` to sign in to a cloud provider, or set one manually:\n  \
      july config set --provider <id> --api-key <key> --base-url <url>\nA key can also be passed \
      per run with --api-key or $JAN_API_KEY."
         .to_string()
@@ -177,16 +331,22 @@ fn headless_message() -> String {
 fn piped_empty_message() -> String {
     format!(
         "no API key on stdin. Either run `july login` from a terminal, pipe the key in:\n  echo \
-         $TOKAMAK_API_KEY | july login\nor set it directly:\n  july config set --provider {} \
-         --api-key <key> --base-url {}",
-        tokamak::PROVIDER,
-        tokamak::base_url()
+         $API_KEY | july login --provider <id>\nor set it directly:\n  july config set \
+         --provider <id> --api-key <key> --base-url <url>"
     )
+}
+
+/// A piped `july login` with no `--provider`: there's nobody to ask which one.
+fn piped_without_provider_message() -> String {
+    "no provider given. Pipe the key in with one named:\n  echo $API_KEY | july login \
+     --provider <id>\nor run `july login` from a terminal to choose, or set it directly:\n  \
+     july config set --provider <id> --api-key <key> --base-url <url>"
+        .to_string()
 }
 
 fn cancelled_message() -> String {
     "sign-in cancelled. Run `july login` when you have a key, or configure a provider manually \
-     with `july config set`.\nAlready running a model locally? Point Jan at the desktop app's API \
+     with `july config set`.\nAlready running a model locally? Point July at the desktop app's API \
      server:\n  july config set --provider july --base-url http://localhost:1337/v1 --model <model>"
         .to_string()
 }
@@ -227,6 +387,7 @@ mod tests {
             cancelled_message(),
             headless_message(),
             piped_empty_message(),
+            piped_without_provider_message(),
         ] {
             assert!(message.contains("july login"), "{message}");
             assert!(message.contains("july config set"), "{message}");
@@ -234,6 +395,30 @@ mod tests {
         // The piped variant must not tell the user to re-run what just failed as
         // if nothing else were possible.
         assert!(piped_empty_message().contains("| july login"));
+    }
+
+    #[test]
+    fn picker_takes_a_number_or_an_id_and_puts_no_provider_first() {
+        let catalog = super::super::auth::provider_catalog();
+        let ids = sorted_catalog_ids(&catalog);
+        assert_eq!(ids.len(), catalog.len());
+        // By display name: Claude, Codex, DeepSeek, OpenCode, Tokamak.
+        assert_eq!(
+            ids,
+            ["anthropic", "openai", "deepseek", "opencode", "tokamak"]
+        );
+        assert_eq!(pick("1", &ids), Some("anthropic"));
+        assert_eq!(pick("TOKAMAK", &ids), Some("tokamak"));
+        assert_eq!(pick("0", &ids), None);
+        assert_eq!(pick("99", &ids), None);
+        assert_eq!(pick("nope", &ids), None);
+    }
+
+    #[test]
+    fn an_unknown_provider_lists_the_valid_ones() {
+        assert_eq!(resolve_provider(" DeepSeek ").unwrap(), "deepseek");
+        let err = resolve_provider("nope").unwrap_err();
+        assert!(err.contains("deepseek") && err.contains("tokamak"), "{err}");
     }
 
     #[test]

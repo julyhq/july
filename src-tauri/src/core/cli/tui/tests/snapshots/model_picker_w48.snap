@@ -4,12 +4,12 @@ expression: render_snapshot(buf)
 ---
 |╭ Models ──────────────────────────────────────╮|
 |│   All models               5│All available … │|
-|│   tokamak                  1│⌕ █             │|
-|│   anthropic                2│  tokamak / to… │|
+|│   anthropic                2│⌕ █             │|
 |│   openai                   2│  anthropic / … │|
-|│                             │  anthropic / … │|
+|│   tokamak                  1│  anthropic / … │|
 |│                             │▶ openai / gpt… │|
 |│                             │  openai / gpt… │|
+|│                             │  tokamak / to… │|
 |│                             │                │|
 |│                             │                │|
 |│                             │                │|
@@ -36,10 +36,10 @@ expression: render_snapshot(buf)
  4 47..48 fg=#56B6C2
  5 0..1 fg=#56B6C2
  5 30..31 fg=#808080
+ 5 31..46 mod=BOLD | REVERSED
  5 47..48 fg=#56B6C2
  6 0..1 fg=#56B6C2
  6 30..31 fg=#808080
- 6 31..46 mod=BOLD | REVERSED
  6 47..48 fg=#56B6C2
  7 0..1 fg=#56B6C2
  7 30..31 fg=#808080

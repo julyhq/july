@@ -250,14 +250,18 @@ enum Commands {
         #[command(subcommand)]
         cmd: CliCommands,
     },
-    /// Sign in to Tokamak and save the API key to ~/.jan/config.toml
+    /// Sign in to a cloud provider and save its API key to ~/.jan/config.toml
     #[command(display_order = 2)]
     Login {
-        /// Skip the browser approval and paste an API key instead (the legacy flow)
+        /// Tokamak only: skip the browser approval and paste an API key instead
         #[arg(long)]
         paste_token: bool,
+        /// Provider to sign in to (openai, anthropic, opencode, deepseek, tokamak);
+        /// asked for when omitted
+        #[arg(long)]
+        provider: Option<String>,
     },
-    /// Show or manage the Tokamak sign-in
+    /// Show or manage a Tokamak sign-in
     #[command(display_order = 3)]
     Auth {
         #[command(subcommand)]
@@ -906,8 +910,13 @@ async fn main() {
 
     match command {
         Commands::Cli { cmd } => handle_cli(cmd).await,
-        Commands::Login { paste_token } => {
-            if let Err(e) = app_lib::core::cli::login::run_login(paste_token).await {
+        Commands::Login {
+            paste_token,
+            provider,
+        } => {
+            if let Err(e) =
+                app_lib::core::cli::login::run_login(paste_token, provider.as_deref()).await
+            {
                 eprintln!("Error: {e}");
                 std::process::exit(1);
             }
@@ -952,7 +961,7 @@ async fn handle_acp(login: bool) {
     // The terminal auth method: the client relaunches `july acp --login` in a
     // terminal it shows the user, and a zero exit means signed in.
     let result = if login {
-        app_lib::core::cli::login::run_login(false).await
+        app_lib::core::cli::login::run_login(false, None).await
     } else {
         acp::serve().await
     };
@@ -2176,9 +2185,17 @@ mod tests {
         let cli = Cli::parse_from(["jan", "login"]);
         assert!(matches!(
             cli.command,
-            Some(Commands::Login { paste_token: false })
+            Some(Commands::Login {
+                paste_token: false,
+                provider: None
+            })
         ));
         assert!(Cli::try_parse_from(["jan", "login", "sk-key"]).is_err());
+        let cli = Cli::parse_from(["jan", "login", "--provider", "deepseek"]);
+        assert!(matches!(
+            cli.command,
+            Some(Commands::Login { provider: Some(p), .. }) if p == "deepseek"
+        ));
     }
 
     #[test]
@@ -2186,7 +2203,10 @@ mod tests {
         let cli = Cli::parse_from(["jan", "login", "--paste-token"]);
         assert!(matches!(
             cli.command,
-            Some(Commands::Login { paste_token: true })
+            Some(Commands::Login {
+                paste_token: true,
+                ..
+            })
         ));
     }
 
