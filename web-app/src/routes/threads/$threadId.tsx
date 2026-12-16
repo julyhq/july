@@ -104,7 +104,7 @@ import {
   OUT_OF_CONTEXT_SIZE,
   isContextOverflowMessage,
   isLocalContextOverflowMessage,
-  parseContextOverflow,
+  parseLocalContextOverflow,
 } from '@/utils/error'
 import { useTranslation, i18n } from '@/i18n/react-i18next-compat'
 import {
@@ -685,7 +685,7 @@ function ThreadDetail() {
   const contextBannerMessage = useMemo(() => {
     const raw = contextLimitError?.message
     if (!raw) return undefined
-    const info = parseContextOverflow(raw)
+    const info = parseLocalContextOverflow(raw)
     if (info)
       return t('model-errors:contextOverflowDetail', {
         request: info.requestTokens.toLocaleString(),

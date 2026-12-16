@@ -1186,3 +1186,90 @@ async fn an_unreachable_server_reports_a_disconnect() {
     let result = route_call(&servers, "search", None, None).await;
     assert!(result.unwrap_err().starts_with("disconnected"));
 }
+
+/// janhq/jan#9816: a cancelled or timed-out tool call tells the server to
+/// stop, through `notifications/cancelled`.
+mod tool_call_cancel {
+    use super::super::commands::{send_cancel, send_tool_call};
+    use rmcp::handler::server::ServerHandler;
+    use rmcp::model::{
+        CallToolRequestParams, CallToolResponse, CallToolResult, ServerCapabilities, ServerInfo,
+    };
+    use rmcp::service::{RequestContext, RoleServer};
+    use rmcp::ServiceExt;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    #[derive(Clone)]
+    struct SlowServer {
+        cancelled: Arc<AtomicBool>,
+    }
+
+    impl ServerHandler for SlowServer {
+        fn get_info(&self) -> ServerInfo {
+            ServerInfo::new(ServerCapabilities::builder().enable_tools().build())
+        }
+
+        async fn call_tool(
+            &self,
+            request: CallToolRequestParams,
+            context: RequestContext<RoleServer>,
+        ) -> Result<CallToolResponse, rmcp::ErrorData> {
+            if request.name == "quick" {
+                return Ok(CallToolResponse::Complete(CallToolResult::success(vec![])));
+            }
+            context.ct.cancelled().await;
+            self.cancelled.store(true, Ordering::SeqCst);
+            Ok(CallToolResponse::Complete(CallToolResult::success(vec![])))
+        }
+    }
+
+    async fn connect(server: SlowServer) -> rmcp::service::RunningService<rmcp::RoleClient, ()> {
+        let (server_io, client_io) = tokio::io::duplex(16 * 1024);
+        tokio::spawn(async move {
+            if let Ok(running) = server.serve(server_io).await {
+                let _ = running.waiting().await;
+            }
+        });
+        ().serve(client_io).await.expect("client connects")
+    }
+
+    #[tokio::test]
+    async fn a_quick_call_returns_its_result() {
+        let client = connect(SlowServer {
+            cancelled: Arc::default(),
+        })
+        .await;
+        let (_, response) = send_tool_call(client.peer(), CallToolRequestParams::new("quick"))
+            .await
+            .unwrap();
+        assert!(response.await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn cancelling_reaches_the_server() {
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let client = connect(SlowServer {
+            cancelled: cancelled.clone(),
+        })
+        .await;
+        let (id, response) = send_tool_call(client.peer(), CallToolRequestParams::new("slow"))
+            .await
+            .unwrap();
+        // The call is still running: give up on it, as Stop does.
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(200), response)
+                .await
+                .is_err()
+        );
+        send_cancel(client.peer(), id, "cancelled by the user").await;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !cancelled.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        assert!(
+            cancelled.load(Ordering::SeqCst),
+            "the server never saw the cancel"
+        );
+    }
+}

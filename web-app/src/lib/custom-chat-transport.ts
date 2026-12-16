@@ -12,6 +12,8 @@ import {
   InvalidToolInputError,
   lastAssistantMessageIsCompleteWithToolCalls,
 } from 'ai'
+import { toast } from 'sonner'
+import { i18n } from '@/i18n/react-i18next-compat'
 import { repairToolArgs } from './toolCallRepair'
 import {
   encodeMcpToolImages,
@@ -1660,6 +1662,16 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
           systemPromptTokens
         )
         effectiveMessages = compactResult.messages
+        if (compactResult.compactionFailed) {
+          // Older messages were dropped with no summary of them: say so,
+          // rather than letting the model quietly lose the start of the chat.
+          toast.warning(
+            i18n.t('common:autoCompactFailed', {
+              count: compactResult.trimmedCount,
+            }),
+            { id: 'auto-compact-failed' }
+          )
+        }
         if (compactResult.trimmedCount > 0) {
           console.debug(
             `[context-manager] Compacted ${compactResult.trimmedCount} messages` +

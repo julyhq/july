@@ -17,6 +17,17 @@ This file summarises the changes. The git history is the complete record.
 - `make clean` only removes build output in the checkout. It used to delete `~/jan/extensions` and Jan's cache folders, which belong to Jan.
 - Security: `semver` updated for a ReDoS in range parsing; Markdown tables in chat exports and diagnostics reports escape backslashes, so a cell ending in `\` no longer splits its row.
 - The e2e harness pins `readdir-glob`'s `minimatch` to 11, which fixes two ReDoS and escaping advisories in 10.
+- Fixes for bugs reported on Jan that July shared:
+  - Auto Compact summarizes tool results too, puts the summary before the messages it kept, makes sure the result fits the context, and warns when it can't summarize instead of dropping messages without a word (janhq/jan#9824). Context overflow messages from more providers are recognised (janhq/jan#9317).
+  - Thread titles keep accents and other combining marks (janhq/jan#9790).
+  - The Delete Assistant dialog no longer shows an old error when it is opened again (janhq/jan#9809).
+  - The splash screen follows the app's own light or dark theme instead of the system's (janhq/jan#9587).
+  - Stop sequences and JSON response formats reach OpenAI Responses, Gemini and Anthropic models (janhq/jan#9783). The local server's Anthropic endpoint reports real token usage when the model streams (janhq/jan#9812).
+  - When one file of a multi-file download fails, the others stop instead of downloading on; what they fetched is kept for resuming (janhq/jan#9782).
+  - An MCP tool call no longer holds up every other MCP call while it runs (janhq/jan#9784), and Stop or a timeout tells the MCP server to stop working on it (janhq/jan#9816).
+  - Quitting while a model is busy and no window is open finishes after 30 seconds instead of never (janhq/jan#9717).
+  - The `july` updater refuses an update whose manifest gives no SHA-256 (janhq/jan#9750).
+  - The tray menu says "Open July".
 
 ## 0.0.1
 

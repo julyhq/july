@@ -257,6 +257,52 @@ fn message_text(content: &Value) -> String {
 
 /// A content-part array as Responses input items: the text first, then each
 /// image. Responses takes a data URL and a remote URL in the same field.
+/// chat/completions `stop`, a string or a list, as a list. `None` when absent
+/// or empty, so converters only set their own field when there is one.
+fn stop_sequences(body: &Value) -> Option<Vec<Value>> {
+    let list: Vec<Value> = match body.get("stop")? {
+        Value::String(s) if !s.is_empty() => vec![json!(s)],
+        Value::Array(items) => items
+            .iter()
+            .filter(|v| v.as_str().is_some_and(|s| !s.is_empty()))
+            .cloned()
+            .collect(),
+        _ => Vec::new(),
+    };
+    (!list.is_empty()).then_some(list)
+}
+
+/// chat/completions `response_format`, read once for every converter:
+/// `json_object` (any JSON) or `json_schema` (with its name, schema and
+/// strictness). `text` and anything unknown mean no constraint.
+enum ResponseFormat<'a> {
+    JsonObject,
+    JsonSchema {
+        name: &'a str,
+        schema: Option<&'a Value>,
+        strict: Option<&'a Value>,
+    },
+}
+
+fn response_format(body: &Value) -> Option<ResponseFormat<'_>> {
+    let format = body.get("response_format")?;
+    match format.get("type")?.as_str()? {
+        "json_object" => Some(ResponseFormat::JsonObject),
+        "json_schema" => {
+            let spec = format.get("json_schema");
+            Some(ResponseFormat::JsonSchema {
+                name: spec
+                    .and_then(|s| s.get("name"))
+                    .and_then(|n| n.as_str())
+                    .unwrap_or("response"),
+                schema: spec.and_then(|s| s.get("schema")),
+                strict: spec.and_then(|s| s.get("strict")),
+            })
+        }
+        _ => None,
+    }
+}
+
 fn responses_parts(content: &Value, images: Vec<ImageSource<'_>>) -> Vec<Value> {
     let text = message_text(content);
     let mut items = Vec::with_capacity(images.len() + 1);
@@ -403,11 +449,33 @@ impl UpstreamConverter for OpenAIResponsesConverter {
         if let Some(tc) = body.get("tool_choice") {
             out["tool_choice"] = tc.clone();
         }
+        // The Responses API has no stop sequences, so `stop` cannot be carried.
+        match response_format(body) {
+            Some(ResponseFormat::JsonObject) => {
+                out["text"] = json!({"format": {"type": "json_object"}});
+            }
+            Some(ResponseFormat::JsonSchema {
+                name,
+                schema,
+                strict,
+            }) => {
+                let mut format = json!({"type": "json_schema", "name": name});
+                format["schema"] = schema.cloned().unwrap_or_else(|| json!({}));
+                if let Some(strict) = strict {
+                    format["strict"] = strict.clone();
+                }
+                out["text"] = json!({"format": format});
+            }
+            None => {}
+        }
 
         if self.oauth {
             out["store"] = json!(false);
             out["include"] = json!(["reasoning.encrypted_content"]);
-            out["text"] = json!({"verbosity": "low"});
+            if !out["text"].is_object() {
+                out["text"] = json!({});
+            }
+            out["text"]["verbosity"] = json!("low");
             out.as_object_mut().unwrap().remove("max_output_tokens");
         }
         out
@@ -843,6 +911,21 @@ impl UpstreamConverter for GoogleGenerateContentConverter {
         {
             gen_config["thinkingConfig"] = json!({"thinkingBudget": -1, "includeThoughts": true});
         }
+        if let Some(stop) = stop_sequences(body) {
+            gen_config["stopSequences"] = json!(stop);
+        }
+        match response_format(body) {
+            Some(ResponseFormat::JsonObject) => {
+                gen_config["responseMimeType"] = json!("application/json");
+            }
+            Some(ResponseFormat::JsonSchema { schema, .. }) => {
+                gen_config["responseMimeType"] = json!("application/json");
+                if let Some(schema) = schema {
+                    gen_config["responseJsonSchema"] = schema.clone();
+                }
+            }
+            None => {}
+        }
         if gen_config.as_object().is_some_and(|o| !o.is_empty()) {
             out["generationConfig"] = gen_config;
         }
@@ -1266,6 +1349,9 @@ impl UpstreamConverter for AnthropicMessagesConverter {
                 out[key] = v.clone();
             }
         }
+        if let Some(stop) = stop_sequences(body) {
+            out["stop_sequences"] = json!(stop);
+        }
 
         let mut system: Vec<String> = Vec::new();
         if self.oauth {
@@ -1362,6 +1448,20 @@ impl UpstreamConverter for AnthropicMessagesConverter {
             }
         }
         out["messages"] = json!(messages);
+        // Messages has no plain response_format; ask for the JSON in the system
+        // prompt rather than dropping the constraint without a word.
+        match response_format(body) {
+            Some(ResponseFormat::JsonObject) => {
+                system.push("Respond with a single JSON object and nothing else.".to_string());
+            }
+            Some(ResponseFormat::JsonSchema { schema, .. }) => {
+                let schema = schema.map(|s| s.to_string()).unwrap_or_else(|| "{}".into());
+                system.push(format!(
+                    "Respond with a single JSON object and nothing else. It must match this JSON Schema:\n{schema}"
+                ));
+            }
+            None => {}
+        }
         if !system.is_empty() {
             out["system"] = self.system_value(system);
         }
@@ -3098,5 +3198,71 @@ mod anthropic_messages_tests {
         let atc = &arg_chunk["choices"][0]["delta"]["tool_calls"][0];
         assert_eq!(atc["index"], json!(0));
         assert_eq!(atc["function"]["arguments"], json!("{\"a\""));
+    }
+}
+
+// janhq/jan#9783: stop and response_format reach the native APIs.
+#[cfg(test)]
+mod stop_and_response_format {
+    use super::*;
+
+    fn req() -> Value {
+        json!({
+            "model": "m",
+            "messages": [{"role": "user", "content": "Count from 1 to 20"}],
+            "stop": ["5"],
+            "response_format": {"type": "json_schema", "json_schema": {"name": "a",
+                "schema": {"type": "object", "properties": {"answer": {"type": "string"}}}}}
+        })
+    }
+
+    #[test]
+    fn anthropic_keeps_stop_as_stop_sequences() {
+        let out = AnthropicMessagesConverter::new().convert_request(&req());
+        assert_eq!(out["stop_sequences"], json!(["5"]));
+    }
+
+    #[test]
+    fn google_keeps_stop_as_stop_sequences() {
+        let out = GoogleGenerateContentConverter::new().convert_request(&req());
+        assert_eq!(out["generationConfig"]["stopSequences"], json!(["5"]));
+    }
+
+    #[test]
+    fn google_keeps_response_format() {
+        let out = GoogleGenerateContentConverter::new().convert_request(&req());
+        assert!(
+            out["generationConfig"].get("responseMimeType").is_some()
+                || out["generationConfig"].get("responseJsonSchema").is_some(),
+            "generationConfig = {}",
+            out["generationConfig"]
+        );
+    }
+
+    #[test]
+    fn anthropic_asks_for_the_schema_in_the_system_prompt() {
+        let out = AnthropicMessagesConverter::new().convert_request(&req());
+        let system = out["system"].to_string();
+        assert!(
+            system.contains("JSON Schema") && system.contains("answer"),
+            "{system}"
+        );
+    }
+
+    #[test]
+    fn a_plain_string_stop_and_no_format_change_nothing_else() {
+        let body =
+            json!({"model": "m", "messages": [{"role": "user", "content": "hi"}], "stop": "END"});
+        let out = AnthropicMessagesConverter::new().convert_request(&body);
+        assert_eq!(out["stop_sequences"], json!(["END"]));
+        assert!(out.get("system").is_none());
+        let out = OpenAIResponsesConverter::new().convert_request(&body);
+        assert!(out.get("text").is_none());
+    }
+
+    #[test]
+    fn responses_keeps_response_format_as_text_format() {
+        let out = OpenAIResponsesConverter::new().convert_request(&req());
+        assert!(out.get("text").and_then(|t| t.get("format")).is_some());
     }
 }

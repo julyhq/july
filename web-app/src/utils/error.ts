@@ -36,19 +36,53 @@ export interface ContextOverflowInfo {
   contextTokens: number
 }
 
-// Pulls the two token counts out of llama-server's overflow messages so the
-// banner/popup can show the request that actually overflowed (the popup's
-// own usage reflects the last *successful* turn, not this failed one):
-//   "request (N tokens) exceeds the available context size (M tokens)…"
-//   "input (N tokens) is larger than the max context size (M tokens)…"
+// Pulls the two token counts out of an overflow message so the banner/popup
+// can show the request that actually overflowed (the popup's own usage
+// reflects the last *successful* turn, not this failed one). Each pattern
+// captures the request first, then the window, unless marked `windowFirst`:
+//   llama-server: "request (N tokens) exceeds the available context size (M tokens)…"
+//                 "input (N tokens) is larger than the max context size (M tokens)…"
+//   vLLM/others:  "The prompt is too long: N, model maximum context length: M"
+//   Anthropic:    "prompt is too long: N tokens > M maximum"
+//   OpenAI:       "maximum context length is M tokens. However, your messages
+//                  resulted in N tokens"
+const OVERFLOW_COUNTS: { re: RegExp; windowFirst?: boolean }[] = [
+  { re: /\((\d+)\s+tokens?\)[^(]*?\((\d+)\s+tokens?\)/i },
+  { re: /too long:\s*(\d+)[^\d]*?maximum context length:?\s*(?:is\s*)?(\d+)/i },
+  { re: /too long:\s*(\d+)\s*tokens?\s*>\s*(\d+)/i },
+  {
+    re: /maximum context length is\s*(\d+)\s*tokens?[\s\S]*?resulted in\s*(\d+)\s*tokens?/i,
+    windowFirst: true,
+  },
+]
+
 export function parseContextOverflow(
   message: string
 ): ContextOverflowInfo | null {
-  const m = message.match(/\((\d+)\s+tokens?\)[^(]*?\((\d+)\s+tokens?\)/i)
-  if (!m) return null
-  const requestTokens = parseInt(m[1], 10)
-  const contextTokens = parseInt(m[2], 10)
-  if (!Number.isFinite(requestTokens) || !Number.isFinite(contextTokens))
-    return null
-  return { requestTokens, contextTokens }
+  return parseWith(OVERFLOW_COUNTS, message)
+}
+
+/** llama-server's wordings only: the chat banner localizes those, and shows a
+ * cloud provider's own text as is, since it already says what to cut. */
+export function parseLocalContextOverflow(
+  message: string
+): ContextOverflowInfo | null {
+  return parseWith(OVERFLOW_COUNTS.slice(0, 1), message)
+}
+
+function parseWith(
+  patterns: typeof OVERFLOW_COUNTS,
+  message: string
+): ContextOverflowInfo | null {
+  for (const { re, windowFirst } of patterns) {
+    const m = message.match(re)
+    if (!m) continue
+    const a = parseInt(m[1], 10)
+    const b = parseInt(m[2], 10)
+    if (!Number.isFinite(a) || !Number.isFinite(b)) continue
+    return windowFirst
+      ? { requestTokens: b, contextTokens: a }
+      : { requestTokens: a, contextTokens: b }
+  }
+  return null
 }

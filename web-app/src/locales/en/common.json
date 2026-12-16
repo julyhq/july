@@ -55,6 +55,7 @@
   "cmdCompacted": "Compacted {{before}} -> {{after}} messages",
   "cmdNothingToCompact": "Nothing to compact yet",
   "cmdCompactFailed": "Compaction failed: {{error}}",
+  "autoCompactFailed": "Auto Compact could not summarize the {{count}} oldest messages, so the model no longer sees them.",
   "cmdPlan": "Toggle plan mode (read-only: the agent proposes without writing)",
   "cmdPlanOn": "Plan mode on: the agent reads and proposes without writing",
   "cmdPlanOff": "Plan mode off: normal execution",

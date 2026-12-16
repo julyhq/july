@@ -43,8 +43,9 @@ export function cleanTitle(raw: string): string | null {
   // Remove surrounding quotes
   text = text.replace(/^["']+|["']+$/g, '').trim()
 
-  // Keep only letters, numbers, and spaces (unicode-aware)
-  text = text.replace(/[^\p{L}\p{N}\s]/gu, '').trim()
+  // Keep only letters (with their combining marks, which Devanagari, Thai
+  // and decomposed accents need), numbers and spaces
+  text = text.replace(/[^\p{L}\p{M}\p{N}\s]/gu, '').trim()
 
   // Enforce word limit
   const words = text.split(/\s+/).slice(0, MAX_TITLE_WORDS)

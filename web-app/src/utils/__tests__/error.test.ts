@@ -4,6 +4,7 @@ import {
   isContextOverflowMessage,
   isLocalContextOverflowMessage,
   parseContextOverflow,
+  parseLocalContextOverflow,
 } from '../error'
 
 describe('error utilities', () => {
@@ -91,17 +92,19 @@ describe('error utilities', () => {
 
     it('returns null when no token counts are present', () => {
       expect(parseContextOverflow(OUT_OF_CONTEXT_SIZE)).toBeNull()
-      // Cloud messages use other layouts; never misread them as counts.
-      expect(
-        parseContextOverflow('prompt is too long: 210000 tokens > 200000 maximum')
-      ).toBeNull()
+      // A sum, not a request/window pair: never misread it as counts.
       expect(
         parseContextOverflow(
           'input length and `max_tokens` exceed context limit: 188240 + 21333 > 200000'
         )
       ).toBeNull()
+      // The banner's parser reads llama-server's wording only, so cloud
+      // providers keep their own message there.
       expect(
-        parseContextOverflow(
+        parseLocalContextOverflow('prompt is too long: 210000 tokens > 200000 maximum')
+      ).toBeNull()
+      expect(
+        parseLocalContextOverflow(
           "This model's maximum context length is 128000 tokens. However, your messages resulted in 130000 tokens."
         )
       ).toBeNull()

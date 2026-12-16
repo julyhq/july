@@ -1,4 +1,5 @@
 use rmcp::model::{CallToolRequestParams, CallToolResult};
+use rmcp::service::{Peer, RoleClient};
 use serde_json::{json, Map, Value};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use tauri_plugin_opener::OpenerExt;
@@ -416,9 +417,11 @@ pub async fn get_server_summaries(
 ///   (the desktop chat derives one from the active model's context window);
 ///   combined with the `maxToolOutputChars` setting, tighter wins
 ///
-/// The servers lock is held from the generation check through the call, and
-/// every replacement of a server takes that lock, so the connection checked is
-/// the one that runs the call.
+/// The servers lock is held from the generation check until a handle onto that
+/// server's connection is taken, so the connection checked is the one that
+/// runs the call; it is released before the call itself, so other calls and
+/// server changes don't wait for it. A server replaced meanwhile closes the
+/// old connection, and the call fails rather than running on the new one.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn call_tool(
@@ -479,12 +482,13 @@ pub async fn call_tool(
     };
 
     log::info!("Found tool {tool_name} in server {srv_name}");
+    let srv_name = srv_name.to_string();
 
     if let Err(e) = tauri_plugin_agent_tools::consent::store().consume(
         thread_id.as_deref().unwrap_or_default(),
         call_id.as_deref().unwrap_or_default(),
         &tool_name,
-        Some(srv_name),
+        Some(&srv_name),
         tauri_plugin_agent_tools::consent::ToolOrigin::Mcp,
     ) {
         log::warn!("MCP call to tool {tool_name} on {srv_name} not approved: {e}");
@@ -492,36 +496,50 @@ pub async fn call_tool(
         return Err(e);
     }
 
-    // Call the tool with timeout and cancellation support
+    // Release the servers lock before the call runs: held for the whole call,
+    // it made every other MCP call, tool listing and server stop wait for this
+    // one (janhq/jan#9784). The peer is a cheap handle onto the same running
+    // connection.
+    let peer = service.peer().clone();
+    drop(servers);
+
     let mut params = CallToolRequestParams::new(tool_name.clone());
     if let Some(args) = arguments {
         params = params.with_arguments(args);
     }
-    let tool_call = service.call_tool(params);
-
-    // Race between timeout, tool call, and cancellation
-    let result = if cancellation_token.is_some() {
-        tokio::select! {
-            result = timeout(timeout_duration, tool_call) => {
-                match result {
-                    Ok(call_result) => call_result.map_err(|e| e.to_string()),
-                    Err(_) => Err(format!(
-                        "Tool call '{tool_name}' timed out after {} seconds",
-                        timeout_duration.as_secs()
-                    )),
-                }
+    let (request_id, response) = match send_tool_call(&peer, params).await {
+        Ok(sent) => sent,
+        Err(e) => {
+            let e = e.to_string();
+            if is_transport_error(&e) {
+                log::warn!("MCP server {srv_name} transport error during tool call: {e}");
+                state.mcp_reconnect_notify.notify_waiters();
             }
-            _ = cancel_rx => {
-                Err(format!("Tool call '{tool_name}' was cancelled"))
-            }
+            cleanup_cancellation_token(&state, &cancellation_token).await;
+            return Err(e);
         }
-    } else {
-        match timeout(timeout_duration, tool_call).await {
-            Ok(call_result) => call_result.map_err(|e| e.to_string()),
-            Err(_) => Err(format!(
-                "Tool call '{tool_name}' timed out after {} seconds",
-                timeout_duration.as_secs()
-            )),
+    };
+
+    // Race the response against the timeout and the user's Stop. Either of the
+    // last two tells the server to stop too (notifications/cancelled), which
+    // dropping the request alone never did (janhq/jan#9816).
+    let timed_out = || {
+        format!(
+            "Tool call '{tool_name}' timed out after {} seconds",
+            timeout_duration.as_secs()
+        )
+    };
+    let result = tokio::select! {
+        result = timeout(timeout_duration, response) => match result {
+            Ok(call_result) => call_result,
+            Err(_) => {
+                send_cancel(&peer, request_id, "timed out").await;
+                Err(timed_out())
+            }
+        },
+        Ok(()) = cancel_rx, if cancellation_token.is_some() => {
+            send_cancel(&peer, request_id, "cancelled by the user").await;
+            Err(format!("Tool call '{tool_name}' was cancelled"))
         }
     };
 
@@ -552,6 +570,52 @@ pub(crate) enum CallTargetError {
 /// call needs exactly one server offering it. Never falls back to another
 /// server: a call meant for one server that reaches another acts with the
 /// wrong server's handler and grants.
+/// Send `tools/call` and return its request id, for a later cancel, with a
+/// future for the result. One round only: July's client answers no
+/// `input_required` requests (no elicitation, sampling or roots), so a server
+/// asking for input gets a clear error instead.
+pub(super) async fn send_tool_call(
+    peer: &Peer<RoleClient>,
+    params: CallToolRequestParams,
+) -> Result<
+    (
+        rmcp::model::RequestId,
+        impl std::future::Future<Output = Result<CallToolResult, String>>,
+    ),
+    rmcp::ServiceError,
+> {
+    use rmcp::model::{CallToolRequest, ClientRequest, ServerResult};
+    let request = ClientRequest::CallToolRequest(CallToolRequest::new(params));
+    let handle = peer
+        .send_cancellable_request(request, rmcp::service::PeerRequestOptions::no_options())
+        .await?;
+    let id = handle.id.clone();
+    let response = async move {
+        match handle.await_response().await.map_err(|e| e.to_string())? {
+            ServerResult::CallToolResult(result) => Ok(result),
+            ServerResult::InputRequiredResult(_) => Err(
+                "the MCP server asked for more input during the tool call, which July cannot provide"
+                    .to_string(),
+            ),
+            _ => Err(rmcp::ServiceError::UnexpectedResponse.to_string()),
+        }
+    };
+    Ok((id, response))
+}
+
+/// Tell the server to stop working on request `id`. Best effort: a server
+/// that has gone away can't be told anything.
+pub(super) async fn send_cancel(peer: &Peer<RoleClient>, id: rmcp::model::RequestId, reason: &str) {
+    use rmcp::model::{CancelledNotification, CancelledNotificationParam};
+    let notification = CancelledNotification::new(CancelledNotificationParam::new(
+        Some(id),
+        Some(reason.to_string()),
+    ));
+    if let Err(e) = peer.send_notification(notification.into()).await {
+        log::debug!("Could not send an MCP cancel notification: {e}");
+    }
+}
+
 pub(crate) async fn resolve_call_target<'a, S: McpToolSource>(
     servers: &'a std::collections::HashMap<String, S>,
     tool_name: &str,

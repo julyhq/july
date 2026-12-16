@@ -690,3 +690,92 @@ fn test_download_manager_state_default_is_empty() {
     assert_eq!(s.cancel_tokens.len(), 0);
     assert_eq!(s.paused_tasks.len(), 0);
 }
+
+/// janhq/jan#9782: one file failing stops the other files of the same model
+/// instead of leaving them downloading with nothing able to cancel them.
+#[tokio::test]
+async fn a_failed_file_stops_its_siblings() {
+    use std::io::{Read, Write};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let slow_closed = Arc::new(AtomicBool::new(false));
+    let closed = slow_closed.clone();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            let closed = closed.clone();
+            std::thread::spawn(move || {
+                let mut buf = [0u8; 4096];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let request = String::from_utf8_lossy(&buf[..n]);
+                let head = request.starts_with("HEAD");
+                if request.contains("/fail") {
+                    let _ = stream.write_all(
+                        b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
+                    );
+                    return;
+                }
+                // The slow file: a large body that trickles out forever.
+                let _ = stream.write_all(
+                    b"HTTP/1.1 200 OK\r\ncontent-length: 100000000\r\nconnection: close\r\n\r\n",
+                );
+                if head {
+                    return;
+                }
+                loop {
+                    if stream.write_all(&[0u8; 64]).is_err() || stream.flush().is_err() {
+                        closed.store(true, Ordering::SeqCst);
+                        return;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+            });
+        }
+    });
+
+    let app = tauri::test::mock_app();
+    let item = |name: &str| DownloadItem {
+        url: format!("http://127.0.0.1:{port}/{name}"),
+        save_path: format!("models/sibling-test/{name}.gguf"),
+        proxy: None,
+        sha256: None,
+        size: None,
+        model_id: Some("sibling-test".into()),
+    };
+    // The slow file first: the old code awaited files in list order, so it
+    // never even saw the failure while this one was running.
+    let items = vec![item("slow"), item("fail")];
+    let token = tokio_util::sync::CancellationToken::new();
+    let result = tokio::time::timeout(
+        std::time::Duration::from_secs(20),
+        _download_files_internal(
+            app.handle().clone(),
+            &items,
+            &HashMap::new(),
+            "sibling-test",
+            false,
+            token.clone(),
+        ),
+    )
+    .await
+    .expect("the failure must end the task, not wait for the slow file");
+    assert!(result.is_err(), "{result:?}");
+    // The user did not cancel: partial files stay for a resume.
+    assert!(!token.is_cancelled());
+
+    // The slow file's connection is dropped once its task stops.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !slow_closed.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert!(
+        slow_closed.load(Ordering::SeqCst),
+        "the slow download kept running"
+    );
+
+    let data = crate::core::app::commands::get_jan_data_folder_path(app.handle().clone());
+    let _ = std::fs::remove_dir_all(data);
+}

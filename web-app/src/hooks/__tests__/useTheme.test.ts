@@ -186,4 +186,27 @@ describe('useTheme', () => {
       expect(result.current.isDark).toBe(false)
     })
   })
+
+  describe('splash theme mirror (janhq/jan#9587)', () => {
+    it('writes the theme and how it resolved for index.html to read', async () => {
+      vi.mocked(window.matchMedia).mockReturnValue({ matches: false } as any)
+      const { useTheme, SPLASH_THEME_KEY } = await import('../useTheme')
+      localStorage.removeItem(SPLASH_THEME_KEY)
+
+      act(() => {
+        useTheme.getState().setIsDark(true)
+      })
+      expect(JSON.parse(localStorage.getItem(SPLASH_THEME_KEY)!)).toMatchObject({
+        isDark: true,
+      })
+
+      act(() => {
+        useTheme.setState({ activeTheme: 'light', isDark: false })
+      })
+      expect(JSON.parse(localStorage.getItem(SPLASH_THEME_KEY)!)).toEqual({
+        activeTheme: 'light',
+        isDark: false,
+      })
+    })
+  })
 })

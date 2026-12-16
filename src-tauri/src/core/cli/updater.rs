@@ -469,13 +469,18 @@ async fn install(
     staged: &Path,
     exe: &Path,
 ) -> Result<(), String> {
+    // An unverified binary is never installed: a manifest without a digest is
+    // refused before anything is downloaded (janhq/jan#9750).
+    let Some(expected) = sha256.filter(|s| !s.trim().is_empty()) else {
+        return Err(format!(
+            "the update manifest gives no SHA-256 for {url}, so it was not installed"
+        ));
+    };
     let digest = download_to(url, archive).await?;
-    if let Some(expected) = sha256 {
-        if !expected.eq_ignore_ascii_case(&digest) {
-            return Err(format!(
-                "checksum mismatch for {url}: expected {expected}, got {digest}"
-            ));
-        }
+    if !expected.trim().eq_ignore_ascii_case(&digest) {
+        return Err(format!(
+            "checksum mismatch for {url}: expected {expected}, got {digest}"
+        ));
     }
     extract_binary(archive, staged)?;
     verify_executable(staged)?;
@@ -721,5 +726,27 @@ mod tests {
                 assert!(err.contains("not writable"), "{err}");
             }
         }
+    }
+
+    #[tokio::test]
+    async fn an_update_without_a_digest_is_refused_before_downloading() {
+        let dir = std::env::temp_dir().join(format!("july-updater-test-{}", std::process::id()));
+        let _ = fs::create_dir_all(&dir);
+        // Port 9 (discard) on localhost: if this were downloaded the error
+        // would be a connection failure, not the missing digest.
+        for digest in [None, Some(""), Some("  ")] {
+            let err = install(
+                "http://127.0.0.1:9/july.tar.gz",
+                digest,
+                &dir.join("a.tar.gz"),
+                &dir.join("staged"),
+                &dir.join("july"),
+            )
+            .await
+            .unwrap_err();
+            assert!(err.contains("no SHA-256"), "{err}");
+        }
+        assert!(!dir.join("a.tar.gz").exists());
+        let _ = fs::remove_dir_all(&dir);
     }
 }

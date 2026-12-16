@@ -370,8 +370,11 @@ pub async fn _download_files_internal(
     // save file under Jan data folder
     let jan_data_folder = get_jan_data_folder_path(app.clone());
 
-    // Collect download tasks for parallel execution
-    let mut download_tasks = Vec::new();
+    // The files share a child of the task's token: a failed file stops its
+    // siblings without marking the whole task as cancelled by the user, which
+    // would delete the partials a resume needs.
+    let files_token = cancel_token.child_token();
+    let mut download_tasks = tokio::task::JoinSet::new();
 
     for (index, item) in items.iter().enumerate() {
         let (canonical_data, save_path) =
@@ -386,30 +389,31 @@ pub async fn _download_files_internal(
         let ctx = DownloadCtx {
             header_map: header_map.clone(),
             resume,
-            cancel_token: cancel_token.clone(),
+            cancel_token: files_token.clone(),
             evt_name: evt_name.clone(),
             progress_tracker: progress_tracker.clone(),
         };
 
-        let task = tokio::spawn(async move {
+        download_tasks.spawn(async move {
             log::debug!(
                 "Downloading {} into Jan data folder {}",
                 item_clone.url,
                 canonical_data.display()
             );
-            download_single_file(app_clone, &item_clone, &save_path, file_id, file_size, ctx).await
+            let result =
+                download_single_file(app_clone, &item_clone, &save_path, file_id, file_size, ctx)
+                    .await;
+            (index, result)
         });
-
-        download_tasks.push(task);
     }
 
-    // Wait for all downloads to complete
+    // Wait for the downloads in the order they finish, so a failure is seen
+    // at once rather than after every file listed before it.
     let mut validation_tasks = Vec::new();
-    for (task, item) in download_tasks.into_iter().zip(items.iter()) {
-        let result = task.await.map_err(|e| format!("Task join error: {e}"))?;
-
-        match result {
-            Ok(downloaded_path) => {
+    while let Some(joined) = download_tasks.join_next().await {
+        let failure = match joined {
+            Ok((index, Ok(downloaded_path))) => {
+                let item = &items[index];
                 // Spawn validation task in parallel
                 let item_clone = item.clone();
                 let app_clone = app.clone();
@@ -426,8 +430,21 @@ pub async fn _download_files_internal(
                     .await
                 });
                 validation_tasks.push((validation_task, downloaded_path, item.clone()));
+                None
             }
-            Err(e) => return Err(e),
+            Ok((_, Err(e))) => Some(e),
+            Err(e) => Some(format!("Task join error: {e}")),
+        };
+        if let Some(e) = failure {
+            // Stop the other files and wait for them to let go of their
+            // .tmp files. Left running, they kept downloading with no way to
+            // cancel them, and a retry appended to the .tmp they were writing.
+            files_token.cancel();
+            while download_tasks.join_next().await.is_some() {}
+            for (validation_task, _, _) in &validation_tasks {
+                validation_task.abort();
+            }
+            return Err(e);
         }
     }
 
@@ -463,12 +480,22 @@ pub async fn _download_files_internal(
     }
 
     // Wait for all validations to complete
-    for (validation_task, save_path, _item) in validation_tasks {
-        let validation_result = validation_task
-            .await
-            .map_err(|e| format!("Validation task join error: {e}"))?;
+    let mut validation_tasks = validation_tasks.into_iter();
+    while let Some((validation_task, save_path, _item)) = validation_tasks.next() {
+        let validation_result = match validation_task.await {
+            Ok(result) => result,
+            Err(e) => {
+                for (rest, _, _) in validation_tasks {
+                    rest.abort();
+                }
+                return Err(format!("Validation task join error: {e}"));
+            }
+        };
 
         if let Err(validation_error) = validation_result {
+            for (rest, _, _) in validation_tasks {
+                rest.abort();
+            }
             // Clean up the file if validation fails
             let _ = tokio::fs::remove_file(&save_path).await;
 

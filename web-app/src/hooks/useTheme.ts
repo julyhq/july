@@ -72,3 +72,26 @@ export const useTheme = create<ThemeState>()(
     }
   )
 )
+
+/** localStorage key `index.html` reads before first paint. Settings live in
+ * the backend store, which the page can't reach that early, so the resolved
+ * theme is mirrored here; without it the splash always followed the OS theme
+ * and flashed light before a dark app (or the reverse). */
+export const SPLASH_THEME_KEY = 'splash-theme'
+
+export function mirrorSplashTheme(state: Pick<ThemeState, 'activeTheme' | 'isDark'>) {
+  try {
+    localStorage.setItem(
+      SPLASH_THEME_KEY,
+      JSON.stringify({ activeTheme: state.activeTheme, isDark: state.isDark })
+    )
+  } catch {
+    // Storage full or unavailable: the splash falls back to the OS theme.
+  }
+}
+
+useTheme.subscribe((state, prev) => {
+  if (state.activeTheme !== prev.activeTheme || state.isDark !== prev.isDark) {
+    mirrorSplashTheme(state)
+  }
+})

@@ -112,6 +112,32 @@ export interface TrimResult {
   messages: UIMessage[]
   trimmedCount: number
   compactedSummary?: string
+  /** Auto-compact tried to summarize and could not (an error, or a summary
+   * cut off at its output limit), so the dropped messages were trimmed with
+   * no summary. The caller should tell the user. */
+  compactionFailed?: boolean
+}
+
+/** Per tool result, so one large output cannot crowd out the conversation. */
+const MAX_TOOL_OUTPUT_CHARS = 2000
+
+/** The text a summary should see for one message part: text as is, a tool
+ * call with its result (truncated), nothing for the rest. */
+function partText(part: UIMessage['parts'][number]): string {
+  if (part.type === 'text') return part.text
+  const tool = part as { type: string; toolName?: string; output?: unknown }
+  if (tool.type === 'dynamic-tool' || tool.type.startsWith('tool-')) {
+    if (tool.output === undefined) return ''
+    const name = tool.toolName ?? tool.type.slice('tool-'.length)
+    const raw =
+      typeof tool.output === 'string' ? tool.output : JSON.stringify(tool.output)
+    const out =
+      raw && raw.length > MAX_TOOL_OUTPUT_CHARS
+        ? raw.slice(0, MAX_TOOL_OUTPUT_CHARS) + '…'
+        : raw
+    return `\n[tool ${name} result]\n${out ?? ''}\n`
+  }
+  return ''
 }
 
 /**
@@ -204,15 +230,10 @@ export async function compactMessages(
 
   const droppedMessages = messages.slice(0, trimResult.trimmedCount)
 
-  // Build conversation text from dropped messages
+  // Build conversation text from dropped messages, tool results included:
+  // in agent turns they often hold most of what was learned.
   const conversationText = droppedMessages
-    .map((m) => {
-      const text = m.parts
-        .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
-        .map((p) => p.text)
-        .join('')
-      return `${m.role}: ${text}`
-    })
+    .map((m) => `${m.role}: ${m.parts.map(partText).join('')}`)
     .join('\n\n')
 
   if (!conversationText.trim()) {
@@ -235,12 +256,20 @@ export async function compactMessages(
       : conversationText
 
   try {
-    const { text: summary } = await generateText({
+    const { text: summary, finishReason } = await generateText({
       model,
       system: COMPACT_SYSTEM_PROMPT,
       prompt: `Summarize this conversation excerpt:\n\n${truncated}`,
       maxOutputTokens: summaryOutputTokens,
     })
+    // A summary that stopped at the output limit ends mid-sentence and may
+    // have lost the facts it was about to list; an empty one says nothing.
+    if (finishReason === 'length' || !summary.trim()) {
+      console.warn(
+        `Auto-compact summary unusable (finish reason: ${finishReason}), falling back to trim`
+      )
+      return { ...trimResult, compactionFailed: true }
+    }
 
     // Inject the summary as a system message so models treat it as context
     // rather than as a user turn (which could confuse turn-taking logic).
@@ -255,20 +284,22 @@ export async function compactMessages(
       ],
     }
 
-    // Re-trim: the summary message itself consumes tokens, so the combined
-    // set (summary + kept messages) may exceed the input budget. Run
-    // trimMessages again on the merged list to guarantee we stay within
-    // the context window.
-    const merged = [summaryMessage, ...trimResult.messages]
-    const refit = trimMessages(merged, config, systemPromptTokens)
+    // Re-trim: the summary consumes tokens too, so fit the kept messages in
+    // what is left after it. Trimming the merged list instead would drop the
+    // summary first, since it is the oldest message.
+    const refit = trimMessages(
+      trimResult.messages,
+      config,
+      systemPromptTokens + estimateMessageTokens(summaryMessage)
+    )
 
     return {
-      messages: refit.messages,
+      messages: [summaryMessage, ...refit.messages],
       trimmedCount: trimResult.trimmedCount + refit.trimmedCount,
       compactedSummary: summary,
     }
   } catch (error) {
     console.warn('Auto-compact summarization failed, falling back to trim:', error)
-    return trimResult
+    return { ...trimResult, compactionFailed: true }
   }
 }

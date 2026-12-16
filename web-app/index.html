@@ -109,18 +109,23 @@
       // the XDG portal read completes).
       (function () {
         try {
-          var raw = localStorage.getItem('theme')
+          // Mirrored by useTheme (SPLASH_THEME_KEY): the app's theme and how it
+          // last resolved, which on Linux is more reliable than matchMedia.
+          var raw = localStorage.getItem('splash-theme')
           var active = 'auto'
+          var lastDark = null
           if (raw) {
-            var parsed = JSON.parse(raw)
-            var s = parsed && parsed.state
+            var s = JSON.parse(raw)
             if (s && typeof s.activeTheme === 'string') active = s.activeTheme
+            if (s && typeof s.isDark === 'boolean') lastDark = s.isDark
           }
           var dark =
             active === 'dark' ||
             (active === 'auto' &&
-              window.matchMedia &&
-              window.matchMedia('(prefers-color-scheme: dark)').matches)
+              (lastDark !== null
+                ? lastDark
+                : window.matchMedia &&
+                  window.matchMedia('(prefers-color-scheme: dark)').matches))
           if (dark) document.documentElement.classList.add('dark')
         } catch (_) {}
       })()

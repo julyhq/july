@@ -27,6 +27,14 @@ export function DeleteAssistantDialog({
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
   const [error, setError] = useState<string | null>(null)
+  // The dialog stays mounted between openings, so a failed delete's error
+  // would still be showing the next time it opens. Clear it on open, during
+  // render (React's pattern for state that follows a prop).
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setError(null)
+  }
   const handleConfirm = async () => {
     if (savingRef.current) return
     savingRef.current = true

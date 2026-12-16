@@ -347,6 +347,16 @@ fn exit_without_saving<R: tauri::Runtime>(app_handle: tauri::AppHandle<R>) {
     app_handle.exit(EXIT_SAVE_CODE.load(Ordering::SeqCst));
 }
 
+/// How long a busy model may hold up quitting when no window is left to ask
+/// the user whether to wait.
+#[cfg(not(feature = "cli"))]
+const NO_WINDOW_EXIT_GRACE: std::time::Duration = std::time::Duration::from_secs(30);
+
+#[cfg(not(feature = "cli"))]
+fn quit_without_prompt(has_window: bool, waited: std::time::Duration) -> bool {
+    !has_window && waited >= NO_WINDOW_EXIT_GRACE
+}
+
 #[cfg(not(feature = "cli"))]
 fn reemit_busy_if_any<R: tauri::Runtime>(app_handle: &tauri::AppHandle<R>) {
     let busy = BUSY_MODELS.lock().map(|g| g.clone()).unwrap_or_default();
@@ -366,6 +376,7 @@ async fn handle_graceful_exit<R: tauri::Runtime>(
     // no shell (or child it spawned) outlives the app.
     tauri_plugin_agent_tools::tools::proc::kill_all();
     let mut emitted = false;
+    let started = std::time::Instant::now();
     loop {
         if SHUTTING_DOWN.load(Ordering::SeqCst) {
             return;
@@ -392,6 +403,25 @@ async fn handle_graceful_exit<R: tauri::Runtime>(
                         return;
                     }
                     emitted = true;
+                }
+                // The prompt that lets the user wait or force quit lives in the
+                // main window. Once that window is gone (closing it on Windows
+                // and Linux), nobody can answer, and waiting forever left July
+                // and its engine running with the model in memory
+                // (janhq/jan#9717). Give the generation a bounded grace, then go.
+                if quit_without_prompt(
+                    app_handle.get_webview_window("main").is_some(),
+                    started.elapsed(),
+                ) {
+                    log::warn!(
+                        "{}: no window to ask about {} busy model(s); quitting after {}s",
+                        source,
+                        busy.len(),
+                        NO_WINDOW_EXIT_GRACE.as_secs()
+                    );
+                    SHUTTING_DOWN.store(true, Ordering::SeqCst);
+                    app_handle.exit(exit_code);
+                    return;
                 }
                 tokio::time::sleep(std::time::Duration::from_secs(2)).await;
             }
@@ -766,4 +796,21 @@ pub fn run() {
             });
         }
     });
+}
+
+#[cfg(all(test, not(feature = "cli")))]
+mod quit_without_prompt_tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn waits_for_the_user_while_a_window_can_ask() {
+        assert!(!quit_without_prompt(true, Duration::from_secs(3600)));
+    }
+
+    #[test]
+    fn quits_after_the_grace_once_no_window_is_left() {
+        assert!(!quit_without_prompt(false, Duration::from_secs(5)));
+        assert!(quit_without_prompt(false, NO_WINDOW_EXIT_GRACE));
+    }
 }
