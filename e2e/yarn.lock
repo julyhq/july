@@ -464,15 +464,15 @@ __metadata:
   resolution: "@janhq/e2e@workspace:."
   dependencies:
     "@types/node": "npm:^20.11.30"
-    "@wdio/cli": "npm:^9.30.0"
-    "@wdio/globals": "npm:^9.30.0"
-    "@wdio/local-runner": "npm:^9.30.0"
-    "@wdio/mocha-framework": "npm:^9.30.0"
-    "@wdio/spec-reporter": "npm:^9.30.0"
+    "@wdio/cli": "npm:^9.33.1"
+    "@wdio/globals": "npm:^9.33.1"
+    "@wdio/local-runner": "npm:^9.33.1"
+    "@wdio/mocha-framework": "npm:^9.33.1"
+    "@wdio/spec-reporter": "npm:^9.33.1"
     "@wdio/tauri-service": "npm:^1.4.0"
-    tsx: "npm:^4.19.2"
+    tsx: "npm:^4.23.16"
     typescript: "npm:^5.6.0"
-    webdriverio: "npm:^9.30.0"
+    webdriverio: "npm:^9.33.1"
   languageName: unknown
   linkType: soft
 
@@ -563,7 +563,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@puppeteer/browsers@npm:^2.2.0":
+"@puppeteer/browsers@npm:^2.13.2, @puppeteer/browsers@npm:^2.2.0":
   version: 2.13.2
   resolution: "@puppeteer/browsers@npm:2.13.2"
   dependencies:
@@ -729,12 +729,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vitest/pretty-format@npm:4.1.11":
-  version: 4.1.11
-  resolution: "@vitest/pretty-format@npm:4.1.11"
+"@vitest/pretty-format@npm:4.1.12":
+  version: 4.1.12
+  resolution: "@vitest/pretty-format@npm:4.1.12"
   dependencies:
     tinyrainbow: "npm:^3.1.0"
-  checksum: 10c0/ad32525c73807c0b72f38dc29bc51fd5a17879dc650f37995a9c5adbb8526e15f787691f76aa8768448ec7ed5bf5ba2b12329eac8fda1428b4d6b8c036390f71
+  checksum: 10c0/b3d3635a49e7f328afdb0a627a537ba66c16609e3082dc58adca4c32881007afdeff88975697a21c740eced31751369e1ad06e134f4194e573ac9a758d6016ea
   languageName: node
   linkType: hard
 
@@ -749,44 +749,44 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vitest/snapshot@npm:^4.1.10":
-  version: 4.1.11
-  resolution: "@vitest/snapshot@npm:4.1.11"
+"@vitest/snapshot@npm:^4.1.11":
+  version: 4.1.12
+  resolution: "@vitest/snapshot@npm:4.1.12"
   dependencies:
-    "@vitest/pretty-format": "npm:4.1.11"
-    "@vitest/utils": "npm:4.1.11"
+    "@vitest/pretty-format": "npm:4.1.12"
+    "@vitest/utils": "npm:4.1.12"
     magic-string: "npm:^0.30.21"
     pathe: "npm:^2.0.3"
-  checksum: 10c0/35d82a7c2a3e4b57529c30387d568d9106b6bf960189214e5d8cb1f5288cb042305c2e5c7b0b2f8cb56a2c814973de0310bc56d72deb79427bea272b6224190c
+  checksum: 10c0/c309ae2966b9cda46ca018540467872a91a5d641b150b82362c9ea4b21b493669ebcbf284729c1216f178c08af5a3884d3a434a01091a8edc90da77d207bb985
   languageName: node
   linkType: hard
 
-"@vitest/utils@npm:4.1.11":
-  version: 4.1.11
-  resolution: "@vitest/utils@npm:4.1.11"
+"@vitest/utils@npm:4.1.12":
+  version: 4.1.12
+  resolution: "@vitest/utils@npm:4.1.12"
   dependencies:
-    "@vitest/pretty-format": "npm:4.1.11"
+    "@vitest/pretty-format": "npm:4.1.12"
     convert-source-map: "npm:^2.0.0"
     tinyrainbow: "npm:^3.1.0"
-  checksum: 10c0/a2c1ddc64333458c3e031465c1ee0440a7660fd1b298c54ccbf865ef1e5cf3ebdd6c5c75a5ea235d8a672498b394e7121f992b096f021f45014ab25e9abd1b52
+  checksum: 10c0/b70518b3a046700e080537f3aecd1fca3a88733000df55b4bdb24751c0209bd45fddf80fb5e217862e1e7d6b3fb63da5113fe04a27a177a3c04c1c0231ecfe18
   languageName: node
   linkType: hard
 
-"@wdio/cli@npm:^9.30.0":
-  version: 9.31.9
-  resolution: "@wdio/cli@npm:9.31.9"
+"@wdio/cli@npm:^9.33.1":
+  version: 9.33.1
+  resolution: "@wdio/cli@npm:9.33.1"
   dependencies:
     "@vitest/snapshot": "npm:^3.2.7"
-    "@wdio/config": "npm:9.31.9"
-    "@wdio/globals": "npm:9.31.3"
-    "@wdio/logger": "npm:9.29.1"
-    "@wdio/protocols": "npm:9.31.5"
-    "@wdio/types": "npm:9.31.2"
-    "@wdio/utils": "npm:9.31.9"
+    "@wdio/config": "npm:9.33.1"
+    "@wdio/globals": "npm:9.33.1"
+    "@wdio/logger": "npm:9.33.1"
+    "@wdio/protocols": "npm:9.33.1"
+    "@wdio/types": "npm:9.33.1"
+    "@wdio/utils": "npm:9.33.1"
     async-exit-hook: "npm:^2.0.1"
     chalk: "npm:^5.4.1"
     chokidar: "npm:^4.0.0"
-    create-wdio: "npm:9.31.6"
+    create-wdio: "npm:9.33.1"
     dotenv: "npm:^17.2.0"
     import-meta-resolve: "npm:^4.0.0"
     lodash.flattendeep: "npm:^4.4.0"
@@ -794,11 +794,11 @@ __metadata:
     lodash.union: "npm:^4.6.0"
     read-pkg-up: "npm:^10.0.0"
     tsx: "npm:^4.7.2"
-    webdriverio: "npm:9.31.9"
+    webdriverio: "npm:9.33.1"
     yargs: "npm:^17.7.2"
   bin:
     wdio: bin/wdio.js
-  checksum: 10c0/7d159b45954d1180ee8e4c33f322e06c940cdffe634f8171f8bc6ca76cb961933e0779cf8f4bf93961abf441d0c142db7bdcf67cf99e1117a62555ddf109a504
+  checksum: 10c0/89df75e1a20bf9075c0bac90dae760d5631a7a2974720feb9a8220e0a16e7b28f2dfd73785fb7b1fb3a3c334abb74f9ed8d7c0b6bb7df4649b5777e57c3ab51d
   languageName: node
   linkType: hard
 
@@ -817,18 +817,33 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@wdio/dot-reporter@npm:9.31.2":
-  version: 9.31.2
-  resolution: "@wdio/dot-reporter@npm:9.31.2"
+"@wdio/config@npm:9.33.1":
+  version: 9.33.1
+  resolution: "@wdio/config@npm:9.33.1"
   dependencies:
-    "@wdio/reporter": "npm:9.31.2"
-    "@wdio/types": "npm:9.31.2"
-    chalk: "npm:^5.0.1"
-  checksum: 10c0/977ef07647ae2423ee29109f860cbf89c31b516d4708e4b6e43da6ab2f82b93eb3a446e30c4cb02587b908906ebb3e9cb7d721f1d1c2cd67962f00cff7d3e17e
+    "@wdio/logger": "npm:9.33.1"
+    "@wdio/types": "npm:9.33.1"
+    "@wdio/utils": "npm:9.33.1"
+    deepmerge-ts: "npm:^8.0.0"
+    glob: "npm:^10.2.2"
+    import-meta-resolve: "npm:^4.0.0"
+    jiti: "npm:^2.6.1"
+  checksum: 10c0/e30caec30145a73e54a76e9be29d991342c294c24a1fc205ffeab40d0292292d5c2dfcc31fd5922f42fb9012beacf909eb9dd399a3a53ac60216f6a8a0ab024e
   languageName: node
   linkType: hard
 
-"@wdio/globals@npm:9.31.3, @wdio/globals@npm:^9.30.0":
+"@wdio/dot-reporter@npm:9.33.1":
+  version: 9.33.1
+  resolution: "@wdio/dot-reporter@npm:9.33.1"
+  dependencies:
+    "@wdio/reporter": "npm:9.33.1"
+    "@wdio/types": "npm:9.33.1"
+    chalk: "npm:^5.0.1"
+  checksum: 10c0/421c678f845aeb0a2887edaf53475bda5d2e6e73a1cdd4594d152e23419c124b6f2142fe9820c5141049a438e6fed7a8070aa29e501b0bd0ee46146786b31342
+  languageName: node
+  linkType: hard
+
+"@wdio/globals@npm:9.31.3":
   version: 9.31.3
   resolution: "@wdio/globals@npm:9.31.3"
   peerDependencies:
@@ -843,21 +858,36 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@wdio/local-runner@npm:^9.30.0":
-  version: 9.31.9
-  resolution: "@wdio/local-runner@npm:9.31.9"
+"@wdio/globals@npm:9.33.1, @wdio/globals@npm:^9.33.1":
+  version: 9.33.1
+  resolution: "@wdio/globals@npm:9.33.1"
+  peerDependencies:
+    expect-webdriverio: ^7.0.1
+    webdriverio: ^9.31.5
+  peerDependenciesMeta:
+    expect-webdriverio:
+      optional: false
+    webdriverio:
+      optional: false
+  checksum: 10c0/a6d9a28c1b72a08df6be15d9d21487c89ce318cacc5a5513037d387444436ca560dca620be428ad02f5e773f6d9f95a802a6ddeb16b6ddf029c4de8dcc1b254e
+  languageName: node
+  linkType: hard
+
+"@wdio/local-runner@npm:^9.33.1":
+  version: 9.33.1
+  resolution: "@wdio/local-runner@npm:9.33.1"
   dependencies:
     "@types/node": "npm:^20.1.0"
-    "@wdio/logger": "npm:9.29.1"
-    "@wdio/repl": "npm:9.16.2"
-    "@wdio/runner": "npm:9.31.9"
-    "@wdio/types": "npm:9.31.2"
-    "@wdio/xvfb": "npm:9.31.2"
+    "@wdio/logger": "npm:9.33.1"
+    "@wdio/repl": "npm:9.33.1"
+    "@wdio/runner": "npm:9.33.1"
+    "@wdio/types": "npm:9.33.1"
+    "@wdio/xvfb": "npm:9.33.1"
     exit-hook: "npm:^4.0.0"
-    expect-webdriverio: "npm:^6.0.9"
+    expect-webdriverio: "npm:^7.0.1"
     split2: "npm:^4.1.0"
     stream-buffers: "npm:^3.0.2"
-  checksum: 10c0/8410bc0654f31ce1fb4dee04d5ab36c35a67b67ac43993f7bd47c3902f46e62642bebd404798db14ac8f00eaaae3c201d04c49c6e2b88ba6098691da6f16d9be
+  checksum: 10c0/f35dcbab6f4598e6d39de9a941a0ff71af76cdba2d12daf813554d8b7d4bf4c8176f71717478e44e37342eb3a7c9808931aaf783103ce5d6412864dedd50146f
   languageName: node
   linkType: hard
 
@@ -874,17 +904,30 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@wdio/mocha-framework@npm:^9.30.0":
-  version: 9.31.9
-  resolution: "@wdio/mocha-framework@npm:9.31.9"
+"@wdio/logger@npm:9.33.1":
+  version: 9.33.1
+  resolution: "@wdio/logger@npm:9.33.1"
+  dependencies:
+    chalk: "npm:^5.1.2"
+    loglevel: "npm:^1.6.0"
+    loglevel-plugin-prefix: "npm:^0.8.4"
+    safe-regex2: "npm:^5.0.0"
+    strip-ansi: "npm:^7.1.0"
+  checksum: 10c0/3b267ba695571c23e86f51492e5870354a5cf134201c7942a59ebd4bb78b0ce1073e5caeed5b0b261c807c1d3265ca3ca4e5c04bb964c1bc5ff7885b2ba7e4fc
+  languageName: node
+  linkType: hard
+
+"@wdio/mocha-framework@npm:^9.33.1":
+  version: 9.33.1
+  resolution: "@wdio/mocha-framework@npm:9.33.1"
   dependencies:
     "@types/mocha": "npm:^10.0.10"
     "@types/node": "npm:^20.11.28"
-    "@wdio/logger": "npm:9.29.1"
-    "@wdio/types": "npm:9.31.2"
-    "@wdio/utils": "npm:9.31.9"
+    "@wdio/logger": "npm:9.33.1"
+    "@wdio/types": "npm:9.33.1"
+    "@wdio/utils": "npm:9.33.1"
     mocha: "npm:^10.8.2"
-  checksum: 10c0/52b86b142f28741d2928eaeda79c116c6f1a78975dc5018865b6cf1419c8a072284e7560fd6899869d128a7a67098889e6753812064ff874e67f65cf4841f394
+  checksum: 10c0/b401b6d2ab787b5e61deacc87ead5a2eea1c5d1ddeb7d38b8ae3fa493fb6f15b7092fbbbdb2f22367643e08a9b7b940416c11adc7b86e7d193df77ccce2f9c22
   languageName: node
   linkType: hard
 
@@ -943,12 +986,28 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@wdio/protocols@npm:9.33.1":
+  version: 9.33.1
+  resolution: "@wdio/protocols@npm:9.33.1"
+  checksum: 10c0/a7bcdb57e7027a112c58daa718d69778d1e40493f4a631dc651a1ba62af52e4484792618b8d668103ed8ab5af983918564226bb2f6277e8f5694bb64f846cced
+  languageName: node
+  linkType: hard
+
 "@wdio/repl@npm:9.16.2":
   version: 9.16.2
   resolution: "@wdio/repl@npm:9.16.2"
   dependencies:
     "@types/node": "npm:^20.1.0"
   checksum: 10c0/9f46cef8098e3c4f0aa16f6104582b423e3b9d5d99ef901b6f8c64248e81b47512f36e4c198c626459370433ae8c30e0494f86966a99a9f8f773fe37f3b2fc4b
+  languageName: node
+  linkType: hard
+
+"@wdio/repl@npm:9.33.1":
+  version: 9.33.1
+  resolution: "@wdio/repl@npm:9.33.1"
+  dependencies:
+    "@types/node": "npm:^20.1.0"
+  checksum: 10c0/dea2004e0b2b35c60c6d765eaafc83af9678cda69ffa1d9966aae0c7ff6c587f321cd364aeb3c479dce0391c9e919784976389c2d56fbaddd2027e968a42f2b8
   languageName: node
   linkType: hard
 
@@ -965,33 +1024,46 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@wdio/runner@npm:9.31.9":
-  version: 9.31.9
-  resolution: "@wdio/runner@npm:9.31.9"
+"@wdio/reporter@npm:9.33.1":
+  version: 9.33.1
+  resolution: "@wdio/reporter@npm:9.33.1"
+  dependencies:
+    "@types/node": "npm:^20.1.0"
+    "@wdio/logger": "npm:9.33.1"
+    "@wdio/types": "npm:9.33.1"
+    diff: "npm:^8.0.2"
+    object-inspect: "npm:^1.12.0"
+  checksum: 10c0/845a8bc321955f2a4f7f4b7e08910ff02c88dd72334ff4e655633d20411bbb4c1fb77f84ab2816920b9835d06f966fd21c39eba7aebab846a9154ab5116c0c74
+  languageName: node
+  linkType: hard
+
+"@wdio/runner@npm:9.33.1":
+  version: 9.33.1
+  resolution: "@wdio/runner@npm:9.33.1"
   dependencies:
     "@types/node": "npm:^20.11.28"
-    "@wdio/config": "npm:9.31.9"
-    "@wdio/dot-reporter": "npm:9.31.2"
-    "@wdio/globals": "npm:9.31.3"
-    "@wdio/logger": "npm:9.29.1"
-    "@wdio/types": "npm:9.31.2"
-    "@wdio/utils": "npm:9.31.9"
+    "@wdio/config": "npm:9.33.1"
+    "@wdio/dot-reporter": "npm:9.33.1"
+    "@wdio/globals": "npm:9.33.1"
+    "@wdio/logger": "npm:9.33.1"
+    "@wdio/types": "npm:9.33.1"
+    "@wdio/utils": "npm:9.33.1"
     deepmerge-ts: "npm:^8.0.0"
-    webdriver: "npm:9.31.9"
-    webdriverio: "npm:9.31.9"
+    webdriver: "npm:9.33.1"
+    webdriverio: "npm:9.33.1"
   peerDependencies:
-    expect-webdriverio: ^6.0.9
-    webdriverio: ^9.28.0
+    expect-webdriverio: ^7.0.1
+    webdriverio: ^9.31.5
   peerDependenciesMeta:
     expect-webdriverio:
       optional: false
     webdriverio:
       optional: false
-  checksum: 10c0/8d7bf3e1f3143a64a4dfd985e3f47a8d8d7be5928cf8244789c2e87b11c651de7a9e6ef63af3934ad4e276e8667fafa602debf0e44e9f64afc4a5b7a90e20950
+  checksum: 10c0/620b1ca42dd62ef2952877316fab762407a64660cc5fd644c4ef375cb60d0ae9fe80c7f60b8eee0582fc373e74216e5928d4ce473a52f50accab17c312218e4b
   languageName: node
   linkType: hard
 
-"@wdio/spec-reporter@npm:9.31.2, @wdio/spec-reporter@npm:^9.30.0":
+"@wdio/spec-reporter@npm:9.31.2":
   version: 9.31.2
   resolution: "@wdio/spec-reporter@npm:9.31.2"
   dependencies:
@@ -1001,6 +1073,19 @@ __metadata:
     easy-table: "npm:^1.2.0"
     pretty-ms: "npm:^9.0.0"
   checksum: 10c0/78194cd660fae08debca790a7c97112b36f07efe494ee231dabdfa2a4d574efc35a8a8d9bd513eb168c4b2e43f2fc3ef29aa0d075faad96983fc3e488a9a65b9
+  languageName: node
+  linkType: hard
+
+"@wdio/spec-reporter@npm:^9.33.1":
+  version: 9.33.1
+  resolution: "@wdio/spec-reporter@npm:9.33.1"
+  dependencies:
+    "@wdio/reporter": "npm:9.33.1"
+    "@wdio/types": "npm:9.33.1"
+    chalk: "npm:^5.1.2"
+    easy-table: "npm:^1.2.0"
+    pretty-ms: "npm:^9.0.0"
+  checksum: 10c0/16497c9453706d6fd75350e9f42ed00376982629efa0ba6eef73301882b1a1c49967b4ed66d2f0dfb3fe99d4a91236a9a5abad727cd9f21a87e92196ce023133
   languageName: node
   linkType: hard
 
@@ -1038,6 +1123,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@wdio/types@npm:9.33.1":
+  version: 9.33.1
+  resolution: "@wdio/types@npm:9.33.1"
+  dependencies:
+    "@types/node": "npm:^20.1.0"
+  checksum: 10c0/2c83d94c1afcb49b6726e6a2ba58501808e64787cb89c4a125740ba63a42e99f0e22f8081168cb5bbc493a4ee07eb4c140887b29ec5a62170ad1e633fe6a7803
+  languageName: node
+  linkType: hard
+
 "@wdio/utils@npm:9.31.9":
   version: 9.31.9
   resolution: "@wdio/utils@npm:9.31.9"
@@ -1060,12 +1154,34 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@wdio/xvfb@npm:9.31.2":
-  version: 9.31.2
-  resolution: "@wdio/xvfb@npm:9.31.2"
+"@wdio/utils@npm:9.33.1":
+  version: 9.33.1
+  resolution: "@wdio/utils@npm:9.33.1"
   dependencies:
-    "@wdio/logger": "npm:9.29.1"
-  checksum: 10c0/bd05968c512596d4169f38dac214911ee7b81cfe17df04455e049a02347fb16b77ecc868109eb4a8087d03d96bd014c4c566b948e85a8cfebf29d6a604977a6e
+    "@puppeteer/browsers": "npm:^2.13.2"
+    "@wdio/logger": "npm:9.33.1"
+    "@wdio/types": "npm:9.33.1"
+    decamelize: "npm:^6.0.0"
+    deepmerge-ts: "npm:^8.0.0"
+    edgedriver: "npm:^6.3.1"
+    geckodriver: "npm:^6.1.1"
+    get-port: "npm:^7.0.0"
+    import-meta-resolve: "npm:^4.0.0"
+    locate-app: "npm:^2.2.24"
+    mitt: "npm:^3.0.1"
+    safaridriver: "npm:^1.0.0"
+    split2: "npm:^4.2.0"
+    wait-port: "npm:^1.1.0"
+  checksum: 10c0/e6029ec61ac034e8807706e2db190f5684f8d39714731f4b12d9423b9e40d2acaf88875194d446869589356dae1c174ad0917b47f53691632e8e74d7d9422792
+  languageName: node
+  linkType: hard
+
+"@wdio/xvfb@npm:9.33.1":
+  version: 9.33.1
+  resolution: "@wdio/xvfb@npm:9.33.1"
+  dependencies:
+    "@wdio/logger": "npm:9.33.1"
+  checksum: 10c0/71881e2924bca291af39dd7b1fbdd83b8c8a209409a5aec3d3f7533aaf83b54acbca04483881bb9cedeab3b279bdd2983a7e1e73a40bfafa5bdbf73d3a4da3ac
   languageName: node
   linkType: hard
 
@@ -1173,6 +1289,23 @@ __metadata:
     tar-stream: "npm:^3.0.0"
     zip-stream: "npm:^6.0.1"
   checksum: 10c0/02afd87ca16f6184f752db8e26884e6eff911c476812a0e7f7b26c4beb09f06119807f388a8e26ed2558aa8ba9db28646ebd147a4f99e46813b8b43158e1438e
+  languageName: node
+  linkType: hard
+
+"archiver@npm:^8.0.0":
+  version: 8.0.0
+  resolution: "archiver@npm:8.0.0"
+  dependencies:
+    async: "npm:^3.2.4"
+    buffer-crc32: "npm:^1.0.0"
+    is-stream: "npm:^4.0.0"
+    lazystream: "npm:^1.0.0"
+    normalize-path: "npm:^3.0.0"
+    readable-stream: "npm:^4.0.0"
+    readdir-glob: "npm:^3.0.0"
+    tar-stream: "npm:^3.0.0"
+    zip-stream: "npm:^7.0.2"
+  checksum: 10c0/bcb12f3c8c0baac15ab0b3e92d2b6a249a09c59ffded8b259bdf5ff7ea547a75a93d79e614f99d8ba9d5f4a8ee43bbcedcd07117b1faef3369249fd8070efec8
   languageName: node
   linkType: hard
 
@@ -1354,7 +1487,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"brace-expansion@npm:^5.0.12":
+"brace-expansion@npm:^5.0.12, brace-expansion@npm:^5.0.8":
   version: 5.1.4
   resolution: "brace-expansion@npm:5.1.4"
   dependencies:
@@ -1581,6 +1714,19 @@ __metadata:
   languageName: node
   linkType: hard
 
+"compress-commons@npm:^7.0.0":
+  version: 7.0.1
+  resolution: "compress-commons@npm:7.0.1"
+  dependencies:
+    crc-32: "npm:^1.2.0"
+    crc32-stream: "npm:^7.0.1"
+    is-stream: "npm:^4.0.0"
+    normalize-path: "npm:^3.0.0"
+    readable-stream: "npm:^4.0.0"
+  checksum: 10c0/9837b9971c7e536f14b113178e944741a0cb76051db2c84ff23da2b6321f2f6da8ed922d713bb643987d4cd39eeaa537c73d9d7843f9eb74f8fe47afe93d0733
+  languageName: node
+  linkType: hard
+
 "concat-map@npm:0.0.1":
   version: 0.0.1
   resolution: "concat-map@npm:0.0.1"
@@ -1621,9 +1767,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"create-wdio@npm:9.31.6":
-  version: 9.31.6
-  resolution: "create-wdio@npm:9.31.6"
+"crc32-stream@npm:^7.0.1":
+  version: 7.0.1
+  resolution: "crc32-stream@npm:7.0.1"
+  dependencies:
+    crc-32: "npm:^1.2.0"
+    readable-stream: "npm:^4.0.0"
+  checksum: 10c0/0d8d217ca4f328bba859a6bef8593028d24841bef2fe4dc44ae892c7cace4301ce6d5676b568642ddb0a709ee3f0f7af1d1ada4c9c399bc5a4ff9b93d5d1071d
+  languageName: node
+  linkType: hard
+
+"create-wdio@npm:9.33.1":
+  version: 9.33.1
+  resolution: "create-wdio@npm:9.33.1"
   dependencies:
     chalk: "npm:^5.3.0"
     commander: "npm:^14.0.0"
@@ -1640,7 +1796,7 @@ __metadata:
     yargs: "npm:^17.7.2"
   bin:
     create-wdio: bin/wdio.js
-  checksum: 10c0/fcaf8169c54a9e742252a433e511c81bd58218fd92cfd921e5ae3ea313706be8469047fbf97db70fad36278297a4619e5afe4feffd8c82da9dd2215385f0bcd1
+  checksum: 10c0/92ceb3d7d71c94b9cd3b2d311b42a6524cf4dedcbac9bc6255be4d21fb74a9a17b02be7900f50647c6a2e251e30e98ca97aef125a86c39012bd7ecc4b59e4e00
   languageName: node
   linkType: hard
 
@@ -2131,18 +2287,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"expect-webdriverio@npm:^6.0.9":
-  version: 6.0.10
-  resolution: "expect-webdriverio@npm:6.0.10"
+"expect-webdriverio@npm:^7.0.1":
+  version: 7.0.1
+  resolution: "expect-webdriverio@npm:7.0.1"
   dependencies:
-    "@vitest/snapshot": "npm:^4.1.10"
+    "@vitest/snapshot": "npm:^4.1.11"
     deep-eql: "npm:^5.0.2"
     expect: "npm:^30.4.1"
     jest-matcher-utils: "npm:^30.4.1"
   peerDependencies:
-    "@wdio/globals": ^9.0.0
+    "@wdio/globals": ^9.23.0
     "@wdio/logger": ^9.0.0
-    webdriverio: ^9.28.0
+    webdriverio: ^9.31.5
   peerDependenciesMeta:
     "@wdio/globals":
       optional: false
@@ -2150,7 +2306,7 @@ __metadata:
       optional: false
     webdriverio:
       optional: false
-  checksum: 10c0/4c70362f50ece42832bd8b2333ad253af6f4521636f519931f75b09e30de43f0e2e186d018ea4ac6a100202eff474f1b6a671915e308ed3f9b73fd2d13f2a161
+  checksum: 10c0/06ef9fa7d7c87a3a7286a12d9bc8b2949fd97eec2691a62b71d29362d73b9cbbb5e764de92f770d5a526ed8c0c06aeefc37c90977509abfbca172ed0081a02e9
   languageName: node
   linkType: hard
 
@@ -2622,7 +2778,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"is-stream@npm:^4.0.1":
+"is-stream@npm:^4.0.0, is-stream@npm:^4.0.1":
   version: 4.0.1
   resolution: "is-stream@npm:4.0.1"
   checksum: 10c0/2706c7f19b851327ba374687bc4a3940805e14ca496dc672b9629e744d143b1ad9c6f1b162dece81c7bfbc0f83b32b61ccc19ad2e05aad2dd7af347408f60c7f
@@ -2947,6 +3103,15 @@ __metadata:
   dependencies:
     "@jridgewell/sourcemap-codec": "npm:^1.5.5"
   checksum: 10c0/299378e38f9a270069fc62358522ddfb44e94244baa0d6a8980ab2a9b2490a1d03b236b447eee309e17eb3bddfa482c61259d47960eb018a904f0ded52780c4a
+  languageName: node
+  linkType: hard
+
+"minimatch@npm:^10.2.2":
+  version: 10.2.6
+  resolution: "minimatch@npm:10.2.6"
+  dependencies:
+    brace-expansion: "npm:^5.0.8"
+  checksum: 10c0/4559a836243b98bd4d17ea9f7edae698717c76399eea7be374f3737f33164e4907f19e9726891ddeb122f750a5a7fa80d2ac43e851d6e5984dc4ff42ec127d3a
   languageName: node
   linkType: hard
 
@@ -3475,6 +3640,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"readdir-glob@npm:^3.0.0":
+  version: 3.0.0
+  resolution: "readdir-glob@npm:3.0.0"
+  dependencies:
+    minimatch: "npm:^10.2.2"
+  checksum: 10c0/9a358c8347b4db2a1f72168da67f7ef8d9ccd51f7fdaa127eed8170a1025e97942705f827b0b45e6fdc0e40f04d0859ba75c3d471ee1fcc9e2cfb9fc81606989
+  languageName: node
+  linkType: hard
+
 "readdirp@npm:^4.0.1":
   version: 4.1.2
   resolution: "readdirp@npm:4.1.2"
@@ -3931,13 +4105,28 @@ __metadata:
   linkType: hard
 
 "tslib@npm:^2.0.1, tslib@npm:^2.1.0, tslib@npm:^2.8.1":
-  version: 2.8.1
-  resolution: "tslib@npm:2.8.1"
-  checksum: 10c0/9c4759110a19c53f992d9aae23aac5ced636e99887b51b9e61def52611732872ff7668757d4e4c61f19691e36f4da981cd9485e869b4a7408d689f6bf1f14e62
+  version: 2.9.1
+  resolution: "tslib@npm:2.9.1"
+  checksum: 10c0/8ff46e7a4d19fa62c23483c89cf5ccc3906e742ef6e6d60bd3826b686143b300b4f6f04161cc1cf31a6b11fe70e1058ae4d4e4a108b5c68326d469684736a83c
   languageName: node
   linkType: hard
 
-"tsx@npm:^4.19.2, tsx@npm:^4.7.2":
+"tsx@npm:^4.23.16":
+  version: 4.23.16
+  resolution: "tsx@npm:4.23.16"
+  dependencies:
+    esbuild: "npm:~0.28.0"
+    fsevents: "npm:~2.3.3"
+  dependenciesMeta:
+    fsevents:
+      optional: true
+  bin:
+    tsx: dist/cli.mjs
+  checksum: 10c0/6ed1322e3ddcf7bbed66c8a70ae80fb7408a70611ac2b92211b6de0e23fc1c4baed1c82af5aac8b88541faa0a4961bd51c6b57582d6dac65e9c40cfe5a8fdfad
+  languageName: node
+  linkType: hard
+
+"tsx@npm:^4.7.2":
   version: 4.23.13
   resolution: "tsx@npm:4.23.13"
   dependencies:
@@ -4107,7 +4296,26 @@ __metadata:
   languageName: node
   linkType: hard
 
-"webdriverio@npm:9.31.9, webdriverio@npm:^9.30.0":
+"webdriver@npm:9.33.1":
+  version: 9.33.1
+  resolution: "webdriver@npm:9.33.1"
+  dependencies:
+    "@types/node": "npm:^20.1.0"
+    "@types/ws": "npm:^8.5.3"
+    "@wdio/config": "npm:9.33.1"
+    "@wdio/logger": "npm:9.33.1"
+    "@wdio/protocols": "npm:9.33.1"
+    "@wdio/types": "npm:9.33.1"
+    "@wdio/utils": "npm:9.33.1"
+    deepmerge-ts: "npm:^8.0.0"
+    https-proxy-agent: "npm:^7.0.6"
+    undici: "npm:^6.27.0"
+    ws: "npm:^8.21.0"
+  checksum: 10c0/b70820702ec506935d714df69dcd20d470f045f95e9109b9d8b351654b6440bb10d27cad524306614c05fd45348ac011e23d279c3a0e2b49887bf60b96ab424e
+  languageName: node
+  linkType: hard
+
+"webdriverio@npm:9.31.9":
   version: 9.31.9
   resolution: "webdriverio@npm:9.31.9"
   dependencies:
@@ -4142,6 +4350,44 @@ __metadata:
     puppeteer-core:
       optional: true
   checksum: 10c0/a1e7d6ee7a5278879bcadcecaedc10ea3e20bdee6f8eb9df2f4f6171cd230c7f7cb1cf032d38e3d8347d19e84731afebe7c248e033d0cd4649273f8b7cc266e8
+  languageName: node
+  linkType: hard
+
+"webdriverio@npm:9.33.1, webdriverio@npm:^9.33.1":
+  version: 9.33.1
+  resolution: "webdriverio@npm:9.33.1"
+  dependencies:
+    "@types/node": "npm:^20.11.30"
+    "@types/sinonjs__fake-timers": "npm:^8.1.5"
+    "@wdio/config": "npm:9.33.1"
+    "@wdio/logger": "npm:9.33.1"
+    "@wdio/protocols": "npm:9.33.1"
+    "@wdio/repl": "npm:9.33.1"
+    "@wdio/types": "npm:9.33.1"
+    "@wdio/utils": "npm:9.33.1"
+    archiver: "npm:^8.0.0"
+    aria-query: "npm:^5.3.0"
+    cheerio: "npm:^1.0.0-rc.12"
+    css-shorthand-properties: "npm:^1.1.1"
+    css-value: "npm:^0.0.1"
+    grapheme-splitter: "npm:^1.0.4"
+    htmlfy: "npm:^0.8.1"
+    is-plain-obj: "npm:^4.1.0"
+    jszip: "npm:^3.10.1"
+    lodash.clonedeep: "npm:^4.5.0"
+    lodash.zip: "npm:^4.2.0"
+    query-selector-shadow-dom: "npm:^1.0.1"
+    resq: "npm:^1.11.0"
+    rgb2hex: "npm:0.2.5"
+    serialize-error: "npm:^12.0.0"
+    urlpattern-polyfill: "npm:^10.0.0"
+    webdriver: "npm:9.33.1"
+  peerDependencies:
+    puppeteer-core: ">=22.x <=24.x"
+  peerDependenciesMeta:
+    puppeteer-core:
+      optional: true
+  checksum: 10c0/df7d91c5b2de6f1d8c59f815d5b218e5ac92ac30775332adfb306265a13916fc2e83342579bd0f14854b1e28395e552a94f84309015bbfef2bc0cc743eec405a
   languageName: node
   linkType: hard
 
@@ -4363,5 +4609,16 @@ __metadata:
     compress-commons: "npm:^6.0.2"
     readable-stream: "npm:^4.0.0"
   checksum: 10c0/50f2fb30327fb9d09879abf7ae2493705313adf403e794b030151aaae00009162419d60d0519e807673ec04d442e140c8879ca14314df0a0192de3b233e8f28b
+  languageName: node
+  linkType: hard
+
+"zip-stream@npm:^7.0.2":
+  version: 7.0.5
+  resolution: "zip-stream@npm:7.0.5"
+  dependencies:
+    compress-commons: "npm:^7.0.0"
+    normalize-path: "npm:^3.0.0"
+    readable-stream: "npm:^4.0.0"
+  checksum: 10c0/e1669e17031c3c7243cb9014eacfaa66f4cd2e0d613a57dbee9caf7122ae869f8b2ea2e5891b5d9eee2897060c01db048b9b2a544ba83e227f6c162905282e48
   languageName: node
   linkType: hard
