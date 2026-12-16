@@ -69,8 +69,10 @@ export class TauriUpdaterService extends DefaultUpdaterService {
         body: update.body,
       }
     } catch (error) {
+      // Rethrown so a check the user asked for can say it failed, rather than
+      // reporting "latest version" when the update server was not reached.
       console.error('Error checking for updates in Tauri:', error)
-      return null
+      throw error
     }
   }
 

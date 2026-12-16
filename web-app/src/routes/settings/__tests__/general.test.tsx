@@ -565,4 +565,28 @@ describe('General Settings Route', () => {
       expect(checkUpdateButton).not.toBeDisabled()
     }
   })
+
+  it('says the check failed instead of "latest version" when it errors', async () => {
+    const { toast } = await import('sonner')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockCheckForUpdate.mockRejectedValue(new Error('404'))
+
+    const Component = GeneralRoute.component as React.ComponentType
+    await act(async () => {
+      render(<Component />)
+    })
+    const checkUpdateButton = screen
+      .getAllByTestId('button')
+      .find((button) => button.textContent?.includes('checkForUpdates'))
+    expect(checkUpdateButton).toBeDefined()
+    await act(async () => {
+      fireEvent.click(checkUpdateButton!)
+    })
+
+    expect(mockCheckForUpdate).toHaveBeenCalledWith(true, true)
+    expect(toast.error).toHaveBeenCalledWith('settings:general.updateError')
+    expect(toast.info).not.toHaveBeenCalledWith(
+      'settings:general.noUpdateAvailable'
+    )
+  })
 })

@@ -9,6 +9,14 @@ This file summarises the changes. The git history is the complete record.
 ## Unreleased
 
 - July on macOS is built for Apple Silicon only. The Intel half of the old universal build opened without local models or tools, since the engine, `mlx-server`, `bun` and `uv` were Apple Silicon only, and building it doubled the macOS build time. The download is now `July_<version>_aarch64.dmg`, and Intel Macs are not offered updates.
+- `july login` asks which provider to sign in to (Claude, Codex, DeepSeek, OpenCode or Tokamak) instead of assuming Tokamak, and takes `--provider <id>`. A key piped into `july login` now needs `--provider`; `--paste-token` on its own still means Tokamak. The sign-in and model pickers list providers by name, with none pinned first. PRIVACY.md lists Tokamak, which the CLI can sign in to.
+- `july --help` no longer says the CLI sends a daily usage ping; July removed it.
+- The Documentation, CLI guide and llama.cpp version links in Settings go to July's wiki instead of jan.ai.
+- Settings → Check for Updates says the check failed when it can't reach the update server, instead of reporting that you're on the latest version.
+- First-run setup describes what it does now that the engine is built in, and no longer names an unnamed recommended model "Jan Model".
+- `make clean` only removes build output in the checkout. It used to delete `~/jan/extensions` and Jan's cache folders, which belong to Jan.
+- Security: `semver` updated for a ReDoS in range parsing; Markdown tables in chat exports and diagnostics reports escape backslashes, so a cell ending in `\` no longer splits its row.
+- The e2e harness pins `readdir-glob`'s `minimatch` to 11, which fixes two ReDoS and escaping advisories in 10.
 
 ## 0.0.1
 

@@ -51,7 +51,9 @@ export const useAppUpdater = () => {
   )
 
   const checkForUpdate = useCallback(
-    async (resetRemindMeLater = false) => {
+    // `rethrow`: a check the user started reports failure to them; the
+    // background check at launch stays quiet.
+    async (resetRemindMeLater = false, rethrow = false) => {
       console.log('Checking for updates...')
 
       try {
@@ -132,6 +134,7 @@ export const useAppUpdater = () => {
         }))
         // Sync to other instances
         syncStateToOtherInstances(newState)
+        if (rethrow) throw error
         return null
       }
     },

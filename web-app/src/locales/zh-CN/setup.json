@@ -6,7 +6,7 @@
   "modelInstalled": "已安装",
   "capabilityGeneral": "通用",
   "capabilityMultimodal": "多模态",
-  "fallbackModelName": "Jan 模型",
+  "fallbackModelName": "推荐模型",
   "stageModel": "您的首个模型",
   "checkModelResolving": "正查找推荐模型...",
   "checkModelWaiting": "{{model}} ({{size}}) 可供下载",

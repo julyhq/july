@@ -23,7 +23,8 @@
   "resolutions": {
     "basic-ftp": "^6.2.1",
     "serialize-javascript": "^7.0.3",
-    "glob": "^15.0.5"
+    "glob": "^15.0.5",
+    "readdir-glob/minimatch": "^11.0.13"
   },
   "packageManager": "yarn@4.5.3",
   "engines": {

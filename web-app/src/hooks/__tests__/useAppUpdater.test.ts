@@ -188,6 +188,20 @@ describe('useAppUpdater', () => {
       consoleErrorSpy.mockRestore()
     })
 
+    it('rethrows a failed check when asked, still clearing the state', async () => {
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      mockUpdaterCheck.mockRejectedValue(new Error('404'))
+
+      const { result } = renderHook(() => useAppUpdater())
+
+      await act(async () => {
+        await expect(result.current.checkForUpdate(true, true)).rejects.toThrow('404')
+      })
+      expect(result.current.updateState.isUpdateAvailable).toBe(false)
+
+      consoleErrorSpy.mockRestore()
+    })
+
     it('should reset remindMeLater when requested', async () => {
       mockUpdaterCheck.mockResolvedValue(null)
 

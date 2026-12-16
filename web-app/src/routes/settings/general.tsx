@@ -172,7 +172,7 @@ function General() {
     setIsCheckingUpdate(true)
     try {
       if (isDev()) return toast.info(t('settings:general.devVersion'))
-      const update = await checkForUpdate(true)
+      const update = await checkForUpdate(true, true)
       if (!update) {
         toast.info(t('settings:general.noUpdateAvailable'))
       }

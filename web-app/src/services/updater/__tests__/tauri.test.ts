@@ -110,14 +110,12 @@ describe('TauriUpdaterService', () => {
       expect(result).toBeNull()
     })
 
-    it('returns null and logs error when both updaters fail', async () => {
+    it('logs and rethrows when both updaters fail', async () => {
       vi.mocked(invoke).mockRejectedValueOnce(new Error('custom fail'))
       vi.mocked(check).mockRejectedValueOnce(new Error('tauri fail'))
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-      const result = await svc.check()
-
-      expect(result).toBeNull()
+      await expect(svc.check()).rejects.toThrow('tauri fail')
       expect(errorSpy).toHaveBeenCalledWith(
         'Error checking for updates in Tauri:',
         expect.any(Error)
