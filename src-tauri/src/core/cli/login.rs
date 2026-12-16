@@ -329,11 +329,10 @@ fn headless_message() -> String {
 /// `july login` with nothing on a piped stdin: say how to feed it one, rather
 /// than repeating "run `july login`" at someone who just did.
 fn piped_empty_message() -> String {
-    format!(
-        "no API key on stdin. Either run `july login` from a terminal, pipe the key in:\n  echo \
-         $API_KEY | july login --provider <id>\nor set it directly:\n  july config set \
-         --provider <id> --api-key <key> --base-url <url>"
-    )
+    "no API key on stdin. Either run `july login` from a terminal, pipe the key in:\n  echo \
+     $API_KEY | july login --provider <id>\nor set it directly:\n  july config set \
+     --provider <id> --api-key <key> --base-url <url>"
+        .to_string()
 }
 
 /// A piped `july login` with no `--provider`: there's nobody to ask which one.
