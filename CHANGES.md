@@ -28,6 +28,7 @@ July's first release: a pre-release, unsigned on macOS and Windows. On macOS, lo
 - Rolldown 1.x no longer writes `"use strict"` into IIFE bundles. The worker prelude and the sample extension now ask for it, since SES refuses to start in sloppy mode.
 - Dependabot no longer proposes updates to the Tauri crates or the `@tauri-apps/*` packages, which have to move together and are updated by hand.
 - An extension's worker refuses to start if its bundle declares a global `harden`. From `ses` 2.4 on, lockdown takes such a function for its own and would freeze nothing with it; `ses` 2.3 failed on its own.
+- The web build no longer includes Node polyfills. Only an unused helper needed `path`, and the polyfill package brought in `crypto-browserify` and `elliptic`, which had an open alert with no fix.
 
 ### Engine
 

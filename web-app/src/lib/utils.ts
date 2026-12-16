@@ -4,26 +4,10 @@ import type { Node, Position } from 'unist'
 import type { Code, Paragraph, Parent, Text } from 'mdast'
 import { visit } from 'unist-util-visit'
 import { EngineManager } from '@janhq/core'
-import path from 'path'
 import type { VFile } from 'vfile'
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
-}
-
-export function basenameNoExt(filePath: string): string {
-  const base = path.basename(filePath)
-  const VALID_EXTENSIONS = ['.tar.gz', '.zip']
-
-  // handle VALID extensions first
-  for (const ext of VALID_EXTENSIONS) {
-    if (base.toLowerCase().endsWith(ext)) {
-      return base.slice(0, -ext.length)
-    }
-  }
-
-  // fallback: remove only the last extension
-  return base.slice(0, -path.extname(base).length)
 }
 
 /**

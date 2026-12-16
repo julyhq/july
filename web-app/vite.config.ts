@@ -3,7 +3,6 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 import { TanStackRouterVite } from '@tanstack/router-plugin/vite'
-import { nodePolyfills } from 'vite-plugin-node-polyfills'
 import packageJson from './package.json'
 const host = process.env.TAURI_DEV_HOST
 
@@ -21,9 +20,6 @@ export default defineConfig(({ mode }) => {
       }),
       react(),
       tailwindcss(),
-      nodePolyfills({
-        include: ['path'],
-      }),
     ],
     resolve: {
       alias: {
