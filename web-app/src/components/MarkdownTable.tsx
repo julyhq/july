@@ -34,7 +34,9 @@ function toCsv(rows: string[][]): string {
 function toMarkdown(rows: string[][]): string {
   if (rows.length === 0) return ''
   const [header, ...body] = rows
-  const escape = (s: string) => s.replace(/\|/g, '\\|')
+  // Backslashes first, so a cell ending in `\` can't swallow the escape of
+  // the pipe after it and split the row.
+  const escape = (s: string) => s.replace(/\\/g, '\\\\').replace(/\|/g, '\\|')
   const lines = [`| ${header.map(escape).join(' | ')} |`]
   lines.push(`| ${header.map(() => '---').join(' | ')} |`)
   for (const row of body) {

@@ -282,6 +282,15 @@ describe('formatDiagnosticsReport', () => {
     ] as Omit<DiagnosticsEvent, 'job'>[])
     expect(formatDiagnosticsReport(r)).toContain('a \\| b')
   })
+  it('escapes a backslash before a pipe so it cannot cancel the escape', () => {
+    const r = build([
+      START,
+      DEVICE,
+      caseEvent({ status: 'fail', error: 'a\\| b' }),
+    ] as Omit<DiagnosticsEvent, 'job'>[])
+    // a, then the backslash escaped (two), then the escaped pipe.
+    expect(formatDiagnosticsReport(r)).toContain('a\\\\\\| b')
+  })
   // The support probe asks the whole op list, then the test run re-reports the
   // same ops. Summing both counted every quick-preset family twice, which is
   // what made a partly-supported MUL_MAT read as thousands of missing cases.

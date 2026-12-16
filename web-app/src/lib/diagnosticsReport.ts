@@ -112,6 +112,12 @@ export interface DiagnosticsReportContext {
  * the load-failure report uses -- takes the user's home directory out of
  * anything llama.cpp printed.
  */
+
+/** Escapes text for a Markdown table cell: backslashes first, then pipes. */
+function escapeCell(text: string): string {
+  return text.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\n/g, ' ')
+}
+
 export function formatDiagnosticsReport(
   run: DiagnosticsRun,
   context: DiagnosticsReportContext = {},
@@ -153,7 +159,7 @@ export function formatDiagnosticsReport(
     for (const c of shown) {
       const error = c.error ?? c.detail ?? ''
       lines.push(
-        `| ${c.device} | ${c.op} | \`${c.params}\` | ${c.status} | ${stripLocalPaths(error, context.home).replace(/\|/g, '\\|').replace(/\n/g, ' ')} |`
+        `| ${c.device} | ${c.op} | \`${c.params}\` | ${c.status} | ${escapeCell(stripLocalPaths(error, context.home))} |`
       )
     }
     if (options.allCases && run.casesTruncated) {
