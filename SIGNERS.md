@@ -1,6 +1,6 @@
 # Signers
 
-Who signed each release, as [GOVERNANCE.md](GOVERNANCE.md#releases) requires. A signer signs on their own machine with their own account; their credentials never go into this repository or its CI.
+Who signed each release, as [GOVERNANCE.md](GOVERNANCE.md#releases) requires. A signer signs on their own machine, with an account they hold or are authorized to sign with; their credentials never go into this repository or its CI. When the account belongs to someone else, the Identity column also names the account holder.
 
 | Release | Platform | Signer | Identity |
 |---|---|---|---|

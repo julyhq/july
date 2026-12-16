@@ -7,7 +7,7 @@ July is run by its maintainers, in the open, on GitHub. This document says who d
 - **Contributors**: anyone who opens an issue or pull request.
 - **Maintainers**: members of the [`maintainers`](https://github.com/orgs/julyhq/teams/maintainers) team. They review and merge pull requests, triage issues and alerts, and approve releases. Maintainer rights are granted through the team only, never to individuals directly.
 - **Owners**: owners of the `julyhq` organization. They manage org settings, membership and secrets. Every owner is also a maintainer.
-- **Signers**: maintainers who have an Apple Developer account or a Windows code-signing certificate and are willing to sign releases with it. See [Releases](#releases).
+- **Signers**: maintainers who can sign with an Apple Developer account or a Windows code-signing certificate, either their own or one its holder has authorized them to sign with, and are willing to sign releases. See [Releases](#releases).
 
 We aim for at least three maintainers and three owners, from more than one employer where possible, so that no single person or company can stall the project.
 
@@ -38,14 +38,14 @@ When someone leaves, owners remove their access the same day and check whether a
 ## Releases
 
 - **Releases are drafts first.** CI builds unsigned artifacts and attaches them to a draft release. Release immutability is on, so a published release can't be changed.
-- **Platform signing is done by a signer, on their own machine, with their own account.** The organization doesn't hold an Apple Developer account or a Windows certificate, and signers' credentials never go into org secrets, Actions or this repository.
+- **Platform signing is done by a signer, on their own machine, with an account they hold or are authorized to sign with.** When the account belongs to someone else, its holder has agreed to July being signed with it, and the signing key is made for the signer and stays on the signer's machine. The organization doesn't hold an Apple Developer account or a Windows certificate, and signers' credentials never go into org secrets, Actions or this repository.
 - **Release flow:**
   1. CI builds unsigned artifacts and attaches them to a draft release.
   2. The signer downloads them and signs them (on macOS, also notarizes and staples them).
   3. The signer uploads the signed artifacts to the draft release.
   4. A job in the `release` environment, approved by a maintainer, packages the update bundles from the signed artifacts and signs them with the updater key. Platform signing comes first; the updater signature comes last.
   5. A second maintainer checks the signatures and checksums of every file, then publishes the release.
-- **Who signed what** is recorded in the release notes and in `SIGNERS.md`: the signer's GitHub handle, and the Apple Team ID or the Windows certificate's thumbprint.
+- **Who signed what** is recorded in the release notes and in `SIGNERS.md`: the signer's GitHub handle, the Apple Team ID or the Windows certificate's thumbprint, and the name the account is registered to when it isn't the signer's own.
 - Linux builds need no platform signing; the updater signature and published checksums cover them.
 - If no signer is available for a platform, that platform's release waits, or ships clearly labelled as unsigned and is not offered through the updater.
 
@@ -54,6 +54,7 @@ When someone leaves, owners remove their access the same day and check whether a
 - Your signing identity is public. Apple shows the account name, often a legal name, in "Developer ID Application: Name (TEAMID)".
 - Changing the macOS signer changes the app's code identity. macOS may ask users again for permissions and for access to keychain items the app saved, including stored API keys. We keep one signer per platform where possible, and say so in the release notes when it changes.
 - A new Windows certificate starts without SmartScreen reputation, so users see warnings again for a while.
+- If you sign with someone else's account, don't sign in as them. Create the private key and certificate request on your machine and ask the account holder to issue the certificate from it. The key then never leaves you, and the holder can revoke that one certificate without touching anything else they've signed. On macOS, notarize with an App Store Connect API key rather than their Apple ID.
 
 ## The updater key
 
