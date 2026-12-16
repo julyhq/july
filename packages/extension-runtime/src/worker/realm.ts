@@ -94,6 +94,11 @@ require(isHostFunction(setTimeout), 'setTimeout')
 require(isHostFunction(clearTimeout), 'clearTimeout')
 require(isHostFunction(queueMicrotask), 'queueMicrotask')
 require(isObject(globalThis), 'globalThis')
+// Nothing defines `harden` before lockdown does, so any function there is the
+// bundle's. SES 2.4 takes a function it finds at `globalThis.harden` for a
+// native hardener and freezes the primordials with it, so a hoisted
+// `function harden(v) { return v }` would leave the realm unlocked.
+require(typeof (globalThis as { harden?: unknown }).harden === 'undefined', 'harden')
 // The runtime keeps these for messaging, and calls `postMessage` to report
 // a failed strip, while the network globals may still be in place.
 require(isHostFunction(postMessage), 'postMessage')

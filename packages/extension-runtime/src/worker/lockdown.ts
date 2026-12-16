@@ -24,6 +24,8 @@ export type Harden = <T>(value: T) => T
 // Taken while the module evaluates, before any bundle code has run.
 // `harden` cannot be taken the same way: SES only installs it when
 // lockdown runs, which is still before the bundle, so reading it then is safe.
+// realm.ts refuses a `harden` that is already there, which only a hoisted
+// declaration of the bundle can have put there.
 const lock = lockdown
 
 /**

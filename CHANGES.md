@@ -27,6 +27,7 @@ July's first release: a pre-release, unsigned on macOS and Windows. On macOS, lo
 - Security upgrades for the open Dependabot alerts that have a fix: `tar` 8 (also through `node-gyp` 13), `vitest` 4, `zod` 4 everywhere (TanStack Router 1.17x, rolldown 1.5), `i18next` 26 with `react-i18next` 17, `katex` 0.18, `glob` 15, `minimatch` 11, `typescript-eslint` 8.76 and `eslint` 9.39. `cpx`, an unused `rimraf` 3 and the unused `istanbul-*` packages are removed, which also removes the old `braces` and `decode-uri-component`.
 - Rolldown 1.x no longer writes `"use strict"` into IIFE bundles. The worker prelude and the sample extension now ask for it, since SES refuses to start in sloppy mode.
 - Dependabot no longer proposes updates to the Tauri crates or the `@tauri-apps/*` packages, which have to move together and are updated by hand.
+- An extension's worker refuses to start if its bundle declares a global `harden`. From `ses` 2.4 on, lockdown takes such a function for its own and would freeze nothing with it; `ses` 2.3 failed on its own.
 
 ### Engine
 
