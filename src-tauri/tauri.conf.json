@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "July",
   "mainBinaryName": "July",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "identifier": "io.github.julyhq.July",
   "build": {
     "frontendDist": "../web-app/dist",

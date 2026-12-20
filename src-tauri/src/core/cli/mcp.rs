@@ -665,7 +665,7 @@ where
 fn client_info() -> ClientInfo {
     ClientInfo::new(
         ClientCapabilities::default(),
-        Implementation::new("July CLI Client", "0.0.1"),
+        Implementation::new("July CLI Client", env!("CARGO_PKG_VERSION")),
     )
 }
 

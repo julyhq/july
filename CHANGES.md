@@ -6,7 +6,9 @@ July starts from Jan's `main` branch at commit [`49a84bd`](https://github.com/ju
 
 This file summarises the changes. The git history is the complete record.
 
-## Unreleased
+## 0.0.2
+
+A pre-release, unsigned on macOS and Windows.
 
 - July on macOS is built for Apple Silicon only. The Intel half of the old universal build opened without local models or tools, since the engine, `mlx-server`, `bun` and `uv` were Apple Silicon only, and building it doubled the macOS build time. The download is now `July_<version>_aarch64.dmg`, and Intel Macs are not offered updates.
 - `july login` asks which provider to sign in to (Claude, Codex, DeepSeek, OpenCode or Tokamak) instead of assuming Tokamak, and takes `--provider <id>`. A key piped into `july login` now needs `--provider`; `--paste-token` on its own still means Tokamak. The sign-in and model pickers list providers by name, with none pinned first. PRIVACY.md lists Tokamak, which the CLI can sign in to.
@@ -28,6 +30,7 @@ This file summarises the changes. The git history is the complete record.
   - Quitting while a model is busy and no window is open finishes after 30 seconds instead of never (janhq/jan#9717).
   - The `july` updater refuses an update whose manifest gives no SHA-256 (janhq/jan#9750).
   - The tray menu says "Open July".
+- The `july` CLI's MCP client reports its real version to MCP servers instead of a fixed 0.0.1.
 
 ## 0.0.1
 
