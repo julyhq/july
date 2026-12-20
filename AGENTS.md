@@ -20,7 +20,7 @@ Read [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md) and [GOVERNANCE.md](GO
 |---|---|
 | Install dependencies | `yarn install --immutable` |
 | Run the app in development | `make dev` |
-| Lint plus all TypeScript tests | `make test-ts` |
+| Lint, web app type check and all TypeScript tests | `make test-ts` |
 | Rust tests (as CI runs them) | `make test-ci-rust` |
 | CLI tests and lint | `make check-cli`, `make lint-cli` |
 | Format Rust (CI checks it) | `make fmt-rust`, `make check-fmt-rust` |

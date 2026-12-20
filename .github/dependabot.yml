@@ -30,6 +30,11 @@ updates:
       - dependency-name: '*'
         update-types: [version-update:semver-major]
       - dependency-name: '@tauri-apps/*'
+      # The web app uses Jan's fork of streamdown (@janhq/streamdown 2.1.1),
+      # whose plugin types predate @streamdown/code 1.1; 1.1 doesn't type
+      # check against it. Remove this once streamdown is updated.
+      - dependency-name: '@streamdown/code'
+        versions: ['>=1.1.0']
   - package-ecosystem: cargo
     directories:
       - /src-tauri

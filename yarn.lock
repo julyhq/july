@@ -1856,7 +1856,7 @@ __metadata:
     "@radix-ui/react-switch": "npm:1.4.4"
     "@radix-ui/react-tooltip": "npm:^1.4.4"
     "@streamdown/cjk": "npm:^1.0.6"
-    "@streamdown/code": "npm:^1.1.1"
+    "@streamdown/code": "npm:~1.0.3"
     "@streamdown/math": "npm:^1.1.0"
     "@streamdown/mermaid": "npm:^1.0.5"
     "@tabler/icons-react": "npm:3.58.0"
@@ -4820,14 +4820,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@streamdown/code@npm:^1.1.1":
-  version: 1.1.1
-  resolution: "@streamdown/code@npm:1.1.1"
+"@streamdown/code@npm:~1.0.3":
+  version: 1.0.3
+  resolution: "@streamdown/code@npm:1.0.3"
   dependencies:
     shiki: "npm:^3.19.0"
   peerDependencies:
     react: ^18.0.0 || ^19.0.0
-  checksum: 10c0/ddf7e81c2c7a303402da0bf6db5be651a93bd6927a3fad0b76fa9a2c705f90260a90e79d01b43cb492b968534ec7362275eb796f0aabcec12c37910a529ee72e
+  checksum: 10c0/c5aab5b232fb8d6051ce9b1e4816f3736bc909c4f41365eb2c554897a13529120394554f1fc1d8ebdeea7d80b3ff4ecbb652466f8c43cfc2f6158c85b583d31e
   languageName: node
   linkType: hard
 

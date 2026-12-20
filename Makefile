@@ -147,6 +147,7 @@ test-prepare: test-ts rust-test-assets
 # The two halves of test-ci. CI runs them as separate jobs so a pull request
 # runs only the half its files can break, and the TypeScript half on one OS.
 test-ts: lint
+	cd web-app && yarn tsc -b
 	yarn test
 
 # The steps test-ci ran before test-rust, without the lint/vitest half. They
