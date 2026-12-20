@@ -27,7 +27,7 @@
     "@tauri-apps/api": "2.8.0",
     "@vitest/ui": "4.1.12",
     "jsdom": "26.1.0",
-    "rolldown": "1.5.0",
+    "rolldown": "1.5.1",
     "typescript": "5.9.3",
     "vitest": "4.1.12"
   },
