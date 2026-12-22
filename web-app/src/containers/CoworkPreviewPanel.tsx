@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import {
   FolderOpen,
   Globe,
@@ -257,12 +264,14 @@ function HtmlFrame({
   const srcDoc = buildSrcDoc(state.content ?? '', allowNetwork, scripts)
 
   // A new document starts with a clean slate; the old page's errors are not
-  // this one's.
-  useEffect(() => setErrors([]), [srcDoc])
+  // this one's. Both effects are layout effects so they run as the frame is
+  // committed: as passive effects they could run after the page had already
+  // reported, dropping the report or clearing it.
+  useLayoutEffect(() => setErrors([]), [srcDoc])
 
   // The shim inside the frame posts what the sandbox would otherwise swallow.
   // Matched on the frame's own window so another preview's report is ignored.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frame.current?.contentWindow) return
       const message = previewShimError(e.data)
