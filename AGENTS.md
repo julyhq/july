@@ -69,6 +69,11 @@ Some dependencies must be updated in step. Dependabot leaves the Tauri crates an
 - the llama.cpp pin (see above) and the Flatpak archive hash
 - the Tauri crates (`tauri`, `tauri-build`, `tauri-plugin-*`) and their `@tauri-apps/*` npm packages
 
+Pinned on purpose, in the root `package.json` `resolutions` (JSON has no comments, so the reasons are here):
+
+- `@radix-ui/react-portal` stays at 1.2.3. In 1.3.0, a portal mounts in the same render as its parent instead of one render later. Because React commits children first, an overlay that opens together with its dialog (a nested dialog, a menu or popover open on mount) lands in the page, and in Radix's layer stack, before the dialog. Escape then closes the dialog too. `web-app/src/components/ui/__tests__/overlay-layer.test.tsx` fails if this comes back, for example when a Radix update asks for a newer 1.3.x the pin doesn't cover.
+- `@types/react` and `@types/react-dom` are forced to one version across the workspace. When Dependabot bumps them in `web-app`, bump the `resolutions` entries to match, or the lockfile it writes won't install with `--immutable`. The same goes for `katex`.
+
 ## Pull requests
 
 - Keep them focused and reviewable. Comments explain why, not what.
