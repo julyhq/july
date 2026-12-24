@@ -8,12 +8,15 @@ import { HUGGINGFACE_TOKEN_SECRET_KEY } from '@janhq/core'
 type GeneralSettingState = {
   currentLanguage: Language
   spellCheckChatInput: boolean
+  /** Enter adds a new line in the chat input; only the send button sends. */
+  enterKeyInsertsNewline: boolean
   autoUpdateCheck: boolean
   closeToTray: boolean
   stripReasoningFromContext: boolean
   huggingfaceToken?: string
   setHuggingfaceToken: (token: string) => void
   setSpellCheckChatInput: (value: boolean) => void
+  setEnterKeyInsertsNewline: (value: boolean) => void
   setAutoUpdateCheck: (value: boolean) => void
   setCloseToTray: (value: boolean) => void
   setStripReasoningFromContext: (value: boolean) => void
@@ -25,6 +28,7 @@ export const useGeneralSetting = create<GeneralSettingState>()(
     (set) => ({
       currentLanguage: 'en',
       spellCheckChatInput: true,
+      enterKeyInsertsNewline: false,
       // Off until the user turns it on: an update check is a connection the
       // user did not start. Off is also the safe value before the persisted
       // setting hydrates, so a user who turned it off never gets one check.
@@ -33,6 +37,8 @@ export const useGeneralSetting = create<GeneralSettingState>()(
       stripReasoningFromContext: false,
       huggingfaceToken: undefined,
       setSpellCheckChatInput: (value) => set({ spellCheckChatInput: value }),
+      setEnterKeyInsertsNewline: (value) =>
+        set({ enterKeyInsertsNewline: value }),
       setAutoUpdateCheck: (value) => set({ autoUpdateCheck: value }),
       setCloseToTray: (value) => set({ closeToTray: value }),
       setStripReasoningFromContext: (value) =>
@@ -60,6 +66,7 @@ export const useGeneralSetting = create<GeneralSettingState>()(
       partialize: (state) => ({
         currentLanguage: state.currentLanguage,
         spellCheckChatInput: state.spellCheckChatInput,
+        enterKeyInsertsNewline: state.enterKeyInsertsNewline,
         autoUpdateCheck: state.autoUpdateCheck,
         closeToTray: state.closeToTray,
         stripReasoningFromContext: state.stripReasoningFromContext,

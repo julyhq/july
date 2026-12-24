@@ -170,10 +170,16 @@ pub(crate) fn write_dropped_file(
 ) -> Result<PathBuf, String> {
     // Only the last component, whichever separator it uses: the name comes from
     // the webview and must not choose the folder.
-    let name = name.rsplit(['/', '\\', ':']).next().unwrap_or_default();
-    if matches!(name.trim(), "" | "." | "..") {
+    let name = name.rsplit(['/', '\\']).next().unwrap_or_default().trim();
+    if matches!(name, "" | "." | "..") {
         return Err("save_dropped_file error: Invalid file name".to_string());
     }
+    // Characters Windows forbids in file names. A colon there would also name a
+    // drive or an alternate data stream.
+    let name = name.replace(
+        |c: char| c.is_control() || matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*'),
+        "_",
+    );
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data)
         .map_err(|e| format!("save_dropped_file error: {e}"))?;

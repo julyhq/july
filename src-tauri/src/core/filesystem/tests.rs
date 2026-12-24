@@ -471,16 +471,14 @@ fn test_dropped_file_is_saved_once_and_cleared() {
 #[test]
 fn test_dropped_file_name_cannot_choose_the_folder() {
     let tmp = tempfile::TempDir::new().unwrap();
-    for name in [
-        "../../evil.txt",
-        "..\\..\\evil.txt",
-        "/etc/evil.txt",
-        "C:evil.txt",
-    ] {
+    for name in ["../../evil.txt", "..\\..\\evil.txt", "/etc/evil.txt"] {
         let path = write_dropped_file(tmp.path(), name, "aGVsbG8=").unwrap();
         assert!(path.starts_with(tmp.path()), "{name}");
         assert_eq!(path.file_name().unwrap(), "evil.txt", "{name}");
     }
+    let path = write_dropped_file(tmp.path(), "C:a<b>\"c|d?*.txt", "aGVsbG8=").unwrap();
+    assert!(path.starts_with(tmp.path()));
+    assert_eq!(path.file_name().unwrap(), "C_a_b__c_d__.txt");
     for name in ["", " ", ".", "..", "a/.."] {
         assert!(
             write_dropped_file(tmp.path(), name, "aGVsbG8=").is_err(),
