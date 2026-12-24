@@ -12,6 +12,7 @@ jobs:
           dotnet: true
           haskell: true
           docker-images: true
+          large-packages: false
       - run: |
           sudo apt-get update
           sudo apt-get install -y flatpak flatpak-builder
