@@ -148,7 +148,7 @@ modules:
       - node .yarn/releases/yarn-4.5.3.cjs build:icon
       - node .yarn/releases/yarn-4.5.3.cjs copy:assets:tauri
       # llama.cpp engine worker + ggml backend modules (+ CUDA runtime), the
-      # offline equivalent of `make build-engine`. It is built from the plugin
+      # equivalent of `make build-engine`. It is built from the plugin
       # crate alone (the app crate forwards no engine feature) and must be
       # staged before `tauri build`: tauri.linux.conf.json lists the staged
       # files as bundle resources and generate_context!() fails without them.
