@@ -139,7 +139,7 @@ modules:
       - cd src-tauri/plugins && node "$FLATPAK_BUILDER_BUILDDIR/.yarn/releases/yarn-4.5.3.cjs" install
       # Stamp release version into web-app/package.json (source tag ships it
       # stale; the UI's VERSION is injected from here at build time)
-      - node -e "const f='web-app/package.json',p=require('./'+f);p.version='0.8.5';require('fs').writeFileSync(f,JSON.stringify(p,null,2)+'\n')"
+      - node -e "const f='web-app/package.json',p=require('./'+f);p.version='0.0.2';require('fs').writeFileSync(f,JSON.stringify(p,null,2)+'\n')"
       # Build TS layers
       - node .yarn/releases/yarn-4.5.3.cjs build:tauri:plugin:api
       - node .yarn/releases/yarn-4.5.3.cjs build:core
