@@ -133,9 +133,8 @@ modules:
       # Pin yarn to the vendored release; nested `yarn` calls in scripts resolve
       # via yarn's own PATH injection, bypassing the corepack shim entirely
       - echo "yarnPath: .yarn/releases/yarn-4.5.3.cjs" >> .yarnrc.yml
-      # Offline installs from the vendored yarn cache (root + plugins are
-      # two separate yarn projects); YARN_ENABLE_GLOBAL_CACHE=false points
-      # yarn at each project's .yarn/cache
+      # Install yarn dependencies over the network (root + plugins are
+      # two separate yarn projects)
       - node .yarn/releases/yarn-4.5.3.cjs install
       - cd src-tauri/plugins && node "$FLATPAK_BUILDER_BUILDDIR/.yarn/releases/yarn-4.5.3.cjs" install
       # Stamp release version into web-app/package.json (source tag ships it
