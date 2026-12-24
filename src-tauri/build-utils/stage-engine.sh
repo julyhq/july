@@ -35,7 +35,7 @@ install -m755 "$WORKER" "$DEST/jan-llama-worker$EXE"
 echo "stage-engine: staged jan-llama-worker$EXE"
 
 newest() {
-  find "$TARGET_DIR/build" -maxdepth 3 "$@" -print0 2>/dev/null \
+  find "$TARGET_DIR/build" -maxdepth 4 "$@" -print0 2>/dev/null \
     | xargs -0 -r ls -dt 2>/dev/null | head -1 || true
 }
 
