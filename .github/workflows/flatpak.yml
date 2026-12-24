@@ -19,7 +19,7 @@ jobs:
       - run: |
           flatpak-builder --user --install-deps-from=flathub --repo=repo --force-clean build flatpak/ci.yml
           flatpak build-bundle repo July.flatpak io.github.julyhq.July
-      - uses: actions/upload-artifact@v4.6.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: July-flatpak
           path: July.flatpak
