@@ -437,6 +437,59 @@ fn test_write_file_sync_and_mv_inside_data_folder() {
 }
 
 #[test]
+fn test_dropped_file_is_saved_once_and_cleared() {
+    let app = mock_app();
+    let data = get_jan_data_folder_path(app.handle().clone());
+    let save = |name: &str, body: &str| {
+        tauri::async_runtime::block_on(save_dropped_file(
+            app.handle().clone(),
+            name.into(),
+            body.into(),
+        ))
+    };
+
+    // "hello" and "world" in base64.
+    let first = save("notes.pdf", "aGVsbG8=").unwrap();
+    assert!(Path::new(&first).starts_with(&data));
+    assert_eq!(fs::read_to_string(&first).unwrap(), "hello");
+    assert_eq!(save("notes.pdf", "aGVsbG8=").unwrap(), first);
+
+    // Same name, different contents: both are kept.
+    let second = save("notes.pdf", "d29ybGQ=").unwrap();
+    assert_ne!(second, first);
+    assert_eq!(fs::read_to_string(&first).unwrap(), "hello");
+
+    assert!(save("notes.pdf", "not base64!").is_err());
+
+    clear_dropped_files(app.handle());
+    assert!(!Path::new(&first).exists());
+    assert!(!Path::new(&second).exists());
+    // Nothing left to clear.
+    clear_dropped_files(app.handle());
+}
+
+#[test]
+fn test_dropped_file_name_cannot_choose_the_folder() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    for name in [
+        "../../evil.txt",
+        "..\\..\\evil.txt",
+        "/etc/evil.txt",
+        "C:evil.txt",
+    ] {
+        let path = write_dropped_file(tmp.path(), name, "aGVsbG8=").unwrap();
+        assert!(path.starts_with(tmp.path()), "{name}");
+        assert_eq!(path.file_name().unwrap(), "evil.txt", "{name}");
+    }
+    for name in ["", " ", ".", "..", "a/.."] {
+        assert!(
+            write_dropped_file(tmp.path(), name, "aGVsbG8=").is_err(),
+            "{name:?}"
+        );
+    }
+}
+
+#[test]
 fn test_read_commands_scope() {
     let app = mock_app();
     app.manage(ReadGrants::default());

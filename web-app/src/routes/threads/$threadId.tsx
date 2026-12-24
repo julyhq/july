@@ -72,6 +72,7 @@ import {
   getVersionInfo,
   hasBranching,
   repairDetachedAssistants,
+  planUserTurn,
   planContinuation,
 } from '@/lib/message-branching'
 import {
@@ -80,6 +81,7 @@ import {
   ChatCompletionRole,
 } from '@janhq/core'
 import {
+  type Attachment,
   createImageAttachment,
   createAudioAttachment,
   createVideoAttachment,
@@ -1700,6 +1702,24 @@ function ThreadDetail() {
     setContextLimitError(ctx ? new Error(ctx) : null)
   }, [threadId, threadMessagesForBanner])
 
+  // Resolve the branch at send time so a queued turn follows the reply
+  // that just finished regenerating.
+  const addUserMessage = useCallback(
+    (text: string, attachments: Attachment[], messageId: string) => {
+      const activeRootId =
+        useThreads.getState().threads[threadId]?.metadata?.activeRootId
+      const { userMessage, assistantParentId } = planUserTurn(
+        useMessages.getState().getMessages(threadId),
+        newUserThreadContent(threadId, text, attachments, messageId),
+        typeof activeRootId === 'string' ? activeRootId : undefined
+      )
+      setOrClear(pendingAssistantParents, threadId, assistantParentId)
+      addMessage(userMessage)
+      return userMessage
+    },
+    [threadId, addMessage]
+  )
+
   // Consolidated function to process and send a message
   const processAndSendMessage = useCallback(
     async (
@@ -1908,31 +1928,7 @@ function ThreadDetail() {
       }
 
       // Persist the final message to backend
-      const baseUserMessage = newUserThreadContent(
-        threadId,
-        text,
-        processedAttachments,
-        messageId
-      )
-      // Once a thread has branches, link new turns into the active path so the
-      // assistant reply attaches to this message. Legacy threads stay linear.
-      const branchedMessages = useMessages.getState().getMessages(threadId)
-      let userMessage = baseUserMessage
-      if (hasBranching(branchedMessages)) {
-        const activeRootId = (
-          useThreads.getState().threads[threadId]?.metadata as
-            | Record<string, unknown>
-            | undefined
-        )?.activeRootId as string | undefined
-        const path = computeActivePath(branchedMessages, activeRootId)
-        const parentId = path.length ? path[path.length - 1].id : null
-        userMessage = {
-          ...baseUserMessage,
-          metadata: { ...(baseUserMessage.metadata ?? {}), parentId },
-        }
-        pendingAssistantParents.set(threadId, messageId)
-      }
-      addMessage(userMessage)
+      const userMessage = addUserMessage(text, processedAttachments, messageId)
 
       // Build parts for AI SDK. Derive media file parts from the resolved
       // attachments (not the raw `files` arg) so the first-message flow — where
@@ -1967,7 +1963,7 @@ function ThreadDetail() {
       sendMessage,
       threadId,
       thread,
-      addMessage,
+      addUserMessage,
       getAttachments,
       attachmentsKey,
       setChatMessages,
@@ -1983,8 +1979,7 @@ function ThreadDetail() {
   const sendQueuedMessage = useCallback(
     async (text: string) => {
       const messageId = generateId()
-      const userMessage = newUserThreadContent(threadId, text, [], messageId)
-      addMessage(userMessage)
+      const userMessage = addUserMessage(text, [], messageId)
 
       sendMessage({
         parts: [{ type: 'text', text }],
@@ -1992,7 +1987,7 @@ function ThreadDetail() {
         metadata: userMessage.metadata,
       })
     },
-    [sendMessage, threadId, addMessage]
+    [sendMessage, addUserMessage]
   )
 
   // Check for and send initial message from sessionStorage

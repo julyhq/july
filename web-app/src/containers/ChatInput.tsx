@@ -98,6 +98,7 @@ import {
   resolveAutoInlineBudget,
 } from '@/lib/attachmentProcessing'
 import { activePathTokens } from '@/lib/message-branching'
+import { saveDroppedFile } from '@/lib/droppedFiles'
 import JanBrowserExtensionDialog from '@/containers/dialogs/JanBrowserExtensionDialog'
 import { useJanBrowserExtension } from '@/hooks/useJanBrowserExtension'
 import { useAgentMode } from '@/hooks/useAgentMode'
@@ -960,6 +961,105 @@ const ChatInput = memo(function ChatInput({
     ]
   )
 
+  const reportAttachFailure = (e: unknown) => {
+    console.error('Failed to attach documents:', e)
+    const desc = e instanceof Error ? e.message : JSON.stringify(e)
+    toast.error('Failed to attach documents', { description: desc })
+  }
+
+  const exceedsDocumentLimit = (sizes: (number | undefined)[]) => {
+    if (typeof maxFileSizeMB !== 'number' || maxFileSizeMB <= 0) return false
+    const maxBytes = maxFileSizeMB * 1024 * 1024
+    if (!sizes.some((size) => typeof size === 'number' && size > maxBytes)) {
+      return false
+    }
+    toast.error('File too large', {
+      description: `One or more files exceed the ${maxFileSizeMB}MB limit`,
+    })
+    return true
+  }
+
+  const attachDocuments = async (
+    files: { name: string; path: string; size?: number }[]
+  ) => {
+    if (exceedsDocumentLimit(files.map((f) => f.size))) return
+
+    const modelSupportsTools = !!selectedModel?.capabilities?.includes('tools')
+    const preparedAttachments = files.map(({ name, path, size }) =>
+      createDocumentAttachment({
+        name,
+        path,
+        fileType: name.split('.').pop()?.toLowerCase(),
+        size,
+        parseMode: parseModeForModel(parsePreference, modelSupportsTools),
+      })
+    )
+
+    let duplicates: string[] = []
+    let newDocAttachments: Attachment[] = []
+
+    setAttachmentsForThread(attachmentsKey, (currentAttachments) => {
+      const existingPaths = new Set(
+        currentAttachments
+          .filter((a) => a.type === 'document' && a.path)
+          .map((a) => a.path)
+      )
+
+      duplicates = []
+      newDocAttachments = []
+
+      for (const att of preparedAttachments) {
+        if (existingPaths.has(att.path)) {
+          duplicates.push(att.name)
+          continue
+        }
+        newDocAttachments.push(att)
+      }
+
+      return newDocAttachments.length > 0
+        ? [...currentAttachments, ...newDocAttachments]
+        : currentAttachments
+    })
+
+    if (duplicates.length > 0) {
+      toast.warning('Files already attached', {
+        description: `${duplicates.join(', ')} ${duplicates.length === 1 ? 'is' : 'are'} already in the list`,
+      })
+    }
+
+    if (newDocAttachments.length > 0) {
+      if (!modelSupportsTools) {
+        toast.info('Documents are added to the prompt', {
+          description:
+            "This model can't search files, so each document is sent as text with your message.",
+        })
+      }
+      await processNewDocumentAttachments(newDocAttachments)
+    }
+  }
+
+  const attachDroppedDocuments = async (files: File[]) => {
+    try {
+      if (!attachmentsEnabled) {
+        toast.info('Attachments are disabled in Settings')
+        return
+      }
+      // Checked before reading, so an oversized file is never copied.
+      if (exceedsDocumentLimit(files.map((f) => f.size))) return
+      const saved = []
+      for (const file of files) {
+        saved.push({
+          name: file.name,
+          path: await saveDroppedFile(file),
+          size: file.size,
+        })
+      }
+      await attachDocuments(saved)
+    } catch (e) {
+      reportAttachFailure(e)
+    }
+  }
+
   const handleAttachDocsIngest = async () => {
     try {
       if (!attachmentsEnabled) {
@@ -1119,93 +1219,23 @@ const ChatInput = memo(function ChatInput({
       const paths = Array.isArray(selection) ? selection : [selection]
       if (!paths.length) return
 
-      const modelSupportsTools = !!selectedModel?.capabilities?.includes('tools')
-
-      // Prepare attachments with file sizes
-      const preparedAttachments: Attachment[] = []
-      for (const p of paths) {
-        const name = p.split(/[\\/]/).pop() || p
-        const fileType = name.split('.').pop()?.toLowerCase()
-        let size: number | undefined = undefined
-        try {
-          const stat = await fs.fileStat(p)
-          size = stat?.size ? Number(stat.size) : undefined
-        } catch (e) {
-          console.warn('Failed to read file size for', p, e)
-        }
-        preparedAttachments.push(
-          createDocumentAttachment({
-            name,
-            path: p,
-            fileType,
-            size,
-            parseMode: parseModeForModel(parsePreference, modelSupportsTools),
+      await attachDocuments(
+        await Promise.all(
+          paths.map(async (path) => {
+            const name = path.split(/[\\/]/).pop() || path
+            let size: number | undefined = undefined
+            try {
+              const stat = await fs.fileStat(path)
+              size = stat?.size ? Number(stat.size) : undefined
+            } catch (e) {
+              console.warn('Failed to read file size for', path, e)
+            }
+            return { name, path, size }
           })
         )
-      }
-
-      const maxFileSizeBytes =
-        typeof maxFileSizeMB === 'number' && maxFileSizeMB > 0
-          ? maxFileSizeMB * 1024 * 1024
-          : undefined
-
-      if (maxFileSizeBytes !== undefined) {
-        const hasOversized = preparedAttachments.some(
-          (att) => typeof att.size === 'number' && att.size > maxFileSizeBytes
-        )
-        if (hasOversized) {
-          toast.error('File too large', {
-            description: `One or more files exceed the ${maxFileSizeMB}MB limit`,
-          })
-          return
-        }
-      }
-
-      let duplicates: string[] = []
-      let newDocAttachments: Attachment[] = []
-
-      setAttachmentsForThread(attachmentsKey, (currentAttachments) => {
-        const existingPaths = new Set(
-          currentAttachments
-            .filter((a) => a.type === 'document' && a.path)
-            .map((a) => a.path)
-        )
-
-        duplicates = []
-        newDocAttachments = []
-
-        for (const att of preparedAttachments) {
-          if (existingPaths.has(att.path)) {
-            duplicates.push(att.name)
-            continue
-          }
-          newDocAttachments.push(att)
-        }
-
-        return newDocAttachments.length > 0
-          ? [...currentAttachments, ...newDocAttachments]
-          : currentAttachments
-      })
-
-      if (duplicates.length > 0) {
-        toast.warning('Files already attached', {
-          description: `${duplicates.join(', ')} ${duplicates.length === 1 ? 'is' : 'are'} already in the list`,
-        })
-      }
-
-      if (newDocAttachments.length > 0) {
-        if (!modelSupportsTools) {
-          toast.info('Documents are added to the prompt', {
-            description:
-              "This model can't search files, so each document is sent as text with your message.",
-          })
-        }
-        await processNewDocumentAttachments(newDocAttachments)
-      }
+      )
     } catch (e) {
-      console.error('Failed to attach documents:', e)
-      const desc = e instanceof Error ? e.message : JSON.stringify(e)
-      toast.error('Failed to attach documents', { description: desc })
+      reportAttachFailure(e)
     }
   }
 
@@ -1826,7 +1856,8 @@ const ChatInput = memo(function ChatInput({
     }
   }, [serviceHub, processImageFiles])
 
-  const dropAcceptsAnything = hasMmproj || audioSupported || videoSupported
+  const dropAcceptsAnything =
+    hasMmproj || audioSupported || videoSupported || attachmentsEnabled
 
   const handleDragEnter = (e: React.DragEvent) => {
     e.preventDefault()
@@ -1883,18 +1914,40 @@ const ChatInput = memo(function ChatInput({
 
     const isVideoFile = (f: File) => {
       const ext = f.name.toLowerCase().split('.').pop()
+      // Systems report TypeScript files as MPEG transport streams.
+      if (ext === 'ts' || ext === 'mts') return false
       return f.type.startsWith('video/') || VIDEO_EXTS.includes(ext ?? '')
     }
 
+    const isImageFile = (f: File) =>
+      f.type.startsWith('image/') || getFileTypeFromExtension(f.name) !== ''
+
     const audioOnes = audioSupported ? dropped.filter(isAudioFile) : []
     const videoOnes = videoSupported ? dropped.filter(isVideoFile) : []
-    const otherOnes = dropped.filter(
-      (f) => !audioOnes.includes(f) && !videoOnes.includes(f)
+    // Media the model can't take is refused here: read as a document, it would
+    // only fail when the message is sent.
+    const imageOnes = dropped.filter(isImageFile)
+    const refused = dropped.filter(
+      (f) =>
+        (isAudioFile(f) && !audioSupported) ||
+        (isVideoFile(f) && !videoSupported) ||
+        (isImageFile(f) && !hasMmproj)
+    )
+    const documentOnes = dropped.filter(
+      (f) => !isAudioFile(f) && !isVideoFile(f) && !isImageFile(f)
     )
 
-    if (otherOnes.length > 0 && hasMmproj) {
+    if (refused.length > 0) {
+      toast.error("This model can't read these files", {
+        description: refused.map((f) => f.name).join(', '),
+      })
+    }
+    if (documentOnes.length > 0) {
+      void attachDroppedDocuments(documentOnes)
+    }
+    if (imageOnes.length > 0 && hasMmproj) {
       const dt = new DataTransfer()
-      otherOnes.forEach((f) => dt.items.add(f))
+      imageOnes.forEach((f) => dt.items.add(f))
       const syntheticEvent = {
         target: { files: dt.files },
       } as React.ChangeEvent<HTMLInputElement>

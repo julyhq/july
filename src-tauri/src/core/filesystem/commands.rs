@@ -6,7 +6,10 @@ use super::helpers::{
     resolve_app_path_within_jan_data_folder, resolve_app_read_path, resolve_path,
 };
 use super::models::{DialogOpenOptions, FileStat};
+use crate::core::app::commands::get_jan_data_folder_path;
+use base64::Engine;
 use rfd::AsyncFileDialog;
+use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::PathBuf;
 use tauri::Runtime;
@@ -138,6 +141,59 @@ pub fn write_file_sync<R: Runtime>(
     let (_, path) = resolve_app_path_within_jan_data_folder(app_handle, &args[0])?;
     let content = &args[1];
     fs::write(&path, content).map_err(|e| e.to_string())
+}
+
+/// Copies of documents dropped onto the chat, inside the data folder.
+const DROPPED_FILES_DIR: &str = "dropped-files";
+
+/// Saves a document dropped onto the chat and returns its path. The webview
+/// hands over a dropped file's contents but not where it lives, and documents
+/// are parsed from a path. Dropping the same file twice gives the same path, so
+/// the chat can tell it is already attached.
+#[tauri::command]
+pub async fn save_dropped_file<R: Runtime>(
+    app_handle: tauri::AppHandle<R>,
+    name: String,
+    data: String,
+) -> Result<String, String> {
+    let dir = get_jan_data_folder_path(app_handle).join(DROPPED_FILES_DIR);
+    tauri::async_runtime::spawn_blocking(move || write_dropped_file(&dir, &name, &data))
+        .await
+        .map_err(|e| format!("save_dropped_file task failed: {e}"))?
+        .map(|path| path.to_string_lossy().to_string())
+}
+
+pub(crate) fn write_dropped_file(
+    dir: &std::path::Path,
+    name: &str,
+    data: &str,
+) -> Result<PathBuf, String> {
+    // Only the last component, whichever separator it uses: the name comes from
+    // the webview and must not choose the folder.
+    let name = name.rsplit(['/', '\\', ':']).next().unwrap_or_default();
+    if matches!(name.trim(), "" | "." | "..") {
+        return Err("save_dropped_file error: Invalid file name".to_string());
+    }
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data)
+        .map_err(|e| format!("save_dropped_file error: {e}"))?;
+    let dir = dir.join(hex::encode(Sha256::digest(&bytes)));
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(name);
+    fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
+/// Deletes the copies [`save_dropped_file`] made in earlier sessions. Unsent
+/// attachments don't outlive the app, and a sent document's text is already
+/// stored with the thread, so nothing refers to them any more.
+pub fn clear_dropped_files<R: Runtime>(app_handle: &tauri::AppHandle<R>) {
+    let dir = get_jan_data_folder_path(app_handle.clone()).join(DROPPED_FILES_DIR);
+    if let Err(e) = fs::remove_dir_all(&dir) {
+        if e.kind() != std::io::ErrorKind::NotFound {
+            log::warn!("Failed to clear {}: {e}", dir.display());
+        }
+    }
 }
 
 #[tauri::command]

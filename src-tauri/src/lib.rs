@@ -47,6 +47,7 @@ macro_rules! invoke_commands_with_extras {
         core::filesystem::commands::mv,
         core::filesystem::commands::file_stat,
         core::filesystem::commands::write_file_sync,
+        core::filesystem::commands::save_dropped_file,
         core::filesystem::commands::write_yaml,
         core::filesystem::commands::read_yaml,
         core::filesystem::commands::decompress,
@@ -586,6 +587,8 @@ pub fn run() {
             // Load the read grants before the event loop delivers any IPC, so a
             // read of a path the user picked in an earlier session is allowed.
             core::filesystem::grants::init(app.handle());
+            // Also before any IPC, so it can't take a file dropped this session.
+            core::filesystem::commands::clear_dropped_files(app.handle());
             #[cfg(not(any(target_os = "ios", target_os = "android")))]
             app.handle()
                 .plugin(tauri_plugin_updater::Builder::new().build())?;

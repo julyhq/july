@@ -149,6 +149,9 @@ vi.mock('@/lib/backendStorage', () => ({
   },
 }))
 
+const saveDroppedFileMock = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/droppedFiles', () => ({ saveDroppedFile: saveDroppedFileMock }))
+
 let attachmentsList: any[] = []
 /** Attachments stored under a specific scope key, for the scopeKey tests. */
 let attachmentsByKey: Record<string, any[]> = {}
@@ -855,6 +858,72 @@ describe('ChatInput', () => {
       await waitFor(() => expect(createThreadMock).toHaveBeenCalledTimes(1))
       expect(createThreadMock.mock.calls[0][5]).toBeUndefined()
       expect(onDraftFolderUsed).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('dropping files', () => {
+    const drop = (files: File[]) =>
+      fireEvent.drop(
+        document.querySelector('[data-drop-zone="true"]') as HTMLElement,
+        { dataTransfer: { files } }
+      )
+    const attached = () =>
+      setAttachmentsMock.mock.calls.flatMap(([, updater]) =>
+        typeof updater === 'function' ? updater([]) : updater
+      )
+
+    beforeEach(() => {
+      setAttachmentsMock.mockClear()
+      saveDroppedFileMock.mockReset()
+      saveDroppedFileMock.mockImplementation(
+        async (f: File) => `/data/dropped-files/hash/${f.name}`
+      )
+      selectedModelOverride = {
+        id: 'vision-model',
+        capabilities: ['tools', 'vision'],
+        provider: 'llamacpp',
+      }
+    })
+
+    it('attaches a dropped PDF as a document', async () => {
+      renderInput()
+      drop([new File(['%PDF'], 'paper.pdf', { type: 'application/pdf' })])
+      await waitFor(() => expect(attached()).not.toHaveLength(0))
+      expect(attached()[0]).toMatchObject({
+        type: 'document',
+        name: 'paper.pdf',
+        path: '/data/dropped-files/hash/paper.pdf',
+        fileType: 'pdf',
+      })
+      expect(screen.queryByText(/Invalid file type/)).not.toBeInTheDocument()
+    })
+
+    it('takes documents for a model without vision, but not images', async () => {
+      selectedModelOverride = {
+        id: 'text-model',
+        capabilities: ['tools'],
+        provider: 'llamacpp',
+      }
+      renderInput()
+      drop([
+        new File(['x'], 'photo.png', { type: 'image/png' }),
+        // The type systems report for a TypeScript file.
+        new File(['x'], 'code.ts', { type: 'video/mp2t' }),
+      ])
+      await waitFor(() => expect(attached()).not.toHaveLength(0))
+      expect(saveDroppedFileMock.mock.calls.map(([f]) => f.name)).toEqual([
+        'code.ts',
+      ])
+    })
+
+    it('does not copy a document over the size limit', async () => {
+      renderInput()
+      const file = new File(['x'], 'big.pdf', { type: 'application/pdf' })
+      Object.defineProperty(file, 'size', { value: 11 * 1024 * 1024 })
+      drop([file])
+      await Promise.resolve()
+      expect(saveDroppedFileMock).not.toHaveBeenCalled()
+      expect(attached()).toHaveLength(0)
     })
   })
 

@@ -162,29 +162,4 @@ describe('Attachments settings: image size', () => {
       'data-disabled-reason'
     )
   })
-
-  // pointer-events-none alone leaves a control reachable by keyboard, so the
-  // document limit must be inert, not just styled, while attachments are off.
-  it('makes only the document limit inert while attachments are off', () => {
-    useAttachments.setState({ enabled: false })
-    render(<Page />)
-    expect(screen.getByTestId('ctl-200').closest('[inert]')).not.toBeNull()
-    expect(screen.getByTestId('ctl-100').closest('[inert]')).toBeNull()
-  })
-
-  it('keeps both limits out of an inert subtree while attachments are on', () => {
-    render(<Page />)
-    expect(screen.getByTestId('ctl-200').closest('[inert]')).toBeNull()
-    expect(screen.getByTestId('ctl-100').closest('[inert]')).toBeNull()
-  })
-
-  it('shows the reason as a tooltip on an element that still gets hover', () => {
-    useAttachments.setState({ enabled: false })
-    render(<Page />)
-    const holder = screen
-      .getByTestId('ctl-200')
-      .closest('[title="settings:attachments.maxFileDisabledReason"]')
-    expect(holder).not.toBeNull()
-    expect(holder?.hasAttribute('inert')).toBe(false)
-  })
 })

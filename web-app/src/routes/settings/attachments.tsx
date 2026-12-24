@@ -319,19 +319,12 @@ function AttachmentsSettings() {
         title={title}
         description={description}
         actions={
-          // `inert` takes the control out of the tab order and ignores key
-          // presses, which the shared wrapper's pointer-events-none does not.
-          // The tooltip sits on an outer element so it still receives hover.
-          <div title={disabledReason}>
-            <div inert={disabledReason ? true : undefined}>
-              <DynamicControllerSetting
-                controllerType={d.controllerType}
-                controllerProps={props}
-                disabledReason={disabledReason}
-                onChange={(val) => debouncedSet(d.key, val, d)}
-              />
-            </div>
-          </div>
+          <DynamicControllerSetting
+            controllerType={d.controllerType}
+            controllerProps={props}
+            disabledReason={disabledReason}
+            onChange={(val) => debouncedSet(d.key, val, d)}
+          />
         }
       />
     )

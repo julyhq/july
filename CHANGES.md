@@ -6,6 +6,16 @@ July starts from Jan's `main` branch at commit [`49a84bd`](https://github.com/ju
 
 This file summarises the changes. The git history is the complete record.
 
+## Unreleased
+
+- More fixes for bugs reported on Jan that July shared:
+  - MLX models see which tool call a result answers, so they use the result instead of making the same call again (fix by igorod0 in janhq/jan#9853).
+  - MLX models imported from a folder are offered tools, like downloaded ones (fix by igorod0 in janhq/jan#9854).
+  - A message queued while a reply is being regenerated stays in the conversation after a reload (janhq/jan#9837; fix by LeonEvo1103 in janhq/jan#9838).
+  - PDFs and other documents dropped onto the chat are attached as documents instead of being refused as images, with any model (janhq/jan#9848). July keeps a copy of a dropped document in `dropped-files` in its data folder until the next start.
+  - The web fetch tool names itself (`july-websearch`) to the sites it fetches directly, so Wikipedia and others stop answering with HTTP 403 (janhq/jan#9842; fix by 0xArx in janhq/jan#9844).
+  - Settings that are shown as disabled can't be changed from the keyboard either (janhq/jan#9807).
+
 ## 0.0.2
 
 A pre-release, unsigned on macOS and Windows.

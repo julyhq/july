@@ -46,13 +46,14 @@ export function DynamicControllerSetting({
 }: DynamicControllerProps) {
   const control = renderControl(controllerType, controllerProps, className, onChange)
   if (!disabledReason) return control
+  // `inert` takes the control out of the tab order and ignores key presses,
+  // which pointer-events-none alone does not. The tooltip sits on an outer
+  // element so it still receives hover.
   return (
-    <div
-      className="opacity-50 pointer-events-none select-none"
-      title={disabledReason}
-      aria-disabled
-    >
-      {control}
+    <div title={disabledReason} aria-disabled>
+      <div inert className="opacity-50 pointer-events-none select-none">
+        {control}
+      </div>
     </div>
   )
 }
