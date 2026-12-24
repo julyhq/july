@@ -49,7 +49,7 @@ modules:
       - /cuda
     build-commands:
       - mkdir -p /app/cuda
-      - for d in nvcc crt nvvm cudart cccl cublas; do cp -a $d/. /app/cuda/; done
+      - for d in nvcc crt nvvm cudart cccl cublas nvml; do cp -a $d/. /app/cuda/; done
       # nvcc resolves -lcudadevrt via <nvcc>/../lib64; the archives ship lib
       - ln -s lib /app/cuda/lib64
       - install -Dm644 cudart/LICENSE /app/share/licenses/io.github.julyhq.July/CUDA-LICENSE.txt
@@ -78,7 +78,11 @@ modules:
         url: https://developer.download.nvidia.com/compute/cuda/redist/libcublas/linux-x86_64/libcublas-linux-x86_64-13.8.0.4-archive.tar.xz
         sha256: bd6ffcce561672da6abb928214a6694f392741e7d1e2d7dfde0da4bd651706b6
         dest: cublas
-
+      - type: archive
+        url: https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvml_dev/linux-x86_64/cuda_nvml_dev-linux-x86_64-13.4.92-archive.tar.xz
+        sha256: 3ef4df4c820f56a659883b0a0d5c7d2e2086f87e981a455f16498fedcd3bb9ca
+        dest: nvml
+        
   - name: july
     buildsystem: simple
     only-arches: [x86_64]
