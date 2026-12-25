@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-July has no releases yet. Until it does, security fixes go to `master`. After the first release, only the latest release receives security fixes, so please check that the issue still happens on it before reporting.
+Only the latest release receives security fixes, so please check that the issue still happens on it before reporting.
 
 Issues in Jan itself that also affect July are welcome here too. Jan is a separate project; please report to its maintainers as well.
 

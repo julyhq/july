@@ -2,9 +2,21 @@
 
 July is a local-first desktop app for running large language models on your own computer, with optional connections to cloud providers.
 
+July is one product: the desktop app. The `july` command and the local API server are part of the same project and share the app's code. Jan's other projects, such as jan-next, are not part of July.
+
 **July is a community fork of [Jan](https://github.com/janhq/jan).** Jan was created by [Menlo Research](https://menlo.ai). Its repository has had no maintainer activity since 18 November 2026, so July continues it from Jan's last commit ([`49a84bd`](https://github.com/julyhq/july/commit/49a84bdeaebdfc0f36c00f252eb638f516a48432)), with Jan's full history and original authors kept. July is not affiliated with or endorsed by Menlo Research or the Jan project.
 
-> **Status: early.** The fork is still being set up. There are **no releases yet**. Unsigned test builds are available as CI artifacts for testing only. Until the first release, build from source.
+> **Status: early.** July has pre-releases for macOS, Windows and Linux, and is [looking for maintainers](#project). Expect rough edges, and please [report them](https://github.com/julyhq/july/issues).
+
+## Download
+
+Get the latest build from the [releases page](https://github.com/julyhq/july/releases):
+
+- **macOS** (Apple Silicon): `.dmg`
+- **Windows** (x64): `.exe` installer
+- **Linux** (x64): `.AppImage` or `.deb`
+
+The macOS and Windows builds so far are **not code-signed**. macOS refuses to open July until you allow it in System Settings > Privacy & Security, and Windows SmartScreen warns before installing. Check your download against the `SHA256SUMS` file on the release.
 
 ## What it does
 
@@ -18,13 +30,15 @@ July is a local-first desktop app for running large language models on your own 
 
 July's first goals:
 
-1. **Keep llama.cpp current**, so new open models load within days of llama.cpp supporting them. The first update brings Qwen4 support.
+1. **Keep llama.cpp current**, so new open models load within days of llama.cpp supporting them. July's first release added Qwen4 support.
 2. **Nothing leaves your computer unless you start it or opt in.** Jan's builds contact some of Menlo's servers by default, such as a Hugging Face download proxy and an update check. July has removed those defaults, and [PRIVACY.md](PRIVACY.md) lists every network destination July uses.
-3. **Governance that survives people leaving.** At least three maintainers, reviewed changes, and an update-signing key held jointly. See the [project plan](#project).
+3. **Governance that survives people leaving.** At least three maintainers, reviewed changes, and an update-signing key held jointly. See [GOVERNANCE.md](GOVERNANCE.md).
 
 ### July and Jan side by side
 
-July has its own app name, identifier (`io.github.julyhq.July`) and data folder, so it can be installed next to Jan, and it never reads or changes Jan's data on its own. A one-time "Import from Jan" step is planned for moving your threads, assistants and settings across.
+July has its own app name, identifier (`io.github.julyhq.July`) and data folder, so it can be installed next to Jan.
+
+**Import from Jan** can bring over your conversations, settings and providers, API keys and local models, each one optional. It's offered during setup and in Settings > General. To offer it, July looks for Jan's data folder and counts what's in it; nothing is copied until you start an import. Your Jan install is left as it is, unless you choose to keep models in a folder both apps share, which points Jan's model settings at that folder.
 
 ## Build from source
 
