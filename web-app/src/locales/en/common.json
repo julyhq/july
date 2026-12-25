@@ -762,7 +762,7 @@
     "a11y": "Running commands is turned off. Details.",
     "title": "Running commands is turned off",
     "body": "July lets the agent run shell commands only when your system can confine them. No sandbox is available here, so the agent can read, write and edit files in its sandbox — but not run anything.",
-    "fixLinux": "Linux uses bubblewrap. Install it, then restart Jan.",
+    "fixLinux": "Linux uses bubblewrap. Install it, then restart July.",
     "fixMac": "macOS uses the built-in sandbox at /usr/bin/sandbox-exec. Restart July once it is available.",
     "fixWindows": "Windows uses AppContainer. Restart July to try again.",
     "recheck": "Check again"

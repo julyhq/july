@@ -29,6 +29,9 @@ This file summarises the changes. The git history is the complete record.
   - A Cowork model stuck repeating itself is stopped and told to move on, and the run ends if it keeps doing it. With local models, one step also writes at most 32,768 tokens unless the assistant sets its own limit (by dariuszkowalski-com in janhq/jan#9860).
   - A Cowork run that stops at its token budget can be continued with "Keep going", and compacting from that notice resumes the run (by dariuszkowalski-com in janhq/jan#9858).
   - Chats are ordered by their last message. Renaming, starring or moving one no longer brings it to the top or replaces its creation date (by dariuszkowalski-com in janhq/jan#9869).
+  - Signing in to an MCP server lasts across restarts when the server replaces its refresh token at each renewal; July used to keep the new one only in memory (by agorumdev-coder in janhq/jan#9755, ported by chaitanya0305 in #88).
+  - An MCP server's own instructions reach the model in chats, at most 2,000 characters per server, labelled as coming from that server, and only while its tools are offered (janhq/jan#9760; fix by khoap1220-hue in janhq/jan#9766, ported by chaitanya0305 in #89).
+  - The Linux sandbox hint and the "port in use" message for MCP servers say to restart July, not Jan.
 - New, from open pull requests on Jan:
   - The assistant instructions editor can be expanded (by Alpha-dev-code in janhq/jan#9780).
   - Settings → General → Enter Adds a New Line leaves sending to the send button, off by default (by harappa in janhq/jan#9216).

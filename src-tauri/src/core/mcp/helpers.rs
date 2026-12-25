@@ -489,7 +489,7 @@ async fn schedule_mcp_start_task<R: Runtime>(
                                 }
                                 Ok(false) => {
                                     return Err(format!(
-                                        "Port {} is already in use. Please close the application using this port or restart Jan.",
+                                        "Port {} is already in use. Please close the application using this port or restart July.",
                                         port
                                     ));
                                 }
