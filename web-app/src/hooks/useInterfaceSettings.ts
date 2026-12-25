@@ -154,6 +154,8 @@ interface InterfaceSettingsState {
   coloredUserBubble: boolean
   renderHtmlArtifacts: boolean
   autoGenerateTitle: boolean
+  /** List each provider's models by name instead of their stored order. */
+  sortModelsByName: boolean
   setFontSize: (size: FontSize) => void
   zoomInMessages: () => void
   zoomOutMessages: () => void
@@ -165,6 +167,7 @@ interface InterfaceSettingsState {
   setRenderHtmlArtifacts: (render: boolean) => void
   setAutoGenerateTitle: (auto: boolean) => void
   setRunNotifications: (patch: Partial<RunNotificationSettings>) => void
+  setSortModelsByName: (sort: boolean) => void
   resetInterface: () => void
 }
 
@@ -182,6 +185,7 @@ type InterfaceSettingsPersistedSlice = Omit<
   | 'setRenderHtmlArtifacts'
   | 'setAutoGenerateTitle'
   | 'setRunNotifications'
+  | 'setSortModelsByName'
 >
 
 export const fontSizeOptions = [
@@ -205,6 +209,7 @@ const createDefaultInterfaceValues = (): InterfaceSettingsPersistedSlice => {
     renderHtmlArtifacts: false,
     autoGenerateTitle: true,
     runNotifications: { ...defaultRunNotifications },
+    sortModelsByName: true,
   }
 }
 
@@ -246,6 +251,7 @@ export const useInterfaceSettings = create<InterfaceSettingsState>()(
             renderHtmlArtifacts: false,
             autoGenerateTitle: true,
             runNotifications: { ...defaultRunNotifications },
+            sortModelsByName: true,
           })
         },
 
@@ -301,6 +307,10 @@ export const useInterfaceSettings = create<InterfaceSettingsState>()(
             runNotifications: { ...state.runNotifications, ...patch },
           }))
         },
+
+        setSortModelsByName: (sort) => {
+          set({ sortModelsByName: sort })
+        },
       }
     },
     {
@@ -317,6 +327,7 @@ export const useInterfaceSettings = create<InterfaceSettingsState>()(
         renderHtmlArtifacts: state.renderHtmlArtifacts,
         autoGenerateTitle: state.autoGenerateTitle,
         runNotifications: state.runNotifications,
+        sortModelsByName: state.sortModelsByName,
       }),
       // Apply settings when hydrating from storage
       onRehydrateStorage: () => (state) => {

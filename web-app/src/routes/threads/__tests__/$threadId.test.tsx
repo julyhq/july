@@ -390,6 +390,7 @@ vi.mock('@/types/attachment', () => ({
 
 vi.mock('ai', () => ({
   generateId: () => 'gen-id',
+  isToolUIPart: (part: { type: string }) => part.type.startsWith('tool-'),
   lastAssistantMessageIsCompleteWithToolCalls: () => true,
 }))
 
@@ -534,6 +535,7 @@ import { backfillParentIds, withActiveChild } from '@/lib/message-branching'
 import { getServiceHub } from '@/hooks/useServiceHub'
 import { useToolCallRuntime } from '@/hooks/useToolCallRuntime'
 import { useMessageErrors } from '@/stores/message-errors'
+import { useRateLimitRetry } from '@/stores/rate-limit-retry-store'
 import {
   processAttachmentsForSend,
   promptIngestionChoices,
@@ -1554,6 +1556,67 @@ describe('ThreadDetail route', () => {
       const out = updater(live)
       expect(out[0].parts[0]).toMatchObject({ state: 'output-error' })
       expect(out[1]).toBe(other)
+    })
+  })
+
+  describe('automatic retry after a rate limit', () => {
+    const text = { type: 'text', text: 'partial' }
+    const toolCall = {
+      type: 'tool-send_mail',
+      toolCallId: 'c1',
+      state: 'output-available',
+      input: {},
+      output: 'sent',
+    }
+    beforeEach(() => {
+      vi.useFakeTimers()
+      useMessageErrors.getState().clearAll()
+      useRateLimitRetry.setState({
+        reported: {},
+        attempts: {},
+        pending: {},
+        gaveUp: {},
+      })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+    const failWith = (parts: unknown[]) => {
+      h.chatState.messages = [
+        { id: 'u1', role: 'user', parts: [text] },
+        { id: 'a1', role: 'assistant', parts },
+      ] as any
+      h.chatState.status = 'error'
+      h.chatState.error = new Error('slow down') as any
+      useRateLimitRetry.getState().report('thread-1', 30_000)
+      return renderComponent()
+    }
+
+    it('regenerates the failed reply once the wait is over', () => {
+      failWith([text])
+      expect(h.mockRegenerate).not.toHaveBeenCalled()
+      act(() => vi.advanceTimersByTime(30_000))
+      expect(h.mockRegenerate).toHaveBeenCalledTimes(1)
+      expect(h.mockRegenerate).toHaveBeenCalledWith({ messageId: 'a1' })
+    })
+
+    // The retry would run the tool again, and with it whatever the tool did.
+    it('leaves a reply that already called a tool to the user', () => {
+      failWith([toolCall, text])
+      expect(useRateLimitRetry.getState().pending['thread-1']).toBeUndefined()
+      act(() => vi.advanceTimersByTime(120_000))
+      expect(h.mockRegenerate).not.toHaveBeenCalled()
+      expect(useMessageErrors.getState().errors['a1']).toBe('slow down')
+    })
+
+    it('does not retry a message that is gone by then', () => {
+      const view = failWith([text])
+      h.chatState.messages = h.chatState.messages.slice(0, 1)
+      h.chatState.error = null
+      const Component = Route.component as React.ComponentType
+      view.rerender(<Component />)
+      act(() => vi.advanceTimersByTime(30_000))
+      expect(h.mockRegenerate).not.toHaveBeenCalled()
     })
   })
 

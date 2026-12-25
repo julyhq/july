@@ -9,6 +9,9 @@ import { useModelProvider } from '@/hooks/useModelProvider'
 import { useThreads } from '@/hooks/useThreads'
 import { useServiceHub } from '@/hooks/useServiceHub'
 import { getModelDisplayName, getProviderTitle, cn } from '@/lib/utils'
+import { sortModelsByName } from '@/lib/modelOrder'
+import { useInterfaceSettings } from '@/hooks/useInterfaceSettings'
+import { SortModelsByNameToggle } from '@/containers/SortModelsByNameToggle'
 import { providerHasRemoteApiKeys } from '@/lib/provider-api-keys'
 import { predefinedProviders } from '@/constants/providers'
 import { localStorageKey } from '@/constants/localStorage'
@@ -141,6 +144,7 @@ export default function ComposerModelPicker({
     getProviderByName, updateProvider,
   } = useModelProvider((state) => state)
   const updateCurrentThreadModel = useThreads((state) => state.updateCurrentThreadModel)
+  const sortByName = useInterfaceSettings((state) => state.sortModelsByName)
   const serviceHub = useServiceHub()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -256,7 +260,7 @@ export default function ComposerModelPicker({
     setOpen(false)
   }
 
-  const results = available.flatMap((p) => p.models.map((m) => ({ provider: p, model: m })))
+  const results = available.flatMap((p) => (sortByName ? sortModelsByName(p.models) : p.models).map((m) => ({ provider: p, model: m })))
     .filter(({ provider: p, model: m }) => {
       const text = `${getModelDisplayName(m)} ${m.id} ${p.provider} ${getProviderTitle(p.provider)}`.toLowerCase()
       return query.toLowerCase().trim().split(/\s+/).every((term) => text.includes(term))
@@ -293,6 +297,9 @@ export default function ComposerModelPicker({
           onCloseAutoFocus={(event) => { if (settingsOpen) event.preventDefault() }}>
           <div className="shrink-0 border-b px-3 py-2">
             <div className="flex items-center gap-2">
+              {/* Before the search box in the DOM, so Shift+Tab reaches it: Tab
+                  goes from the search box straight to the footer. */}
+              <SortModelsByNameToggle className="order-last shrink-0" />
               <Search className="size-4 shrink-0 text-muted-foreground" />
               <input ref={searchRef} role="combobox" aria-label={t('common:modelPicker.searchLabel')} aria-expanded={open} aria-controls={resultsId} aria-autocomplete="list"
                 aria-activedescendant={results[activeIndex] ? `${resultsId}-${activeIndex}` : undefined}

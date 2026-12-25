@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { ReactElement } from 'react'
 import userEvent from '@testing-library/user-event'
 import { localStorageKey } from '@/constants/localStorage'
+import { useInterfaceSettings } from '@/hooks/useInterfaceSettings'
 import ComposerModelPicker, { getComposerEffortChoices } from '../ComposerModelPicker'
 
 const mocks = vi.hoisted(() => ({ select: vi.fn(), update: vi.fn(), thread: vi.fn(), navigate: vi.fn(), state: {} as Record<string, unknown> }))
@@ -48,7 +49,7 @@ function setup(selected: Model = model('gpt-5.2'), name = 'openai') {
   }
   return p
 }
-beforeEach(() => { cleanup(); vi.clearAllMocks(); localStorage.clear(); setup() })
+beforeEach(() => { cleanup(); vi.clearAllMocks(); localStorage.clear(); useInterfaceSettings.setState({ sortModelsByName: true }); setup() })
 
 describe('getComposerEffortChoices', () => {
   it('does not expose effort on non-reasoning or unknown families', () => {
@@ -269,6 +270,30 @@ describe('ComposerModelPicker', () => {
     expect(screen.queryByLabelText('Filter models')).toBeNull()
     expect(screen.getByTestId('model-option-other')).toBeTruthy()
     expect(screen.queryByTestId('model-option-gpt-5.2')).toBeNull()
+  })
+  it('lists models by name after the selected one, with a toggle back to the stored order', () => {
+    const stored = ['phi-4', 'gpt-10', 'Llama-3.3', 'gpt-4.1'].map(model)
+    setup(stored[0], 'my-gateway')
+    const p = provider('my-gateway', stored)
+    mocks.state = { ...mocks.state, providers: [p] }
+    renderPicker(<ComposerModelPicker />)
+    const listed = () => screen.getAllByTestId(/^model-option-/).map((el) => el.dataset.testid!.replace('model-option-', ''))
+    expect(listed()).toEqual(['phi-4', 'gpt-4.1', 'gpt-10', 'Llama-3.3'])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sort models by name' }))
+    expect(listed()).toEqual(['phi-4', 'gpt-10', 'Llama-3.3', 'gpt-4.1'])
+    expect(p.models).toEqual(stored)
+  })
+  // Scattered letters do not count as a match (by harappa in janhq/jan#9214).
+  it('matches whole search terms only', () => {
+    mocks.state = { ...mocks.state, providers: [provider('my-gateway', ['gemini-pro-turbo', 'gpt-4o', 'gpt-4o-mini'].map(model))] }
+    renderPicker(<ComposerModelPicker />)
+    const search = (value: string) => fireEvent.change(screen.getByRole('combobox'), { target: { value } })
+    search('gpt')
+    expect(screen.queryByTestId('model-option-gemini-pro-turbo')).toBeNull()
+    expect(screen.getAllByRole('option')).toHaveLength(2)
+    search('mini gpt')
+    expect(screen.getAllByRole('option')).toHaveLength(1)
   })
   it('opens selected model settings without selecting a different model', () => {
     setup({ id: 'gpt-5.2', settings: {} })

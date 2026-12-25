@@ -20,6 +20,7 @@ This file summarises the changes. The git history is the complete record.
   - The context size stays editable when auto-fit is on (by Alpha-dev-code in janhq/jan#9778).
   - A provider that lists a model twice shows it once (by harappa in janhq/jan#9212).
   - The token count and speed under a reply cover the whole reply, not just the last request after a tool call (by harappa in janhq/jan#9219).
+  - An Azure provider without an endpoint sends nothing. July used to ship Azure's example address as the endpoint, so opening the page or chatting contacted that address, with the API key if one was entered (by harappa in janhq/jan#9210).
   - The Logs and System Monitor windows close again; the Cowork close handler is installed on the main window only (fix by dariuszkowalski-com in janhq/jan#9868).
   - When one turn's own tool results outgrow the context window, it keeps the newest user question instead of refusing the send, and Auto Compact summarizes every message it drops (fix by dariuszkowalski-com in janhq/jan#9859).
   - Auto Compact reserves room for its summary before trimming, so messages dropped to make room for the summary are summarized instead of lost; if a summary still outgrows its room, it falls back to a plain trim and flags the failed compaction (fix by dariuszkowalski-com in janhq/jan#9857).
@@ -27,6 +28,8 @@ This file summarises the changes. The git history is the complete record.
   - The assistant instructions editor can be expanded (by Alpha-dev-code in janhq/jan#9780).
   - Settings → General → Enter Adds a New Line leaves sending to the send button, off by default (by harappa in janhq/jan#9216).
   - A reply that stalls while streaming shows "Working…" and how long it has waited (by harappa in janhq/jan#9217).
+  - A reply that hits a cloud provider's rate limit counts down and tries again by itself, at most twice in a row, with a button to call it off. A reply that already used tools is not repeated automatically (by harappa in janhq/jan#9213).
+  - Models are listed by name in the model picker and on the provider pages, with a button to go back to the provider's own order (by harappa in janhq/jan#9215).
 
 ## 0.0.2
 

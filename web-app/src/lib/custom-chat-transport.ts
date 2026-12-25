@@ -52,6 +52,8 @@ import { unloadLlamaModel, getLoadedModels } from '@janhq/tauri-plugin-llamacpp-
 import { engineFailure } from '@/lib/engineError'
 import { getExtensionHost } from '@/lib/extensions/host'
 import { extensionAuthorMetadata } from '@/lib/extensions/authorship'
+import { rateLimitRetryDelayMs } from '@/lib/rateLimit'
+import { useRateLimitRetry } from '@/stores/rate-limit-retry-store'
 import { getLlamacppExtension } from '@/lib/llamacppRouterProps'
 import {
   tokensForThinkingBudgetLevel,
@@ -1829,6 +1831,14 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
               ? unwrapped.message
               : JSON.stringify(unwrapped)
         const baseMessage = stripRetryErrorWrapper(rawMessage)
+
+        // The provider's rate limit: tell the thread how long to wait so it
+        // can retry on its own, and say why in the user's language.
+        const rateLimitWaitMs = rateLimitRetryDelayMs(error)
+        if (rateLimitWaitMs !== null) {
+          useRateLimitRetry.getState().report(threadId, rateLimitWaitMs)
+          return i18n.t('model-errors:rateLimited', { reason: baseMessage })
+        }
 
         const contextInfo = extractContextInfoFromError(unwrapped)
         if (contextInfo) {

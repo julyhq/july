@@ -29,6 +29,8 @@ import {
   ThreadClassificationUnavailableError,
   resolveThreadForRoute,
 } from '@/lib/threadRouteClassification'
+import { useRateLimitRetry } from '@/stores/rate-limit-retry-store'
+import { useRateLimitAutoRetry } from '@/hooks/useRateLimitAutoRetry'
 import { useTools } from '@/hooks/useTools'
 import { useAppState } from '@/hooks/useAppState'
 import { SESSION_STORAGE_PREFIX, TEMPORARY_CHAT_ID } from '@/constants/chat'
@@ -46,7 +48,11 @@ import {
   ConversationContent,
   ConversationScrollButton,
 } from '@/components/ai-elements/conversation'
-import { generateId, lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
+import {
+  generateId,
+  isToolUIPart,
+  lastAssistantMessageIsCompleteWithToolCalls,
+} from 'ai'
 import type { UIMessage } from '@ai-sdk/react'
 import { useChatSessions } from '@/stores/chat-session-store'
 import {
@@ -2500,7 +2506,23 @@ function ThreadDetail() {
       useMessageErrors.getState().clearError(targetId)
       return
     }
-    useMessageErrors.getState().setError(targetId, errMessage)
+    // A rate limit is retried on its own after a wait; once the retries run
+    // out, the failure also says what the user can do. A retry generates the
+    // whole reply again, so a reply that already called tools is left to the
+    // user: repeating a call can repeat what it did (send, write, delete).
+    const calledTools = chatMessages
+      .find((m) => m.id === targetId)
+      ?.parts.some(isToolUIPart)
+    if (calledTools) {
+      useRateLimitRetry.getState().reset(threadId)
+    } else {
+      useRateLimitRetry.getState().schedule(threadId, targetId, Date.now())
+    }
+    const shownError =
+      useRateLimitRetry.getState().gaveUp[threadId] === targetId
+        ? `${errMessage}\n\n${t('model-errors:rateLimitGaveUp')}`
+        : errMessage
+    useMessageErrors.getState().setError(targetId, shownError)
     const reportTarget = targetId
     // The turn's own model, not the one selected by the time anyone reads
     // this: the check offered from the message has to be about the model
@@ -2516,7 +2538,7 @@ function ThreadDetail() {
         // same message must not be handed the previous one's report, and one
         // that resolves after `clearError` must not put it back.
         if (!report) return
-        if (useMessageErrors.getState().errors[reportTarget] !== errMessage) {
+        if (useMessageErrors.getState().errors[reportTarget] !== shownError) {
           return
         }
         useMessageErrors.getState().setReport(reportTarget, report, failedModel)
@@ -2530,14 +2552,26 @@ function ThreadDetail() {
     if (tm) {
       const existingError = (tm.metadata as Record<string, unknown> | undefined)
         ?.error
-      if (existingError !== errMessage) {
+      if (existingError !== shownError) {
         updateMessage({
           ...tm,
-          metadata: { ...(tm.metadata || {}), error: errMessage },
+          metadata: { ...(tm.metadata || {}), error: shownError },
         })
       }
     }
-  }, [status, error, threadId, chatMessages, updateMessage])
+  }, [status, error, threadId, chatMessages, updateMessage, t])
+
+  // The failed message may be gone by the time the wait is over (deleted, or
+  // the user switched to another version of the conversation).
+  const retryAfterRateLimit = useCallback(
+    (messageId: string) => {
+      if (chatMessages.some((m) => m.id === messageId)) {
+        handleRegenerate(messageId)
+      }
+    },
+    [chatMessages, handleRegenerate]
+  )
+  useRateLimitAutoRetry(threadId, retryAfterRateLimit, { status })
 
   // Persist whenever the user message lands in useMessages — covers the race
   // where the stamping effect ran before addMessage's commit was observable.
