@@ -16,6 +16,7 @@ This file summarises the changes. The git history is the complete record.
   - The web fetch tool names itself (`july-websearch`) to the sites it fetches directly, so Wikipedia and others stop answering with HTTP 403 (janhq/jan#9842; fix by 0xArx in janhq/jan#9844).
   - Settings that are shown as disabled can't be changed from the keyboard either (janhq/jan#9807).
   - Forcing one named tool works with OpenAI Responses and Gemini models (by chaitanya0305 in janhq/jan#9756).
+  - When a provider rejects a sampling setting such as `top_k`, July's retry without its own settings also works with providers that don't format errors the way OpenAI does (janhq/jan#9811; fix by goetterbote2342 in #80).
   - The context size stays editable when auto-fit is on (by Alpha-dev-code in janhq/jan#9778).
   - A provider that lists a model twice shows it once (by harappa in janhq/jan#9212).
   - The token count and speed under a reply cover the whole reply, not just the last request after a tool call (by harappa in janhq/jan#9219).
