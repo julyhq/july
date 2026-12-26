@@ -30,7 +30,7 @@ jobs:
 
       - uses: actions/setup-node@v7.2.0
         with:
-          node-version: 20
+          node-version: 24
 
       # --immutable fails if e2e/yarn.lock is out of date with package.json.
       # Enforceable here precisely because this project is standalone; the root

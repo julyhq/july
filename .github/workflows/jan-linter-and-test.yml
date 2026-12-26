@@ -68,7 +68,7 @@ jobs:
       - name: Installing node
         uses: actions/setup-node@v7.2.0
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Config Yarn
         run: |
@@ -93,7 +93,7 @@ jobs:
       - name: Installing node
         uses: actions/setup-node@v7.2.0
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Config Yarn
         run: |
@@ -134,7 +134,7 @@ jobs:
       - name: Installing node
         uses: actions/setup-node@v7.2.0
         with:
-          node-version: 20
+          node-version: 24
 
       # No `webkit2gtk-driver`: nothing here launches WebKitWebDriver (the e2e
       # suite embeds its own WebDriver server), and newer Ubuntu images no
@@ -214,7 +214,7 @@ jobs:
       - name: Installing node
         uses: actions/setup-node@v7.2.0
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Install Tauri dependencies
         run: |

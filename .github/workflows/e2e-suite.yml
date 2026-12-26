@@ -89,7 +89,7 @@ jobs:
 
       - uses: actions/setup-node@v7.2.0
         with:
-          node-version: 20
+          node-version: 24
 
       # Use Node's temp root, which need not equal runner.temp. An inherited
       # profile is validated but never deleted, so artifacts can retain it.
