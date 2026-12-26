@@ -34,6 +34,19 @@ This file summarises the changes. The git history is the complete record.
   - Signing in to an MCP server lasts across restarts when the server replaces its refresh token at each renewal; July used to keep the new one only in memory (by agorumdev-coder in janhq/jan#9755, ported by chaitanya0305 in #88).
   - An MCP server's own instructions reach the model in chats, at most 2,000 characters per server, labelled as coming from that server, and only while its tools are offered (janhq/jan#9760; fix by khoap1220-hue in janhq/jan#9766, ported by chaitanya0305 in #89).
   - The Linux sandbox hint and the "port in use" message for MCP servers say to restart July, not Jan.
+- More fixes from open pull requests on Jan (ported in #91):
+  - Cowork's token budget charges each completion once rather than twice (by b84330808 in janhq/jan#9697).
+  - A llama.cpp load-failure log that fits its byte limit exactly keeps its oldest line (by definitelynotguru in janhq/jan#9719).
+  - On Windows, the Cowork shell has network when Allow Network Access is on (janhq/jan#9612; fix by thinhlpg in janhq/jan#9627).
+  - On Linux, WebKitGTK's DMA-BUF renderer is turned off in the Flatpak on X11 and on the NVIDIA driver, so menus stop flickering and the window stops opening blank; a value set in the environment wins (by elevchyt in janhq/jan#9590 and janhq/jan#9713).
+  - The `july` CLI wraps transcript prose by terminal cell width (by petergrammy in janhq/jan#9728).
+  - A `NO_PROXY` or `no_proxy` environment variable is honored when deciding whether a URL bypasses the proxy (by SnowingFox in janhq/jan#8633).
+  - "View on HuggingFace" no longer repeats the organization when the model name already contains it (by SnowingFox in janhq/jan#8636).
+  - A custom Jinja chat template's textarea can be resized and grown, so long templates are visible (by vjymisal0 in janhq/jan#8684).
+  - A Cyrillic system prompt no longer panics when the Anthropic billing header is stripped (by tzh476 in janhq/jan#8685).
+  - Stray SGR mouse report text no longer types into the CLI composer (by gokay-ai in janhq/jan#8869).
+  - A GPU Layers value that was saved but ignored while Fit is on now takes effect, so a model that relied on Fit can run out of memory until its own value is cleared (by gokay-ai in janhq/jan#8901).
+  - The Local API server's port-in-use error names the program holding the port and its PID, and says July (by rohitjose in janhq/jan#9522).
 - New, from open pull requests on Jan:
   - The assistant instructions editor can be expanded (by Alpha-dev-code in janhq/jan#9780).
   - Settings → General → Enter Adds a New Line leaves sending to the send button, off by default (by harappa in janhq/jan#9216).

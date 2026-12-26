@@ -101,8 +101,36 @@ pub fn validate_proxy_config(config: &ProxyConfig) -> Result<(), String> {
     Ok(())
 }
 
+/// Reads the `NO_PROXY` / `no_proxy` environment variable and parses it into a
+/// list of comma-separated host patterns (the same format the in-app `no_proxy`
+/// setting uses). Returns an empty list when the variable is unset.
+fn no_proxy_from_env() -> Vec<String> {
+    let mut entries: Vec<String> = Vec::new();
+    // Prefer the uppercase variant, falling back to lowercase. This mirrors how
+    // reqwest and most tooling read the environment on case-sensitive systems.
+    let raw = std::env::var("NO_PROXY")
+        .or_else(|_| std::env::var("no_proxy"))
+        .unwrap_or_default();
+
+    for entry in raw.split(',') {
+        let entry = entry.trim().to_string();
+        if !entry.is_empty() && !entries.contains(&entry) {
+            entries.push(entry);
+        }
+    }
+    entries
+}
+
 /// Checks if URL should bypass proxy based on no_proxy patterns (supports wildcards)
 pub fn should_bypass_proxy(url: &str, no_proxy: &[String]) -> bool {
+    // Merge the app-supplied no_proxy list with the NO_PROXY/no_proxy
+    // environment variables. Without this, Jan ignores a user-configured
+    // `no_proxy` env var and keeps routing matching hosts through the proxy
+    // (Fixes #8565).
+    let mut entries = no_proxy.to_vec();
+    entries.extend(no_proxy_from_env());
+    let no_proxy = entries.as_slice();
+
     if no_proxy.is_empty() {
         return false;
     }
@@ -114,7 +142,7 @@ pub fn should_bypass_proxy(url: &str, no_proxy: &[String]) -> bool {
     };
 
     let host = match parsed_url.host_str() {
-        Some(h) => h,
+        Some(h) => normalize_no_proxy_host(h),
         None => return false,
     };
 
@@ -124,17 +152,35 @@ pub fn should_bypass_proxy(url: &str, no_proxy: &[String]) -> bool {
             return true;
         }
 
-        // Simple wildcard matching
+        // `*.example.com` matches `example.com` and its subdomains, but not
+        // unrelated hosts that merely end with the same text (`notexample.com`).
         if let Some(domain) = entry.strip_prefix("*.") {
-            if host.ends_with(domain) {
+            if host == domain
+                || host
+                    .strip_suffix(domain)
+                    .is_some_and(|prefix| prefix.ends_with('.'))
+            {
                 return true;
             }
-        } else if host == entry {
+        } else if host == normalize_no_proxy_host(entry) {
             return true;
         }
     }
 
     false
+}
+
+/// Strips the brackets `Url::host_str()` puts around IPv6 literals (`[::1]`)
+/// and canonicalizes the address, so a bare `::1` entry matches.
+fn normalize_no_proxy_host(host: &str) -> String {
+    let bare = host
+        .strip_prefix('[')
+        .and_then(|h| h.strip_suffix(']'))
+        .unwrap_or(host);
+    match bare.parse::<std::net::Ipv6Addr>() {
+        Ok(addr) => addr.to_string(),
+        Err(_) => bare.to_string(),
+    }
 }
 
 /// Creates reqwest::Proxy from ProxyConfig with authentication
@@ -197,12 +243,38 @@ pub fn find_process_using_port(port: u16) -> Option<ProcessUsingPort> {
     }
 }
 
+/// User-facing message for a Local API Server port-in-use failure. Names the
+/// occupant (process + PID) when the lookup resolved one, and falls back to
+/// the generic remedy otherwise. Pure formatting, so it is unit-testable
+/// without any platform tooling (lsof / netstat) being present.
+pub fn port_in_use_message(
+    addr: std::net::SocketAddr,
+    occupant: Option<&ProcessUsingPort>,
+) -> String {
+    match occupant {
+        Some(o) => format!(
+            "Port {p} ({addr}) is already in use by {name} (PID {pid}). \
+             Close that process and try again, or pick a different port in \
+             Settings > Local API Server.",
+            p = addr.port(),
+            name = o.name,
+            pid = o.pid
+        ),
+        None => format!(
+            "Port {p} ({addr}) is already in use. A previous July process may still be \
+             running or another application may be using the port. Close the leftover \
+             process and try again, or pick a different port in Settings > Local API Server.",
+            p = addr.port()
+        ),
+    }
+}
+
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 fn find_process_using_port_unix(port: u16) -> Option<ProcessUsingPort> {
     use std::process::Command;
 
     let output = Command::new("lsof")
-        .args(["-i", &format!(":{}", port)])
+        .args(["-nP", &format!("-iTCP:{}", port), "-sTCP:LISTEN"])
         .output()
         .ok()?;
 
@@ -234,6 +306,29 @@ fn find_process_using_port_unix(port: u16) -> Option<ProcessUsingPort> {
     None
 }
 
+/// Extract the PID from a `netstat -ano` line when the line is a LISTENING
+/// entry whose **local** port is exactly `port`.
+///
+/// The port is compared as a parsed number, never as a substring: matching on
+/// `":1337"` would also claim a listener on `13370` and name the wrong
+/// process. Pure string handling (no platform calls), so it is unit-testable
+/// on every OS.
+pub fn netstat_line_pid(line: &str, port: u16) -> Option<u32> {
+    // netstat -ano columns: Proto, Local Address, Foreign Address, State, PID
+    let parts: Vec<&str> = line.split_whitespace().collect();
+    if parts.len() < 5 {
+        return None; // UDP and header rows carry no state/PID pair
+    }
+    if !parts[3].eq_ignore_ascii_case("LISTENING") {
+        return None;
+    }
+    let local_port = parts[1].rsplit_once(':')?.1.parse::<u16>().ok()?;
+    if local_port != port {
+        return None;
+    }
+    parts[4].parse::<u32>().ok()
+}
+
 #[cfg(target_os = "windows")]
 fn find_process_using_port_windows(port: u16) -> Option<ProcessUsingPort> {
     use std::process::Command;
@@ -252,31 +347,26 @@ fn find_process_using_port_windows(port: u16) -> Option<ProcessUsingPort> {
     let output_str = String::from_utf8_lossy(&output.stdout);
 
     for line in output_str.lines() {
-        if line.contains(&format!(":{}", port)) && line.contains("LISTENING") {
-            let parts: Vec<&str> = line.split_whitespace().collect();
-            if let Some(pid_str) = parts.last() {
-                if let Ok(pid) = pid_str.parse::<u32>() {
-                    let mut tasklist_cmd = Command::new(crate::windows_system_tool("tasklist.exe"));
-                    tasklist_cmd.args(&["/FI", &format!("PID eq {}", pid), "/FO", "CSV", "/NH"]);
+        if let Some(pid) = netstat_line_pid(line, port) {
+            let mut tasklist_cmd = Command::new(crate::windows_system_tool("tasklist.exe"));
+            tasklist_cmd.args(&["/FI", &format!("PID eq {}", pid), "/FO", "CSV", "/NH"]);
 
-                    #[cfg(windows)]
-                    tasklist_cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
+            #[cfg(windows)]
+            tasklist_cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
 
-                    let name_output = tasklist_cmd.output().ok()?;
+            let name_output = tasklist_cmd.output().ok()?;
 
-                    let name_str = String::from_utf8_lossy(&name_output.stdout);
-                    let name = name_str
-                        .split(',')
-                        .next()
-                        .unwrap_or("Unknown")
-                        .trim_matches('"')
-                        .to_string();
+            let name_str = String::from_utf8_lossy(&name_output.stdout);
+            let name = name_str
+                .split(',')
+                .next()
+                .unwrap_or("Unknown")
+                .trim_matches('"')
+                .to_string();
 
-                    let cmd = get_process_command_line(pid).unwrap_or_else(|| vec![name.clone()]);
+            let cmd = get_process_command_line(pid).unwrap_or_else(|| vec![name.clone()]);
 
-                    return Some(ProcessUsingPort { pid, name, cmd });
-                }
-            }
+            return Some(ProcessUsingPort { pid, name, cmd });
         }
     }
 
@@ -454,7 +544,7 @@ pub fn is_orphaned_mcp_process(process_info: &ProcessUsingPort) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::wait_for_port_free;
+    use super::{netstat_line_pid, port_in_use_message, wait_for_port_free, ProcessUsingPort};
     use std::time::Duration;
 
     #[tokio::test]
@@ -478,5 +568,74 @@ mod tests {
             !wait_for_port_free(port, Duration::from_millis(150), Duration::from_millis(20)).await
         );
         drop(listener);
+    }
+
+    #[test]
+    fn netstat_line_pid_matches_only_the_exact_local_listener() {
+        let listening =
+            "  TCP    0.0.0.0:1337           0.0.0.0:0              LISTENING       4242";
+        assert_eq!(netstat_line_pid(listening, 1337), Some(4242));
+
+        // The substring bug this guards against: ":1337" inside ":13370".
+        let other_port =
+            "  TCP    0.0.0.0:13370          0.0.0.0:0              LISTENING       9999";
+        assert_eq!(netstat_line_pid(other_port, 1337), None);
+        assert_eq!(netstat_line_pid(other_port, 13370), Some(9999));
+
+        // Non-LISTENING rows and UDP rows (no state column) never match.
+        let established =
+            "  TCP    127.0.0.1:1337        127.0.0.1:54321      ESTABLISHED     4242";
+        assert_eq!(netstat_line_pid(established, 1337), None);
+        let udp = "  UDP    0.0.0.0:1337           *:*                                    4242";
+        assert_eq!(netstat_line_pid(udp, 1337), None);
+
+        // IPv6 local address.
+        let v6 = "  TCP    [::]:1337              [::]:0                 LISTENING       4242";
+        assert_eq!(netstat_line_pid(v6, 1337), Some(4242));
+
+        // The port in the *foreign* column never counts — only the local one.
+        let foreign_only =
+            "  TCP    0.0.0.0:0              0.0.0.0:1337           LISTENING       4242";
+        assert_eq!(netstat_line_pid(foreign_only, 1337), None);
+
+        // Malformed rows: unparseable PID, local address without a port, empty
+        // line — every early-return path resolves to None, never a wrong PID.
+        let bad_pid = "  TCP    0.0.0.0:1337           0.0.0.0:0              LISTENING       ???";
+        assert_eq!(netstat_line_pid(bad_pid, 1337), None);
+        let no_local_port =
+            "  TCP    0.0.0.0              0.0.0.0              LISTENING       4242";
+        assert_eq!(netstat_line_pid(no_local_port, 1337), None);
+        assert_eq!(netstat_line_pid("", 1337), None);
+    }
+
+    #[test]
+    fn port_in_use_message_names_the_occupant_when_resolved() {
+        let addr: std::net::SocketAddr = "127.0.0.1:1337".parse().unwrap();
+        let occupant = ProcessUsingPort {
+            pid: 4242,
+            name: "node".to_string(),
+            cmd: vec![],
+        };
+        let msg = port_in_use_message(addr, Some(&occupant));
+        assert!(msg.contains("1337"), "names the port: {msg}");
+        assert!(
+            msg.contains("already in use"),
+            "explains the conflict: {msg}"
+        );
+        assert!(msg.contains("node"), "names the process: {msg}");
+        assert!(msg.contains("PID 4242"), "names the PID: {msg}");
+    }
+
+    #[test]
+    fn port_in_use_message_falls_back_when_owner_unknown() {
+        let addr: std::net::SocketAddr = "127.0.0.1:1337".parse().unwrap();
+        let msg = port_in_use_message(addr, None);
+        assert!(msg.contains("1337"), "names the port: {msg}");
+        assert!(
+            msg.contains("already in use"),
+            "explains the conflict: {msg}"
+        );
+        assert!(msg.contains("process"), "gives the remedy: {msg}");
+        assert!(!msg.contains("PID"), "no owner, so no PID: {msg}");
     }
 }
