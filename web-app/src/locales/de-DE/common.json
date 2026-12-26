@@ -335,7 +335,7 @@
   },
   "modelSettings": {
     "title": "Modell-Einstellungen – {{modelId}}",
-    "description": "Modeleinstellungen konfigurieren, um die Leistung und das Verhalten zu optimieren.",
+    "description": "Modelleinstellungen konfigurieren, um die Leistung und das Verhalten zu optimieren.",
     "samplingDefaults": {
       "title": "Standard-Sampling-Parameter",
       "description": "Standard-Sampling-Parameter für dieses Modell. Sie gelten, sofern sie nicht durch Assistenten- oder Anfragewerte überschrieben werden."

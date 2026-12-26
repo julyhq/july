@@ -6,7 +6,9 @@ July starts from Jan's `main` branch at commit [`49a84bd`](https://github.com/ju
 
 This file summarises the changes. The git history is the complete record.
 
-## Unreleased
+## 0.0.3
+
+A pre-release, unsigned on macOS and Windows.
 
 - llama.cpp moves from b13264 to b13368 (version 1.2.0), which adds support for Clef 2 models and the PTQ1_0 format (by MarzouqKhan in #92).
 - An attached file whose name contains a comma keeps its full name after the message is sent, edited or reloaded (by KentoYoung in #93).
@@ -30,6 +32,7 @@ This file summarises the changes. The git history is the complete record.
   - Files that a Cowork task writes open in the preview pane instead of failing with HTTP 403, and more of the files it writes from the shell are found (by dariuszkowalski-com in janhq/jan#9856).
   - A Cowork model stuck repeating itself is stopped and told to move on, and the run ends if it keeps doing it. With local models, one step also writes at most 32,768 tokens unless the assistant sets its own limit (by dariuszkowalski-com in janhq/jan#9860).
   - A Cowork run that stops at its token budget can be continued with "Keep going", and compacting from that notice resumes the run (by dariuszkowalski-com in janhq/jan#9858).
+  - Compacting a Cowork session no longer overwrites newer messages when a run starts while the summary is being written (by dariuszkowalski-com in janhq/jan#9858).
   - Chats are ordered by their last message. Renaming, starring or moving one no longer brings it to the top or replaces its creation date (by dariuszkowalski-com in janhq/jan#9869).
   - Signing in to an MCP server lasts across restarts when the server replaces its refresh token at each renewal; July used to keep the new one only in memory (by agorumdev-coder in janhq/jan#9755, ported by chaitanya0305 in #88).
   - An MCP server's own instructions reach the model in chats, at most 2,000 characters per server, labelled as coming from that server, and only while its tools are offered (janhq/jan#9760; fix by khoap1220-hue in janhq/jan#9766, ported by chaitanya0305 in #89).
