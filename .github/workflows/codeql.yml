@@ -52,6 +52,7 @@ jobs:
               - '**/target'
               - '**/*.test.ts'
               - '**/*.test.tsx'
+              - '**/*.test.mjs'
               - '**/__tests__'
 
       - name: Analyze
