@@ -53,7 +53,7 @@ jobs:
           bash .github/scripts/use-channel-icons.sh ${{ inputs.channel }}
 
       - name: Installing node
-        uses: actions/setup-node@v4.4.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 20
 
@@ -135,7 +135,7 @@ jobs:
           exit $bad
 
       - name: Upload Artifact
-        uses: actions/upload-artifact@v4.6.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: jan-${{ inputs.channel }}-mac-aarch64-${{ inputs.new_version }}.dmg
           path: |

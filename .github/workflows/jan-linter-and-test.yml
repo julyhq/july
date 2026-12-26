@@ -66,7 +66,7 @@ jobs:
         uses: actions/checkout@v6.1.0
 
       - name: Installing node
-        uses: actions/setup-node@v4.4.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 20
 
@@ -91,7 +91,7 @@ jobs:
         uses: actions/checkout@v6.1.0
 
       - name: Installing node
-        uses: actions/setup-node@v4.4.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 20
 
@@ -132,7 +132,7 @@ jobs:
         run: choco install --yes --no-progress make
 
       - name: Installing node
-        uses: actions/setup-node@v4.4.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 20
 
@@ -212,7 +212,7 @@ jobs:
         uses: actions/checkout@v6.1.0
 
       - name: Installing node
-        uses: actions/setup-node@v4.4.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 20
 

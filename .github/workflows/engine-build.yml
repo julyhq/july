@@ -215,7 +215,7 @@ jobs:
           esac
 
       - name: Upload the engine
-        uses: actions/upload-artifact@v4.6.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: jan-llama-worker-${{ matrix.name }}
           path: src-tauri/resources/bin
@@ -223,7 +223,7 @@ jobs:
 
       - name: Upload the engine build log
         if: failure()
-        uses: actions/upload-artifact@v4.6.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: engine-build-log-${{ matrix.name }}
           path: src-tauri/target/engine-build.log
