@@ -153,6 +153,18 @@ describe('extractFilesFromPrompt', () => {
     })
   })
 
+  it('keeps attachments apart when their fallback ids match up to a comma', () => {
+    const prompt = injectFilesIntoPrompt('compare', [
+      { id: 'Q1, old.pdf', name: 'Q1, old.pdf' },
+      { id: 'Q1, new.pdf', name: 'Q1, new.pdf' },
+    ])
+    const { files } = extractFilesFromPrompt(prompt)
+    // Both ids used to read back as "Q1", so removing one removed both.
+    expect(files.filter((file) => file.id !== files[0].id)).toEqual([
+      { id: 'Q1, new.pdf', name: 'Q1, new.pdf' },
+    ])
+  })
+
   it('handles roundtrip with multiple files', () => {
     const original: FileMetadata[] = [
       { id: 'f1', name: 'a.pdf', size: 100 },

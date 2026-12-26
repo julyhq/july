@@ -9,6 +9,7 @@ This file summarises the changes. The git history is the complete record.
 ## Unreleased
 
 - llama.cpp moves from b13264 to b13368 (version 1.2.0), which adds support for Clef 2 models and the PTQ1_0 format (by MarzouqKhan in #92).
+- An attached file whose name contains a comma keeps its full name after the message is sent, edited or reloaded (by KentoYoung in #93).
 - More fixes for bugs reported on Jan that July shared:
   - MLX models see which tool call a result answers, so they use the result instead of making the same call again (fix by igorod0 in janhq/jan#9853).
   - MLX models imported from a folder are offered tools, like downloaded ones (fix by igorod0 in janhq/jan#9854).
