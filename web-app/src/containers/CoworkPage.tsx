@@ -1196,6 +1196,13 @@ export function CoworkPage() {
         toast(t('common:cmdNothingToCompact'))
         return false
       }
+      // A run started while the summary was written (Keep going, say) owns a
+      // newer history: the summary would overwrite it.
+      const latest = useCoworkSessions
+        .getState()
+        .sessions.find((s) => s.id === sid)
+      if (latest?.messages !== msgs || useCoworkRun.getState().runId[sid])
+        return false
       useCoworkSessions.getState().setMessages(sid, result.messages)
       toast.success(
         t('common:cmdCompacted', {
