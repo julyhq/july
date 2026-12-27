@@ -924,6 +924,7 @@ Section Install
     CreateDirectory "$INSTDIR\resources\bin"
     SetOutPath $INSTDIR
     File /a "/oname=LICENSE" "jan_workspace\src-tauri\resources\LICENSE"
+    File /a "/oname=NOTICE" "jan_workspace\src-tauri\resources\NOTICE"
     SetOutPath "$INSTDIR\resources\bin"
     ; The engine. This block is a hand-maintained snapshot of
     ; tauri.windows.conf.json's `bundle.resources`, which the NSIS bundler does
@@ -1063,8 +1064,9 @@ Section Uninstall
   ; Copy main executable
   Delete "$INSTDIR\${MAINBINARYNAME}.exe"
 
-  ; Delete LICENSE file
+  ; Delete LICENSE and NOTICE file
     Delete "$INSTDIR\LICENSE"
+    Delete "$INSTDIR\NOTICE"
 
   ; Delete external binaries
     Delete "$INSTDIR\bun.exe"
