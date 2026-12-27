@@ -26,6 +26,8 @@ import {
   START_GRACE_MS,
   crashCounter,
   loadWithCrashLoopGuard,
+  markCleanExit,
+  onAppExit,
   startHeartbeat,
 } from '../watchdog'
 import { manifest } from './fixtures'
@@ -370,14 +372,15 @@ describe('a crash of an entry already being stopped', () => {
 })
 
 describe('loadWithCrashLoopGuard', () => {
-  function guard(settings = memoryAppSettings()) {
+  function guard(settings = memoryAppSettings(), hasExtensions = true) {
     const setSafeMode = vi.fn(async () => {})
     const onSafeMode = vi.fn()
     const onSafeModeFailed = vi.fn()
-    let shutdown: (() => void) | undefined
+    let shutdown: (() => Promise<void>) | undefined
     const run = (load: () => Promise<void>) =>
       loadWithCrashLoopGuard({
         settings,
+        hasExtensions: async () => hasExtensions,
         setSafeMode,
         onSafeMode,
         onSafeModeFailed,
@@ -457,6 +460,44 @@ describe('loadWithCrashLoopGuard', () => {
       vi.clearAllTimers()
     }
     expect(setSafeMode).not.toHaveBeenCalled()
+  })
+
+  it('has saved the reset once an exit was marked clean', async () => {
+    vi.useFakeTimers()
+    const settings = memoryAppSettings()
+    await loadWithCrashLoopGuard({
+      settings,
+      hasExtensions: async () => true,
+      setSafeMode: async () => {},
+      onSafeMode: () => {},
+      onSafeModeFailed: () => {},
+      onCleanShutdown: onAppExit,
+      load: async () => {},
+    })
+    expect(counter(settings)).toBe('1')
+    // A slow write: the exit must not go ahead before it is done.
+    const set = settings.set
+    settings.set = async (key, value) => {
+      await new Promise((r) => setTimeout(r, 100))
+      await set(key, value)
+    }
+    const marked = markCleanExit()
+    await vi.advanceTimersByTimeAsync(100)
+    await marked
+    expect(counter(settings)).toBe('0')
+  })
+
+  it('counts nothing and clears an old count when no extension would load', async () => {
+    vi.useFakeTimers()
+    const settings = memoryAppSettings()
+    settings.data.set(FAILED_STARTS_KEY, String(MAX_FAILED_STARTS))
+    const { setSafeMode, onSafeMode, run } = guard(settings, false)
+    for (let i = 0; i <= MAX_FAILED_STARTS; i++) {
+      await run(async () => {})
+      expect(counter(settings)).toBe('0')
+    }
+    expect(setSafeMode).not.toHaveBeenCalled()
+    expect(onSafeMode).not.toHaveBeenCalled()
   })
 
   it('does not count a start whose loading failed cleanly once it ran on', async () => {

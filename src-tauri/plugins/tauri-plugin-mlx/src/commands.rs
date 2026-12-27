@@ -32,6 +32,15 @@ pub struct MlxConfig {
     pub ctx_size: i32,
 }
 
+/// Whether something accepts connections on the server's port.
+async fn accepts_connections(port: u16) -> bool {
+    let connect = tokio::net::TcpStream::connect(("127.0.0.1", port));
+    matches!(
+        tokio::time::timeout(Duration::from_secs(1), connect).await,
+        Ok(Ok(_))
+    )
+}
+
 /// Core model-loading logic, decoupled from Tauri AppHandle.
 /// `binary_path` must point to the mlx-server executable.
 /// `process_map_arc` is the shared session map from MlxState.
@@ -214,11 +223,13 @@ pub async fn load_mlx_model_impl(
     let start_time = Instant::now();
     log::info!("Waiting for MLX model session to be ready...");
 
+    // mlx-server prints its ready line just before it opens the port, so the
+    // line alone is not enough: a request sent right away can be refused.
+    let mut announced = false;
     loop {
         tokio::select! {
-            Some(true) = ready_rx.recv() => {
-                log::info!("MLX model is ready to accept requests!");
-                break;
+            Some(true) = ready_rx.recv(), if !announced => {
+                announced = true;
             }
             _ = tokio::time::sleep(Duration::from_millis(50)) => {
                 if let Some(status) = child.try_wait()? {
@@ -253,9 +264,18 @@ pub async fn load_mlx_model_impl(
                     )
                     .into());
                 }
+
+                if announced && accepts_connections(port).await {
+                    log::info!("MLX model is ready to accept requests!");
+                    break;
+                }
             }
         }
     }
+
+    // Nobody reads the channel any more. Closing it lets the output tasks go
+    // on instead of waiting to report another ready line.
+    drop(ready_rx);
 
     let pid = child.id().map(|id| id as i32).unwrap_or(-1);
 
@@ -424,6 +444,9 @@ mod tests {
         .unwrap();
         std::fs::set_permissions(&server, std::fs::Permissions::from_mode(0o755)).unwrap();
 
+        // Stands in for the port the fake server never opens.
+        let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
         let sessions = Arc::new(Mutex::new(HashMap::new()));
         let mut envs = HashMap::new();
         envs.insert(jan_utils::MLX_OWNER_ENV.to_string(), "0".to_string());
@@ -432,7 +455,7 @@ mod tests {
             &server,
             "m".to_string(),
             dir.display().to_string(),
-            1,
+            port,
             MlxConfig { ctx_size: 0 },
             envs,
             false,
@@ -450,6 +473,61 @@ mod tests {
                 .any(|l| l == format!("{}=0", jan_utils::MLX_OWNER_ENV)),
             "{dumped}"
         );
+
+        if let Some(mut s) = sessions.lock().await.remove(&session.pid) {
+            let _ = s.child.kill().await;
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// mlx-server says it is listening before it opens its port. The load must
+    /// not finish in between, or the first request is refused.
+    #[tokio::test]
+    async fn it_waits_for_the_port_after_the_ready_line() {
+        let dir = std::env::temp_dir().join(format!(
+            "july-mlx-port-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let server = dir.join("mlx-server");
+        std::fs::write(
+            &server,
+            "#!/bin/sh\necho 'http server listening'\necho 'server is listening'\nexec sleep 30\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&server, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        // Reserve a port, then free it so nothing answers there yet.
+        let port = {
+            let l = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+            l.local_addr().unwrap().port()
+        };
+        let sessions = Arc::new(Mutex::new(HashMap::new()));
+        let load = load_mlx_model_impl(
+            sessions.clone(),
+            &server,
+            "m".to_string(),
+            dir.display().to_string(),
+            port,
+            MlxConfig { ctx_size: 0 },
+            HashMap::new(),
+            false,
+            20,
+        );
+        tokio::pin!(load);
+
+        tokio::select! {
+            _ = &mut load => panic!("the load finished while the port was closed"),
+            _ = tokio::time::sleep(Duration::from_secs(1)) => {}
+        }
+        let _listener = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+        let session = load
+            .await
+            .expect("the load should finish once the port opens");
 
         if let Some(mut s) = sessions.lock().await.remove(&session.pid) {
             let _ = s.child.kill().await;

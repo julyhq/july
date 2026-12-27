@@ -148,6 +148,7 @@ import {
   continueChatAsTask,
   __resetCoworkSyncForTests,
 } from '../coworkSync'
+import { onAppExit } from '@/lib/extensions/watchdog'
 import {
   CODE_SESSIONS_KEY,
   COWORK_DELETED_IDS_KEY,
@@ -819,6 +820,19 @@ describe('coworkSync', () => {
           backend.log.lastIndexOf('write_thread_extra')
         )
         expect(backend.log).not.toContain('cancel_exit_save')
+      })
+
+      it('holds the exit until it is recorded as clean', async () => {
+        await startCoworkSync()
+        let recorded!: () => void
+        onAppExit(() => new Promise<void>((r) => (recorded = r)))
+        const quitting = closeWindow.onExitRequested!()
+        await vi.waitFor(() => expect(recorded).toBeTypeOf('function'))
+        expect(backend.log).not.toContain('exit_after_save')
+        recorded()
+        await quitting
+        onAppExit(async () => {})
+        expect(backend.log).toContain('exit_after_save')
       })
 
       it('cancels the exit when a write fails, and offers quit-without-saving after repeated failures', async () => {

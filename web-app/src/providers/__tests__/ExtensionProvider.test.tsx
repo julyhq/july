@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
     reload: vi.fn().mockResolvedValue(undefined),
   },
   installSupported: true,
+  extensionEnabled: true,
   settings: new Map<string, string>(),
   setSafeMode: vi.fn().mockResolvedValue(undefined),
   toastWarning: vi.fn(),
@@ -41,7 +42,10 @@ vi.mock('@/hooks/useServiceHub', () => ({
     extensions: () => ({
       isSupported: () => h.installSupported,
       setSafeMode: h.setSafeMode,
-      list: async () => ({ extensions: [{ id: 'acme.one' }] }),
+      list: async () => ({
+        safeMode: false,
+        extensions: [{ id: 'acme.one', enabled: h.extensionEnabled }],
+      }),
     }),
     events: () => ({ listen: h.listen }),
   }),
@@ -70,6 +74,7 @@ vi.mock('@tauri-apps/api/event', () => ({ emit: h.emit }))
 
 import { ExtensionProvider } from '../ExtensionProvider'
 import { getHostBuiltins } from '@/lib/extensions/builtins'
+import { markCleanExit } from '@/lib/extensions/watchdog'
 
 const renderProvider = () =>
   render(
@@ -85,6 +90,7 @@ describe('ExtensionProvider', () => {
     h.windowLabel = 'main'
     h.calls = []
     h.installSupported = true
+    h.extensionEnabled = true
     h.settings.clear()
     h.setSafeMode.mockResolvedValue(undefined)
     h.host.activateBuiltins.mockImplementation(async () => void h.calls.push('host'))
@@ -203,6 +209,26 @@ describe('ExtensionProvider', () => {
     await waitFor(() =>
       expect(h.settings.get('extension-host:failedStarts')).toBe('0')
     )
+  })
+
+  it('has the clean exit saved before the app may go', async () => {
+    renderProvider()
+    await screen.findByTestId('child')
+    await waitFor(() => expect(h.host.loadInstalled).toHaveBeenCalled())
+    expect(h.settings.get('extension-host:failedStarts')).toBe('1')
+    await markCleanExit()
+    expect(h.settings.get('extension-host:failedStarts')).toBe('0')
+  })
+
+  it('does not count starts, or turn on safe mode, without an enabled extension', async () => {
+    h.extensionEnabled = false
+    h.settings.set('extension-host:failedStarts', '2')
+    renderProvider()
+    await screen.findByTestId('child')
+    await waitFor(() => expect(h.host.loadInstalled).toHaveBeenCalled())
+    expect(h.settings.get('extension-host:failedStarts')).toBe('0')
+    expect(h.setSafeMode).not.toHaveBeenCalled()
+    expect(h.toastWarning).not.toHaveBeenCalled()
   })
 
   it('keeps a start counted as failed while installed extensions are loading', async () => {

@@ -75,6 +75,21 @@ export const MAX_FAILED_STARTS = 2
  */
 export const START_GRACE_MS = 60_000
 
+let resetOnExit: (() => Promise<void>) | undefined
+
+/** Registers `reset` to run when the app is about to exit. */
+export function onAppExit(reset: () => Promise<void>): void {
+  resetOnExit = reset
+}
+
+/**
+ * Records that the app is exiting on purpose. The exit must wait for this:
+ * a write started as the page goes away does not reach the settings file.
+ */
+export async function markCleanExit(): Promise<void> {
+  await resetOnExit?.()
+}
+
 /**
  * Loads the installed extensions with a crash-loop guard. Each start raises
  * a persistent counter first; it goes back to 0 only once the app ran for
@@ -83,6 +98,9 @@ export const START_GRACE_MS = 60_000
  * restart) - never just because loading finished. So a start counts as
  * failed exactly when the window died or was killed early. A worker cannot
  * fake a clean shutdown: it has no way to close the window.
+ *
+ * With no installed extension to load there is nothing to guard against, so
+ * the start is not counted and any earlier count is cleared.
  *
  * After MAX_FAILED_STARTS failed starts in a row, safe mode is turned on
  * before anything loads and `onSafeMode` tells the user. If turning it on
@@ -97,14 +115,26 @@ export const START_GRACE_MS = 60_000
  */
 export async function loadWithCrashLoopGuard(options: {
   settings: AppSettingsBackend
+  /** Whether any installed extension would load. */
+  hasExtensions(): Promise<boolean>
   setSafeMode(on: boolean): Promise<void>
   onSafeMode(): void
   onSafeModeFailed(error: unknown): void
   /** Registers `reset` to run when the window closes cleanly. */
-  onCleanShutdown(reset: () => void): void
+  onCleanShutdown(reset: () => Promise<void>): void
   load(): Promise<void>
 }): Promise<void> {
   const { settings } = options
+  // An unreadable registry says nothing, so that start is guarded.
+  if (!(await options.hasExtensions().catch(() => true))) {
+    try {
+      if (((await settings.get(FAILED_STARTS_KEY)) ?? '0') !== '0')
+        await settings.set(FAILED_STARTS_KEY, '0')
+    } catch (error) {
+      console.warn('Could not clear the failed start count:', error)
+    }
+    return options.load()
+  }
   let failedStarts: number
   try {
     const failed = Number.parseInt((await settings.get(FAILED_STARTS_KEY)) ?? '', 10)
@@ -115,10 +145,10 @@ export async function loadWithCrashLoopGuard(options: {
     return options.load()
   }
   let good = false
-  const reset = () => {
+  const reset = async () => {
     if (good) return
     good = true
-    void settings.set(FAILED_STARTS_KEY, '0').catch(() => undefined)
+    await settings.set(FAILED_STARTS_KEY, '0').catch(() => undefined)
   }
   options.onCleanShutdown(reset)
   if (failedStarts >= MAX_FAILED_STARTS) {

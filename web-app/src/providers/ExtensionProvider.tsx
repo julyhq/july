@@ -1,7 +1,7 @@
 import { getHostBuiltins } from '@/lib/extensions/builtins'
 import { getExtensionHost } from '@/lib/extensions/host'
 import { applySafeMode } from '@/lib/extensions/installed-loader'
-import { loadWithCrashLoopGuard } from '@/lib/extensions/watchdog'
+import { loadWithCrashLoopGuard, onAppExit } from '@/lib/extensions/watchdog'
 import { bridgeModelValidationStarted } from '@/lib/modelValidationBridge'
 import { getServiceHub } from '@/hooks/useServiceHub'
 import { isPlatformAndroid, isPlatformIOS } from '@/lib/platform'
@@ -72,16 +72,25 @@ export function ExtensionProvider({ children }: PropsWithChildren) {
       if (service.isSupported())
         void loadWithCrashLoopGuard({
           settings: appSettings,
+          hasExtensions: async () => {
+            const { safeMode, extensions } = await service.list()
+            return !safeMode && extensions.some((e) => e.enabled)
+          },
           setSafeMode: (on) => applySafeMode(getExtensionHost(), service, on),
           onSafeMode: () => toast.warning(i18n.t('extensions:crashed.safeMode')),
           onSafeModeFailed: (e) => {
             console.error('Turning on safe mode failed:', e)
             toast.error(i18n.t('extensions:crashed.safeModeFailed'))
           },
-          // pagehide runs on a quit, a reload or an updater restart, not
-          // when the renderer crashes or the process is killed.
-          onCleanShutdown: (reset) =>
-            window.addEventListener('pagehide', reset, { once: true }),
+          // Neither runs when the renderer crashes or the process is killed.
+          // An exit waits for its reset; pagehide covers a reload, where the
+          // app stays up to finish the write.
+          onCleanShutdown: (reset) => {
+            onAppExit(reset)
+            window.addEventListener('pagehide', () => void reset(), {
+              once: true,
+            })
+          },
           load: () => getExtensionHost().loadInstalled(),
         }).catch(installedFailed)
     } catch (e) {

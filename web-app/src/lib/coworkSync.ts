@@ -10,6 +10,7 @@ import {
   resumeCoworkAfterPreventedClose,
   __resetCoworkRunCloseForTests,
 } from '@/hooks/useCoworkRun'
+import { markCleanExit } from '@/lib/extensions/watchdog'
 import { useCoworkSessions, type CoworkSession } from '@/hooks/useCoworkSessions'
 import { isCoworkThread } from '@/lib/threadMode'
 import { convertThreadMessagesToUIMessages } from '@/lib/messages'
@@ -675,6 +676,7 @@ async function saveBeforeExit(): Promise<boolean> {
         const writes = await flushAllWrites()
         const failed = [...runs, ...writes].find((r) => r.status === 'rejected')
         if (failed?.status === 'rejected') throw failed.reason
+        await markCleanExit()
       })()
     )
     closeFailures = 0
