@@ -73,6 +73,6 @@
       "icons-macos/icon.icns",
       "icons-windows/icon.ico"
     ],
-    "resources": ["resources/LICENSE"]
+    "resources": ["resources/LICENSE", "resources/NOTICE"]
   }
 }
