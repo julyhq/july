@@ -74,6 +74,51 @@ describe('extractFilesFromPrompt', () => {
     expect(result.files[0].injectionMode).toBe('inline')
   })
 
+  it('preserves quoted attachment markers in plain text', () => {
+    const prompt = 'Before [ATTACHED_FILES] example [/ATTACHED_FILES] after'
+    expect(extractFilesFromPrompt(prompt)).toEqual({ cleanPrompt: prompt, files: [] })
+  })
+
+  it('keeps a complete example followed by more text', () => {
+    const example = injectFilesIntoPrompt('Example', [{ id: 'a', name: 'a.txt' }])
+    const prompt = example + '\nWhat does this mean?'
+    expect(extractFilesFromPrompt(prompt)).toEqual({ cleanPrompt: prompt, files: [] })
+  })
+
+  it('does not extend a quoted block to a later closing marker', () => {
+    const example = injectFilesIntoPrompt('Example', [{ id: 'a', name: 'a.txt' }])
+    const prompt = example + '\nAnother line\n[/ATTACHED_FILES]'
+    expect(extractFilesFromPrompt(prompt)).toEqual({ cleanPrompt: prompt, files: [] })
+  })
+
+  it('leaves a trailing block without valid files untouched', () => {
+    const prompt = 'Explain\n\n[ATTACHED_FILES]\n- name: notes.pdf\n[/ATTACHED_FILES]'
+    expect(extractFilesFromPrompt(prompt)).toEqual({ cleanPrompt: prompt, files: [] })
+  })
+
+  it('extracts only the final block after literal markers or an example', () => {
+    const files = [{ id: 'a', name: 'notes.pdf' }]
+    for (const text of [
+      'Explain [ATTACHED_FILES] here',
+      'Explain [/ATTACHED_FILES] here',
+      injectFilesIntoPrompt('Example', [{ id: 'b', name: 'example.txt' }]),
+    ]) {
+      expect(extractFilesFromPrompt(injectFilesIntoPrompt(text, files))).toEqual({
+        cleanPrompt: text,
+        files,
+      })
+    }
+  })
+
+  it('preserves markers in file names with CRLF line endings', () => {
+    const files = [{ id: 'a', name: 'notes [ATTACHED_FILES].txt' }]
+    const prompt = injectFilesIntoPrompt('hello', files).replace(/\n/g, '\r\n')
+    expect(extractFilesFromPrompt(prompt + '\r\n')).toEqual({
+      cleanPrompt: 'hello',
+      files,
+    })
+  })
+
   it('handles missing end tag', () => {
     const prompt = 'hello\n\n[ATTACHED_FILES]\n- file_id: f1, name: test'
     const result = extractFilesFromPrompt(prompt)

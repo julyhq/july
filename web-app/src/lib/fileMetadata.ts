@@ -51,27 +51,26 @@ export function extractFilesFromPrompt(prompt: string): {
   files: FileMetadata[]
   cleanPrompt: string
 } {
-  if (!prompt.includes(FILE_METADATA_START)) {
+  const text = prompt.trimEnd()
+  if (!text.endsWith(`\n${FILE_METADATA_END}`)) {
     return { files: [], cleanPrompt: prompt }
   }
 
-  const startIndex = prompt.indexOf(FILE_METADATA_START)
-  const endIndex = prompt.indexOf(FILE_METADATA_END)
+  // Only consume the final block. Earlier markers can be part of the message.
+  const lines = text.split('\n')
+  lines.pop()
 
-  if (startIndex === -1 || endIndex === -1 || endIndex <= startIndex) {
-    return { files: [], cleanPrompt: prompt }
+  let start = lines.length - 1
+  for (; start >= 0; start--) {
+    const line = lines[start].trimEnd()
+    if (line === FILE_METADATA_START) break
+    if (line === FILE_METADATA_END) return { files: [], cleanPrompt: prompt }
   }
-
-  // Extract the file metadata block
-  const fileBlock = prompt.substring(
-    startIndex + FILE_METADATA_START.length,
-    endIndex
-  )
+  if (start < 0) return { files: [], cleanPrompt: prompt }
 
   // Parse file metadata (flexible key:value parser)
   const files: FileMetadata[] = []
-  const lines = fileBlock.trim().split('\n')
-  for (const line of lines) {
+  for (const line of lines.slice(start + 1)) {
     const trimmed = line.replace(/^\s*-\s*/, '').trim()
     // A comma in a filename (or fallback file_id) is data, not a field
     // boundary. Only split where a key:value field follows it.
@@ -105,10 +104,7 @@ export function extractFilesFromPrompt(prompt: string): {
     files.push(fileObj);
   }
 
-  // Extract clean prompt (everything before [ATTACHED_FILES])
-  const cleanPrompt = prompt
-    .substring(0, startIndex)
-    .trim()
+  if (!files.length) return { files: [], cleanPrompt: prompt }
 
-  return { files, cleanPrompt }
+  return { files, cleanPrompt: lines.slice(0, start).join('\n').trim() }
 }
