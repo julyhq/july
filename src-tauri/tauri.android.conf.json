@@ -15,7 +15,8 @@
   "bundle": {
     "active": true,
     "resources": [
-      "resources/LICENSE"
+      "resources/LICENSE", 
+      "resources/NOTICE"
     ],
     "externalBin": [],
     "android": {
