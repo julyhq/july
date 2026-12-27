@@ -168,6 +168,7 @@ modules:
       - install -Dm755 src-tauri/resources/bin/bun /app/bin/bun
       - install -Dm755 src-tauri/resources/bin/uv /app/bin/uv
       - install -Dm644 src-tauri/resources/LICENSE /app/lib/July/resources/LICENSE
+      - install -Dm644 src-tauri/resources/NOTICE /app/lib/July/resources/NOTICE
       # Worker, ggml modules and CUDA runtime must share one directory (ggml
       # scans the worker's dir; everything resolves via $ORIGIN). cp -P keeps
       # the soname symlink chains as links.
