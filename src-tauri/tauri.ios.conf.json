@@ -18,7 +18,7 @@
       "developmentTeam": "<DEVELOPMENT_TEAM_ID>"
     },
     "resources": [
-      "resources/LICENSE"
+      "resources/LICENSE", "resources/NOTICE"
     ],
     "externalBin": []
   }
