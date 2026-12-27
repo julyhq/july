@@ -48,6 +48,7 @@ for (const dir of [
 }
 
 touch(path('src-tauri/resources/LICENSE'))
+touch(path('src-tauri/resources/NOTICE'))
 touch(path('web-app/dist/index.html'))
 
 // The executable suffix, and the ggml runtime that ships beside the engine
