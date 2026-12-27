@@ -25,6 +25,7 @@
     ],
     "resources": [
       "resources/LICENSE",
+      "resources/NOTICE", 
       "resources/bin/jan-llama-worker",
       "resources/bin/lib*.so*"
     ],
