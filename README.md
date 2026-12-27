@@ -16,7 +16,14 @@ Get the latest build from the [releases page](https://github.com/julyhq/july/rel
 - **Windows** (x64): `.exe` installer
 - **Linux** (x64): `.AppImage` or `.deb`
 
-The macOS and Windows builds so far are **not code-signed**. macOS refuses to open July until you allow it in System Settings > Privacy & Security, and Windows SmartScreen warns before installing. Check your download against the `SHA256SUMS` file on the release.
+The macOS and Windows builds so far are **not code-signed**. Check your download against the `SHA256SUMS` file on the release before you open it.
+
+- **Windows**: SmartScreen warns before installing.
+- **macOS**: macOS refuses to open July. If System Settings > Privacy & Security offers to open it anyway, use that. If macOS says July is damaged instead, there is no such button. Once the checksum matches, move July to Applications and remove the download mark, which turns off macOS's check for this one app:
+
+  ```bash
+  xattr -dr com.apple.quarantine /Applications/July.app
+  ```
 
 ## What it does
 

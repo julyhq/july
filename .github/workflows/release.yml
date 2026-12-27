@@ -133,8 +133,10 @@ jobs:
           set -euo pipefail
           {
             echo "> **Unsigned build.** The macOS and Windows builds are not signed yet."
-            echo "> macOS will refuse to open July until you allow it in System Settings > Privacy & Security,"
-            echo "> and Windows SmartScreen will warn before installing. Check downloads against \`SHA256SUMS\`."
+            echo "> Check downloads against \`SHA256SUMS\` before opening them. Windows SmartScreen will warn before installing."
+            echo "> macOS will refuse to open July. If System Settings > Privacy & Security offers to open it anyway, use that."
+            echo "> If macOS says July is damaged instead, move it to Applications and run"
+            echo "> \`xattr -dr com.apple.quarantine /Applications/July.app\`, which turns off macOS's check for this one app."
             echo
             awk -v v="$VERSION" '
               $0 ~ "^## " v "([^0-9.]|$)" { on = 1; next }

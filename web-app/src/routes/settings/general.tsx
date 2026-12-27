@@ -424,7 +424,7 @@ function General() {
             </Card>
 
             {/* Advanced - Desktop only */}
-            <Card title="Advanced">
+            <Card title={t('settings:general.advanced')}>
               {IS_TAURI && (
                 <CardItem
                   title={t('settings:general.janCli')}

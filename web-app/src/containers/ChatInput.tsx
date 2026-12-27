@@ -1044,7 +1044,7 @@ const ChatInput = memo(function ChatInput({
   const attachDroppedDocuments = async (files: File[]) => {
     try {
       if (!attachmentsEnabled) {
-        toast.info('Attachments are disabled in Settings')
+        toast.info(t('common:toast.attachmentsDisabledInfo.description'))
         return
       }
       // Checked before reading, so an oversized file is never copied.
@@ -1066,7 +1066,7 @@ const ChatInput = memo(function ChatInput({
   const handleAttachDocsIngest = async () => {
     try {
       if (!attachmentsEnabled) {
-        toast.info('Attachments are disabled in Settings')
+        toast.info(t('common:toast.attachmentsDisabledInfo.description'))
         return
       }
       const selection = await serviceHub.dialog().open({
@@ -2465,7 +2465,7 @@ const ChatInput = memo(function ChatInput({
                                 onClick={() => void openImagePicker()}
                               >
                                 <IconPhoto size={18} />
-                                <span>Add Images</span>
+                                <span>{t('common:composer.addImages')}</span>
                               </DropdownMenuItem>
                             )}
                             {audioSupported && (
@@ -2474,7 +2474,7 @@ const ChatInput = memo(function ChatInput({
                                 onClick={() => void openAudioPicker()}
                               >
                                 <IconMusic size={18} />
-                                <span>Add Audio</span>
+                                <span>{t('common:composer.addAudio')}</span>
                               </DropdownMenuItem>
                             )}
                             {videoSupported && (
@@ -2483,7 +2483,7 @@ const ChatInput = memo(function ChatInput({
                                 onClick={() => void openVideoPicker()}
                               >
                                 <IconVideo size={18} />
-                                <span>Add Video</span>
+                                <span>{t('common:composer.addVideo')}</span>
                               </DropdownMenuItem>
                             )}
                             {/* RAG document attachments - desktop-only via dialog; shown when feature enabled */}
@@ -2498,8 +2498,8 @@ const ChatInput = memo(function ChatInput({
                               )}
                               <span>
                                 {ingestingDocs
-                                  ? 'Indexing documents...'
-                                  : 'Add documents or files'}
+                                  ? t('common:composer.indexingDocuments')
+                                  : t('common:composer.addDocuments')}
                               </span>
                             </DropdownMenuItem>
                           </>

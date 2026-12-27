@@ -829,6 +829,11 @@
   },
   "composer": {
     "addControls": "Add attachments and controls",
+    "addImages": "Add Images",
+    "addAudio": "Add Audio",
+    "addVideo": "Add Video",
+    "addDocuments": "Add documents or files",
+    "indexingDocuments": "Indexing documents...",
     "assistant": "Assistant",
     "allTools": "All Tools",
     "samplingParameters": "Sampling parameters",

@@ -77,6 +77,38 @@ fn the_previous_main_binary_name_is_read_before_the_old_uninstaller_runs() {
     );
 }
 
+/// The template hard-codes the publisher, so `bundle.publisher` alone doesn't
+/// reach the setup exe: 0.0.1 and 0.0.2 showed Jan's publisher in Windows.
+#[test]
+fn the_installer_names_the_configured_publisher() {
+    let conf: serde_json::Value = serde_json::from_str(&repo_file("tauri.conf.json"))
+        .expect("tauri.conf.json is not valid JSON");
+    let publisher = conf["bundle"]["publisher"]
+        .as_str()
+        .expect("bundle.publisher must be set");
+    let template = repo_file("tauri.bundle.windows.nsis.template");
+    assert!(
+        template.contains(&format!("!define MANUFACTURER \"{publisher}\"")),
+        "tauri.bundle.windows.nsis.template must define MANUFACTURER as {publisher:?}"
+    );
+}
+
+/// The install location is stored under the publisher's name, so it has to be
+/// carried over before anything in `.onInit` looks it up.
+#[test]
+fn the_old_install_location_is_adopted_before_it_is_read() {
+    let template = repo_file("tauri.bundle.windows.nsis.template");
+    let on_init = nsis_block(&template, "Function .onInit", "FunctionEnd");
+    let context_at = on_init.find("!insertmacro SetContext").expect("SetContext");
+    let adopt_at = on_init
+        .find("Call AdoptLegacyInstallLocation")
+        .expect("`.onInit` must call AdoptLegacyInstallLocation");
+    let restore_at = on_init
+        .find("Call RestorePreviousInstallLocation")
+        .expect("`.onInit` must call RestorePreviousInstallLocation");
+    assert!(context_at < adopt_at && adopt_at < restore_at);
+}
+
 fn repo_file(rel: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(rel);
     std::fs::read_to_string(&path)

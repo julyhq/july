@@ -28,7 +28,9 @@ ${StrLoc}
 
 !define WEBVIEW2APPGUID "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 
-!define MANUFACTURER "Menlo Research Pte. Ltd."
+!define MANUFACTURER "July contributors"
+; July up to 0.0.2 kept its install location under this name.
+!define LEGACYMANUKEY "Software\Menlo Research Pte. Ltd."
 !define PRODUCTNAME "jan_productname"
 !define VERSION "jan_version"
 !define VERSIONWITHBUILD "jan_build"
@@ -55,6 +57,7 @@ ${StrLoc}
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCTNAME}"
 !define MANUKEY "Software\${MANUFACTURER}"
 !define MANUPRODUCTKEY "${MANUKEY}\${PRODUCTNAME}"
+!define LEGACYMANUPRODUCTKEY "${LEGACYMANUKEY}\${PRODUCTNAME}"
 !define UNINSTALLERSIGNCOMMAND "$\"powershell$\" $\"-ExecutionPolicy$\" $\"Bypass$\" $\"-File$\" $\"./sign.ps1$\" $\"%1$\""
 !define ESTIMATEDSIZE "793795"
 !define STARTMENUFOLDER ""
@@ -693,6 +696,8 @@ Function .onInit
 
   !insertmacro SetContext
 
+  Call AdoptLegacyInstallLocation
+
   ${If} $INSTDIR == "${PLACEHOLDER_INSTALL_DIR}"
     ; Set default install location
     !if "${INSTALLMODE}" == "perMachine"
@@ -957,6 +962,9 @@ Section Install
 
   ; Save $INSTDIR in registry for future installations
   WriteRegStr SHCTX "${MANUPRODUCTKEY}" "" $INSTDIR
+  ; Only July's own subkey: Jan keeps its key under the same parent.
+  DeleteRegKey SHCTX "${LEGACYMANUPRODUCTKEY}"
+  DeleteRegKey /ifempty SHCTX "${LEGACYMANUKEY}"
 
   !if "${INSTALLMODE}" == "both"
     ; Save install mode to be selected by default for the next installation such as updating
@@ -1157,6 +1165,19 @@ Section Uninstall
     SetAutoClose true
   ${EndIf}
 SectionEnd
+
+; An update from 0.0.1 or 0.0.2 finds no install location under the new publisher
+; name. Without it, a custom install folder is forgotten, and PageLeaveReinstall
+; runs the old uninstaller with an empty directory.
+Function AdoptLegacyInstallLocation
+  ReadRegStr $4 SHCTX "${MANUPRODUCTKEY}" ""
+  ${If} $4 == ""
+    ReadRegStr $4 SHCTX "${LEGACYMANUPRODUCTKEY}" ""
+    ${If} $4 != ""
+      WriteRegStr SHCTX "${MANUPRODUCTKEY}" "" $4
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
 
 Function RestorePreviousInstallLocation
   ReadRegStr $4 SHCTX "${MANUPRODUCTKEY}" ""

@@ -828,6 +828,11 @@
   },
   "composer": {
     "addControls": "Anhänge und Steuerelemente hinzufügen",
+    "addImages": "Bilder hinzufügen",
+    "addAudio": "Audio hinzufügen",
+    "addVideo": "Video hinzufügen",
+    "addDocuments": "Dokumente oder Dateien hinzufügen",
+    "indexingDocuments": "Dokumente werden indexiert …",
     "assistant": "Assistent",
     "allTools": "Alle Tools",
     "samplingParameters": "Sampling-Parameter",

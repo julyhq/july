@@ -10,6 +10,8 @@ This file summarises the changes. The git history is the complete record.
 
 A pre-release, unsigned on macOS and Windows.
 
+Cowork is a preview and is not shown in release builds, this one included. The Cowork changes below apply to development and nightly builds.
+
 - llama.cpp moves from b13264 to b13368 (version 1.2.0), which adds support for Clef 2 models and the PTQ1_0 format (by MarzouqKhan in #92).
 - An attached file whose name contains a comma keeps its full name after the message is sent, edited or reloaded (by KentoYoung in #93).
 - More fixes for bugs reported on Jan that July shared:
@@ -36,6 +38,7 @@ A pre-release, unsigned on macOS and Windows.
   - Chats are ordered by their last message. Renaming, starring or moving one no longer brings it to the top or replaces its creation date (by dariuszkowalski-com in janhq/jan#9869).
   - Signing in to an MCP server lasts across restarts when the server replaces its refresh token at each renewal; July used to keep the new one only in memory (by agorumdev-coder in janhq/jan#9755, ported by chaitanya0305 in #88).
   - An MCP server's own instructions reach the model in chats, at most 2,000 characters per server, labelled as coming from that server, and only while its tools are offered (janhq/jan#9760; fix by khoap1220-hue in janhq/jan#9766, ported by chaitanya0305 in #89).
+  - Windows lists July's publisher as "July contributors" instead of Jan's publisher. An update keeps the install folder of 0.0.1 and 0.0.2.
   - The Linux sandbox hint and the "port in use" message for MCP servers say to restart July, not Jan.
 - More fixes from open pull requests on Jan (ported in #91):
   - Cowork's token budget charges each completion once rather than twice (by b84330808 in janhq/jan#9697).
@@ -58,7 +61,7 @@ A pre-release, unsigned on macOS and Windows.
   - Models are listed by name in the model picker and on the provider pages, with a button to go back to the provider's own order (by harappa in janhq/jan#9215).
   - A Cowork task can be added to a project, or removed from one, from its menu in the sidebar (by dariuszkowalski-com in janhq/jan#9855).
   - Conversations on a project's page show when they were last active (by dariuszkowalski-com in janhq/jan#9870).
-  - The German (de-DE) translation is complete for the app and guarded by tests that keep English copy from creeping back in; only the Jan import stays in English (janhq/jan#9805; fix by goetterbote2342 in #86).
+  - The German (de-DE) translation covers all of the app's translated text except the Jan import, and tests keep English copy from creeping back in. A few labels that no language translates yet stay in English (janhq/jan#9805; fix by goetterbote2342 in #86).
 
 ## 0.0.2
 
