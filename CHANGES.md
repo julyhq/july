@@ -40,7 +40,7 @@ Cowork is a preview and is not shown in release builds, this one included. The C
   - Chats are ordered by their last message. Renaming, starring or moving one no longer brings it to the top or replaces its creation date (by dariuszkowalski-com in janhq/jan#9869).
   - Signing in to an MCP server lasts across restarts when the server replaces its refresh token at each renewal; July used to keep the new one only in memory (by agorumdev-coder in janhq/jan#9755, ported by chaitanya0305 in #88).
   - An MCP server's own instructions reach the model in chats, at most 2,000 characters per server, labelled as coming from that server, and only while its tools are offered (janhq/jan#9760; fix by khoap1220-hue in janhq/jan#9766, ported by chaitanya0305 in #89).
-  - Windows lists July's publisher as "July contributors" instead of Jan's publisher. An update keeps the install folder of 0.0.1 and 0.0.2.
+  - Windows lists the publisher as "July" instead of Jan's publisher. An update keeps the install folder of 0.0.1 and 0.0.2.
   - The Linux sandbox hint and the "port in use" message for MCP servers say to restart July, not Jan.
 - More fixes from open pull requests on Jan (ported in #91):
   - Cowork's token budget charges each completion once rather than twice (by b84330808 in janhq/jan#9697).

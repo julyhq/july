@@ -28,7 +28,7 @@ ${StrLoc}
 
 !define WEBVIEW2APPGUID "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 
-!define MANUFACTURER "July contributors"
+!define MANUFACTURER "July"
 ; July up to 0.0.2 kept its install location under this name.
 !define LEGACYMANUKEY "Software\Menlo Research Pte. Ltd."
 !define PRODUCTNAME "jan_productname"
