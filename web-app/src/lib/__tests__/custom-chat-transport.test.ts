@@ -483,6 +483,54 @@ describe('coalesceMessagesForAlternation', () => {
     expect(out.map((m) => m.id)).toEqual(['u1', 'a1', 'u3'])
   })
 
+  it.each([
+    'Explain [ATTACHED_FILES] here',
+    '[ATTACHED_FILES]\n- file_id: f1\n[/ATTACHED_FILES]',
+    '[ATTACHED_FILES]\n- file_id: f1, name: a.pdf\n[/ATTACHED_FILES]\n[/ATTACHED_FILES]',
+    'Before [ATTACHED_FILES] example [/ATTACHED_FILES] after',
+    '[ATTACHED_FILES]\nnot a file\n[/ATTACHED_FILES]',
+    '[ATTACHED_FILES]\n- file_id: f1, name: a.pdf\n[/ATTACHED_FILES]\nmore',
+    '[ATTACHED_FILES]\n- file_id: f1, name: a.pdf\n[/ATTACHED_FILES]\n\nFile: example',
+  ])('drops literal attachment text from an unanswered turn: %s', (text) => {
+    const next = userMsg('u2', 'next')
+    expect(coalesceMessagesForAlternation([
+      userMsg('u1', text),
+      assistantMsg('a1'),
+      next,
+    ])).toEqual([next])
+  })
+
+  it('carries only the real block after a quoted marker', () => {
+    const docs = '[ATTACHED_FILES]\n- file_id: f1, name: a,b[ATTACHED_FILES].pdf\n[/ATTACHED_FILES]'
+    const out = coalesceMessagesForAlternation([
+      userMsg('u1', 'Explain [ATTACHED_FILES] here\n\n' + docs),
+      userMsg('u2', 'next'),
+    ])
+    expect(out[0].parts).toEqual([
+      { type: 'text', text: docs },
+      { type: 'text', text: 'next' },
+    ])
+  })
+
+  it('keeps inline contents intact across consecutive unanswered turns', () => {
+    const docs = '[ATTACHED_FILES]\n- file_id: f1, name: a.txt\n[/ATTACHED_FILES]'
+    const content = 'Example\n[ATTACHED_FILES]\n- file_id: f2, name: b.txt\n[/ATTACHED_FILES]'
+    const attachment = docs + '\n\nFile: a.txt\n' + content
+    const out = coalesceMessagesForAlternation([
+      {
+        ...userMsg('u1', 'Explain [ATTACHED_FILES] here\n\n' + attachment),
+        metadata: { inline_file_contents: [{ name: 'a.txt', content }] },
+      },
+      userMsg('u2', 'another failed question\n\n' + docs),
+      userMsg('u3', 'next'),
+    ])
+    expect(out[0].parts).toEqual([
+      { type: 'text', text: attachment },
+      { type: 'text', text: docs },
+      { type: 'text', text: 'next' },
+    ])
+  })
+
   it("carries a dropped turn's attachments forward, but not its question", () => {
     const image = {
       type: 'file',

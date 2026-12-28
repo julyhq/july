@@ -81,6 +81,7 @@ import {
   parseVideoDataUrl,
 } from '@/lib/video-sentinel'
 import { isPredefinedRemoteProvider } from '@/lib/providerCaps'
+import { extractFilesFromPrompt } from './fileMetadata'
 import { PING_OPEN } from '@/lib/coworkPing'
 import { paramsSettings } from '@/lib/predefinedParams'
 import { CHAT_SLOT_ID } from '@/constants/models'
@@ -407,6 +408,39 @@ function isAssistantMessageEmpty(message: UIMessage): boolean {
   })
 }
 
+function formatInlineFiles(message: UIMessage): string {
+  const metadata = message.metadata as
+    | { inline_file_contents?: Array<{ name?: string; content?: string }> }
+    | undefined
+  const files = metadata?.inline_file_contents
+  if (!Array.isArray(files)) return ''
+  return files
+    .filter((f) => f?.content)
+    .map((f) => `File: ${f.name || 'attachment'}\n${f.content}`)
+    .join('\n\n')
+}
+
+function documentBlockStart(text: string, inline: string): number {
+  // Only strip the exact suffix added by mapUserInlineAttachments for validation.
+  // The file itself may contain examples of attachment blocks.
+  const prompt =
+    inline && text.endsWith('\n\n' + inline)
+      ? text.slice(0, -inline.length - 2)
+      : text
+  const block = prompt.trimEnd()
+  if (!block.endsWith('\n[/ATTACHED_FILES]')) return -1
+  const marker = '[ATTACHED_FILES]'
+  const boundary = block.lastIndexOf('\n' + marker + '\n')
+  const start = boundary + 1
+  if (boundary < 0 && !block.startsWith(marker + '\n')) return -1
+  const candidate = block.slice(start)
+  const rows = candidate.split('\n').slice(1, -1)
+  if (!rows.length || !rows.every((row) => row.startsWith('- file_id: '))) {
+    return -1
+  }
+  return extractFilesFromPrompt(candidate).files.length === rows.length ? start : -1
+}
+
 /**
  * Parts of an unanswered user turn to keep when a newer user turn replaces it:
  * its attachments, but not its question. The UI still shows those attachments
@@ -416,12 +450,10 @@ function isAssistantMessageEmpty(message: UIMessage): boolean {
  * (plus any inlined contents) appended after the question text. Cowork pings
  * are carried too.
  */
-function carryAttachmentsForward(
-  dropped: UIMessage['parts'],
-  kept: UIMessage['parts']
-): UIMessage['parts'] {
+function carryAttachmentsForward(dropped: UIMessage): UIMessage['parts'] {
   const attachments: UIMessage['parts'] = []
-  for (const part of Array.isArray(dropped) ? dropped : []) {
+  const inline = formatInlineFiles(dropped)
+  for (const part of Array.isArray(dropped.parts) ? dropped.parts : []) {
     if (part.type === 'file') {
       attachments.push(part)
     } else if (part.type === 'text' && typeof part.text === 'string') {
@@ -435,13 +467,13 @@ function carryAttachmentsForward(
         attachments.push(part)
         continue
       }
-      const filesAt = part.text.indexOf('[ATTACHED_FILES]')
+      const filesAt = documentBlockStart(part.text, inline)
       if (filesAt !== -1) {
         attachments.push({ ...part, text: part.text.slice(filesAt) })
       }
     }
   }
-  return [...attachments, ...(Array.isArray(kept) ? kept : [])]
+  return attachments
 }
 
 /**
@@ -750,15 +782,19 @@ export function coalesceMessagesForAlternation(
   const filtered = messages.filter((m) => !isAssistantMessageEmpty(m))
   if (filtered.length <= 1) return filtered
 
-  const out: UIMessage[] = [filtered[0]]
-  for (let i = 1; i < filtered.length; i++) {
-    const prev = out[out.length - 1]
+  const out: UIMessage[] = []
+  let carried: UIMessage['parts'] = []
+  for (let i = 0; i < filtered.length; i++) {
     const cur = filtered[i]
-    if (prev.role === 'user' && cur.role === 'user') {
-      out[out.length - 1] = {
+    if (cur.role === 'user' && filtered[i + 1]?.role === 'user') {
+      // Read each turn with its own inline metadata, exactly once.
+      carried.push(...carryAttachmentsForward(cur))
+    } else if (carried.length) {
+      out.push({
         ...cur,
-        parts: carryAttachmentsForward(prev.parts, cur.parts),
-      }
+        parts: [...carried, ...(Array.isArray(cur.parts) ? cur.parts : [])],
+      })
+      carried = []
     } else {
       out.push(cur)
     }
@@ -2144,30 +2180,14 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
   mapUserInlineAttachments(messages: UIMessage[]): UIMessage[] {
     return messages.map((message) => {
       if (message.role === 'user') {
-        const metadata = message.metadata as
-          | {
-              inline_file_contents?: Array<{ name?: string; content?: string }>
-            }
-          | undefined
-        const inlineFileContents = Array.isArray(metadata?.inline_file_contents)
-          ? metadata.inline_file_contents.filter((f) => f?.content)
-          : []
-        // Tool messages have content as array of ToolResultPart
-        if (inlineFileContents.length > 0) {
-          const buildInlineText = (base: string) => {
-            if (!inlineFileContents.length) return base
-            const formatted = inlineFileContents
-              .map((f) => `File: ${f.name || 'attachment'}\n${f.content ?? ''}`)
-              .join('\n\n')
-            return base ? `${base}\n\n${formatted}` : formatted
-          }
-
+        const inline = formatInlineFiles(message)
+        if (inline) {
           if (message.parts.length > 0) {
             const parts = message.parts.map((part) => {
               if (part.type === 'text') {
                 return {
                   type: 'text' as const,
-                  text: buildInlineText(part.text ?? ''),
+                  text: part.text ? `${part.text}\n\n${inline}` : inline,
                 }
               }
               return part
