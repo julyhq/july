@@ -178,6 +178,6 @@ jobs:
       - name: Upload Artifact
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: jan-windows-${{ inputs.new_version }}
+          name: july-windows-${{ inputs.new_version }}
           path: |
             ./src-tauri/target/release/bundle/nsis/*.exe

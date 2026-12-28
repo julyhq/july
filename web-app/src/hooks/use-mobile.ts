@@ -1,19 +1,27 @@
-import * as React from "react"
+import * as React from 'react'
 
-const MOBILE_BREAKPOINT = 768
+/**
+ * The exact opposite of Tailwind's `md:`. The sidebar is hidden by an `md:`
+ * class and its header button is shown by this hook, so the two must agree at
+ * every width. `md` is 48rem, not 768px: where the default font size isn't
+ * 16px (text scaling on Linux), a pixel width leaves a range with neither.
+ */
+export const MOBILE_QUERY = 'not all and (min-width: 48rem)'
+
+function subscribe(onChange: () => void) {
+  const query = window.matchMedia(MOBILE_QUERY)
+  query.addEventListener('change', onChange)
+  // The change event alone can miss the resize a window manager does at launch.
+  window.addEventListener('resize', onChange)
+  return () => {
+    query.removeEventListener('change', onChange)
+    window.removeEventListener('resize', onChange)
+  }
+}
+
+// The query's own answer, not innerWidth, which can still be the old width.
+const isMobile = () => window.matchMedia(MOBILE_QUERY).matches
 
 export function useIsMobile() {
-  const [isMobile, setIsMobile] = React.useState<boolean | undefined>(undefined)
-
-  React.useEffect(() => {
-    const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`)
-    const onChange = () => {
-      setIsMobile(window.innerWidth < MOBILE_BREAKPOINT)
-    }
-    mql.addEventListener("change", onChange)
-    setIsMobile(window.innerWidth < MOBILE_BREAKPOINT)
-    return () => mql.removeEventListener("change", onChange)
-  }, [])
-
-  return !!isMobile
+  return React.useSyncExternalStore(subscribe, isMobile, () => false)
 }

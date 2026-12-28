@@ -137,6 +137,6 @@ jobs:
       - name: Upload Artifact
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: jan-${{ inputs.channel }}-mac-aarch64-${{ inputs.new_version }}.dmg
+          name: july-${{ inputs.channel }}-mac-aarch64-${{ inputs.new_version }}.dmg
           path: |
             ./src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg

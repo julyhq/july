@@ -16,6 +16,7 @@ Cowork is a preview and is not shown in release builds, this one included. The C
 - An attached file whose name contains a comma keeps its full name after the message is sent, edited or reloaded (by KentoYoung in #93).
 - The first message to an MLX model no longer fails with "Couldn't reach the provider" when it's sent the moment the model has loaded.
 - Quitting July within a minute of opening it, twice in a row, no longer turns on extension safe mode. Safe mode also no longer turns on when no extensions are installed.
+- In a small window, the sidebar button no longer disappears together with the sidebar when the system uses larger text (found by MarzouqKhan in #98).
 - More fixes for bugs reported on Jan that July shared:
   - MLX models see which tool call a result answers, so they use the result instead of making the same call again (fix by igorod0 in janhq/jan#9853).
   - MLX models imported from a folder are offered tools, like downloaded ones (fix by igorod0 in janhq/jan#9854).
