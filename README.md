@@ -1,6 +1,6 @@
 # July
 
-July is a local-first desktop app for running large language models on your own computer, with optional connections to cloud providers.
+July is an open-source, local-first desktop app for running large language models on your own computer with full control and privacy, and optional connections to cloud providers.
 
 July is one product: the desktop app. The `july` command and the local API server are part of the same project and share the app's code. Jan's other projects, such as jan-next, are not part of July.
 
