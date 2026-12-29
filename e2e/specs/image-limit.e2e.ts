@@ -389,10 +389,13 @@ describe('image size limit', () => {
       'title',
       'Turn on Enable Attachments to change the document size limit.'
     )
+    // The greying out and pointer-events sit on the inner `inert` element,
+    // inside the one that carries the tooltip.
+    const inertDocument = $(DOC_ROW_INPUT + '/ancestor::*[@inert]')
     expect(
-      (await disabledDocument.getCSSProperty('pointer-events')).value
+      (await inertDocument.getCSSProperty('pointer-events')).value
     ).toBe('none')
-    expect((await disabledDocument.getCSSProperty('opacity')).value).toBe(0.5)
+    expect((await inertDocument.getCSSProperty('opacity')).value).toBe(0.5)
     await expect(
       $(IMAGE_ROW_INPUT + '/ancestor::*[@aria-disabled="true"]')
     ).not.toBeExisting()
