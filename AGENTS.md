@@ -77,5 +77,5 @@ Pinned on purpose, in the root `package.json` `resolutions` (JSON has no comment
 ## Pull requests
 
 - Keep them focused and reviewable. Comments explain why, not what.
-- Squash merges only. Changes to `master` need passing checks and, after the bootstrap period, a maintainer's approval.
+- Squash merges only. Changes to `master` need passing checks and a maintainer's approval.
 - Agents never merge, release, or change repository settings on their own; a maintainer approves each of those.

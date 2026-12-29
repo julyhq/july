@@ -74,10 +74,10 @@ The rules above assume at least three maintainers. While the fork was being set 
 
 Everything else applied: pull requests for every change, no force pushes to `master`, and the policies in this repository.
 
-The bootstrap period ends when the first two milestones (the llama.cpp update and the removal of default network calls to Jan's services) are merged, a Qwen4 model loads on a build from `master`, and at least two more maintainers have joined. Then required approvals go to 1, the `release` environment's approval rule is turned on, and the end is tagged `bootstrap-end`.
+The bootstrap period ended when the first two milestones (the llama.cpp update and the removal of default network calls to Jan's services) were merged, a Qwen4 model had loaded on a build from `master`, and two more maintainers had joined. Required approvals then went to 1, the `release` environment's approval rule was turned on, and the end is tagged `bootstrap-end`.
 
 - Bootstrap started: 14 December 2026
-- Bootstrap ended: not yet
+- Bootstrap ended: 28 December 2026
 
 ## Changing this document
 
