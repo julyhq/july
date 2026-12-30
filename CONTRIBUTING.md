@@ -230,6 +230,20 @@ docs: update installation instructions
 - For bug fixes: show both the **before** (broken behavior) and **after** (fixed behavior)
 - For new features or enhancements: demonstrate the feature working as expected
 
+## Porting Changes from Jan
+
+Fixes and features from [Jan](https://github.com/janhq/jan) are welcome, including pull requests Jan hasn't merged. Jan is licensed under Apache 2.0, so you don't need the author's permission, but you must credit them.
+
+In every port:
+
+- Link the original Jan pull request and name its author in your pull request description.
+- Add a `Co-authored-by:` line for the author to your commit, and keep it in the squash commit.
+- Say what you changed for July.
+
+Don't port a change without talking to the author first if they've said they don't want it ported, or their pull request states different license terms. If they object after it's merged, a maintainer will discuss it with them.
+
+Telling the author is encouraged: after the merge, leave a short, friendly comment on their Jan pull request, and invite them to contribute to July. One comment per author is enough when you port several of their changes.
+
 ## Troubleshooting
 
 If things go sideways:
