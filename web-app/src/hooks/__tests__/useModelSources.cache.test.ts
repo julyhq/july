@@ -36,7 +36,8 @@ describe('Hub catalog cache', () => {
     ['invalid description', () => Response.json([{ ...model, description: {} }])],
     ['invalid developer', () => Response.json([{ ...model, developer: 3 }])],
     ['missing model name', () => Response.json([{}])],
-    ['mixed invalid entry', () => Response.json([model, { model_name: ' ' }])],
+    ['non-array response', () => Response.json(model)],
+    ['empty catalog', () => Response.json([])],
     ['invalid downloads', () => Response.json([{ ...model, downloads: {} }])],
     ['negative downloads', () => Response.json([{ ...model, downloads: -1 }])],
     ['invalid quant', () => Response.json([{ ...model, quants: [{ ...quant, model_id: '' }] }])],
@@ -58,12 +59,23 @@ describe('Hub catalog cache', () => {
     expect(useModelSources.getState().sources).toEqual([{ ...next, is_mlx: false }])
   })
 
-  it('does not replace cached models with an empty or filtered catalog', async () => {
-    for (const catalog of [[], [{ ...model, library_name: 'mlx' }]]) {
-      request.mockResolvedValueOnce(Response.json(catalog))
-      await refresh()
-      expect(useModelSources.getState().sources).toEqual([cached])
-    }
+  it.each([true, false])('keeps valid entries in order (cold start: %s)', async (cold) => {
+    if (cold) useModelSources.setState({ sources: [] })
+    const first = { ...model, model_name: 'org/first' }
+    const last = { ...model, model_name: 'org/last' }
+    request.mockResolvedValueOnce(Response.json([
+      null, first, { ...model, quants: [{}] }, last, { ...model, model_name: ' ' },
+    ]))
+    await refresh()
+    const sources = [first, last].map((entry) => ({ ...entry, is_mlx: false }))
+    expect(useModelSources.getState()).toMatchObject({ sources, error: null, loading: false })
+    expect(JSON.parse(localStorage.getItem(key)!).state.sources).toEqual(sources)
+  })
+
+  it('keeps cached models without an error for a platform-filtered catalog', async () => {
+    request.mockResolvedValueOnce(Response.json([{ ...model, library_name: 'mlx' }]))
+    await refresh()
+    expect(useModelSources.getState()).toMatchObject({ sources: [cached], error: null })
   })
 
   it('rejects a corrupted cache and recovers after a cold offline start', async () => {

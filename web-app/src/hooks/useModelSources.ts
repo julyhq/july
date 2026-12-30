@@ -14,30 +14,30 @@ type ModelSourcesState = {
 }
 
 // Check the fields the Hub relies on before replacing a usable snapshot.
-function isUsableCatalog(sources: unknown): sources is CatalogModel[] {
+function isUsableModel(model: CatalogModel): boolean {
   return (
-    Array.isArray(sources) &&
-    sources.every(
-      (model: CatalogModel) =>
-        typeof model?.model_name === 'string' &&
-        model.model_name.trim() !== '' &&
-        Number.isSafeInteger(model.downloads) &&
-        model.downloads >= 0 &&
-        (model.description == null || typeof model.description === 'string') &&
-        (model.developer == null || typeof model.developer === 'string') &&
-        (model.quants == null ||
-          (Array.isArray(model.quants) &&
-            model.quants.every(
-              (quant) =>
-                typeof quant?.model_id === 'string' &&
-                sanitizeModelId(quant.model_id).length > 0 &&
-                typeof quant.path === 'string' &&
-                quant.path.trim() !== '' &&
-                typeof quant.file_size === 'string' &&
-                quant.file_size.trim() !== ''
-            )))
-    )
+    typeof model?.model_name === 'string' &&
+    model.model_name.trim() !== '' &&
+    Number.isSafeInteger(model.downloads) &&
+    model.downloads >= 0 &&
+    (model.description == null || typeof model.description === 'string') &&
+    (model.developer == null || typeof model.developer === 'string') &&
+    (model.quants == null ||
+      (Array.isArray(model.quants) &&
+        model.quants.every(
+          (quant) =>
+            typeof quant?.model_id === 'string' &&
+            sanitizeModelId(quant.model_id).length > 0 &&
+            typeof quant.path === 'string' &&
+            quant.path.trim() !== '' &&
+            typeof quant.file_size === 'string' &&
+            quant.file_size.trim() !== ''
+        )))
   )
+}
+
+function isUsableCatalog(sources: unknown): sources is CatalogModel[] {
+  return Array.isArray(sources) && sources.every(isUsableModel)
 }
 
 // The Hub and model detail pages can refresh the same store concurrently.
@@ -58,9 +58,10 @@ export const useModelSources = create<ModelSourcesState>()(
         try {
           const catalog = await getServiceHub().models().fetchModelCatalog()
           if (request < latestSuccess) return
-          if (!isUsableCatalog(catalog)) throw new Error('Invalid model catalog')
+          const validModels = Array.isArray(catalog) ? catalog.filter(isUsableModel) : []
+          if (!validModels.length) throw new Error('Invalid model catalog')
 
-          const newSources = catalog
+          const newSources = validModels
             .filter((model) => IS_MACOS || model.library_name !== 'mlx')
             .map((model) => ({
               ...model,
