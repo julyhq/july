@@ -13,6 +13,9 @@ ManifestDPIAwareness PerMonitorV2
   SetCompressor /SOLID "lzma"
 !endif
 
+# additional plugins
+!addplugindir "${ADDITIONALPLUGINSPATH}"
+
 !include MUI2.nsh
 !include FileFunc.nsh
 !include x64.nsh
@@ -304,9 +307,6 @@ VIAddVersionKey "FileDescription" "${PRODUCTNAME}"
 VIAddVersionKey "LegalCopyright" "${COPYRIGHT}"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
-
-# additional plugins
-!addplugindir "${ADDITIONALPLUGINSPATH}"
 
 ; Uninstaller signing command
 !if "${UNINSTALLERSIGNCOMMAND}" != ""
