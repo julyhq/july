@@ -1852,7 +1852,7 @@ __metadata:
     "@tanstack/react-router-devtools": "npm:1.167.5"
     "@tanstack/react-virtual": "npm:3.15.2"
     "@tanstack/router-plugin": "npm:1.170.1"
-    "@tauri-apps/api": "npm:2.12.0"
+    "@tauri-apps/api": "npm:2.13.0"
     "@tauri-apps/plugin-deep-link": "npm:2.4.3"
     "@tauri-apps/plugin-http": "npm:2.5.9"
     "@tauri-apps/plugin-log": "npm:^2.6.0"
@@ -5329,45 +5329,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tauri-apps/api@npm:2.12.0":
-  version: 2.12.0
-  resolution: "@tauri-apps/api@npm:2.12.0"
-  checksum: 10c0/3bcf726e74a96b1dfc7f04bac9dc4c30808ff8fc68bc501e9b2a92ee15674b89276637b69bc42d5f61f1aaa2c98aa9b6134d7bdabbf9b320d3a6504e1216b2ef
-  languageName: node
-  linkType: hard
-
-"@tauri-apps/api@npm:2.13.0":
+"@tauri-apps/api@npm:2.13.0, @tauri-apps/api@npm:^2.0.0, @tauri-apps/api@npm:^2.11.0, @tauri-apps/api@npm:^2.12.0, @tauri-apps/api@npm:^2.8.0":
   version: 2.13.0
   resolution: "@tauri-apps/api@npm:2.13.0"
   checksum: 10c0/b2ce957e5b69a7a1731cab7f0324107a1316352a8e120d1032016e87036ef4da3f7ced0eeb4c18d28b38b2100881494c89676159beba85210d445bf354ef2ad3
-  languageName: node
-  linkType: hard
-
-"@tauri-apps/api@npm:^2.0.0":
-  version: 2.5.0
-  resolution: "@tauri-apps/api@npm:2.5.0"
-  checksum: 10c0/8eeb28049d48f5f89a5419cdf313bb159305204b193a5f27ebddbe0704ff43037c8b2e78518de831d7393e00178f0c0ac66cef1a57b99c632de71eca29f562c0
-  languageName: node
-  linkType: hard
-
-"@tauri-apps/api@npm:^2.11.0":
-  version: 2.11.1
-  resolution: "@tauri-apps/api@npm:2.11.1"
-  checksum: 10c0/78a08a64ee7eab9d34bd4ba1bdc3a2440c7e9cc5737b3f1d77bd80fa38b0cb5e9601efe04da40c947c5da2ca38dc702bec21b4ae96b18ee5f3e82980d1f0b325
-  languageName: node
-  linkType: hard
-
-"@tauri-apps/api@npm:^2.12.0":
-  version: 2.12.5
-  resolution: "@tauri-apps/api@npm:2.12.5"
-  checksum: 10c0/fa35056017c27d1812b246590f09a81b0dde097aa4062c5978f44bcce82363e9e4b7b35c18524d29d96ab63f87a77504d1ef1b851ed7ffd3241bfff27686c1c7
-  languageName: node
-  linkType: hard
-
-"@tauri-apps/api@npm:^2.8.0":
-  version: 2.8.0
-  resolution: "@tauri-apps/api@npm:2.8.0"
-  checksum: 10c0/fb111e4d7572372997b440ebe6879543fa8c4765151878e3fddfbfe809b18da29eed142ce83061d14a9ca6d896b3266dc8a4927c642d71cdc0b4277dc7e3aabf
   languageName: node
   linkType: hard
 

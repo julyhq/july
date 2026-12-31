@@ -2820,44 +2820,9 @@
     },
     {
         "type": "file",
-        "url": "https://registry.npmjs.org/@tauri-apps/api/-/api-2.11.1.tgz",
-        "sha512": "33614fb98343da6fb087985f5bd66949dc4c3dd109a2f3c15b0a07266c14a72b1360d1da3a4545378d7d9bf2b42c88236ffeca536bc182c51ea495ae8100af00",
-        "dest-filename": "api-QHRhdXJpLWFwcHMvYXBpQG5wbToyLjExLjE=-78a08a64ee.tgz",
-        "dest": "flatpak-node/yarn-berry/cache/locator"
-    },
-    {
-        "type": "file",
-        "url": "https://registry.npmjs.org/@tauri-apps/api/-/api-2.12.0.tgz",
-        "sha512": "7d44b1157f1500161ef56f4ae5139d11a29590d50545c3124687e3aeebdac73b5703e2345e74077181c5f26fdaea2131454c6c51fd07b055a13c1b87f4883327",
-        "dest-filename": "api-QHRhdXJpLWFwcHMvYXBpQG5wbToyLjEyLjA=-3bcf726e74.tgz",
-        "dest": "flatpak-node/yarn-berry/cache/locator"
-    },
-    {
-        "type": "file",
-        "url": "https://registry.npmjs.org/@tauri-apps/api/-/api-2.12.5.tgz",
-        "sha512": "1bd40832de5fcc40fe692e108552b7c351d62caa4b2301ff327a42afdcf5ba01841e74b63919aaacb91cd2e00b3a344ae2a5c9cbee188b0f0b0e5fca89c0b51e",
-        "dest-filename": "api-QHRhdXJpLWFwcHMvYXBpQG5wbToyLjEyLjU=-fa35056017.tgz",
-        "dest": "flatpak-node/yarn-berry/cache/locator"
-    },
-    {
-        "type": "file",
         "url": "https://registry.npmjs.org/@tauri-apps/api/-/api-2.13.0.tgz",
         "sha512": "3b4b8ba4e65c1716c732d912bfcb04e96353ba852ee29387b4a427d11e863c014d25a3a06856be2eb4777a6c358d1580f5e6d50bc3d9512dd0da9f3cd7214dac",
         "dest-filename": "api-QHRhdXJpLWFwcHMvYXBpQG5wbToyLjEzLjA=-b2ce957e5b.tgz",
-        "dest": "flatpak-node/yarn-berry/cache/locator"
-    },
-    {
-        "type": "file",
-        "url": "https://registry.npmjs.org/@tauri-apps/api/-/api-2.5.0.tgz",
-        "sha512": "2ddbb1e22a7e1c601c3d49ae2d3f0422493ac9a7e5e6f2b43f47346f2cc02b3c4987bbf17a556d74f38d8df8139bde8f6cddb8ca364d11263c08aa3caa78a5b8",
-        "dest-filename": "api-QHRhdXJpLWFwcHMvYXBpQG5wbToyLjUuMA==-8eeb28049d.tgz",
-        "dest": "flatpak-node/yarn-berry/cache/locator"
-    },
-    {
-        "type": "file",
-        "url": "https://registry.npmjs.org/@tauri-apps/api/-/api-2.8.0.tgz",
-        "sha512": "81aef37616d2d865ce313219453d26623289b51f5f8afb17ceccaae54def8c32f4b3a0d33306119b4507363cd3639761e3e2d20baf129bfed61228a66d035897",
-        "dest-filename": "api-QHRhdXJpLWFwcHMvYXBpQG5wbToyLjguMA==-fb111e4d75.tgz",
         "dest": "flatpak-node/yarn-berry/cache/locator"
     },
     {
