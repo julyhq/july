@@ -48,8 +48,8 @@ Read [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md) and [GOVERNANCE.md](GO
 The pin lives in `src-tauri/plugins/tauri-plugin-llamacpp/build.rs`:
 
 ```rust
-pub const LLAMA_CPP_TAG: &str = "b13368";
-pub const LLAMA_CPP_BUILD_NUMBER: u32 = 13368;
+pub const LLAMA_CPP_TAG: &str = "b13865";
+pub const LLAMA_CPP_BUILD_NUMBER: u32 = 13865;
 pub const LLAMA_CPP_COMMIT: &str = "<full commit sha of the tag>";
 ```
 
