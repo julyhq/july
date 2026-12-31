@@ -1117,7 +1117,7 @@ mod engine {
     /// than shipped in a prebuilt bundle (engine-prebuilt.sh reads `ARCHIVES`
     /// to decide what the bundle must hold).
     fn compile_diag(src: &Path) {
-        let upstream = src.join("tests/test-backend-ops.cpp");
+        let upstream = src.join("tests/test-backend-ops/main.cpp");
         assert!(
             upstream.is_file(),
             "{} is missing: the diagnostic wrapper includes it unmodified. A llama.cpp \
