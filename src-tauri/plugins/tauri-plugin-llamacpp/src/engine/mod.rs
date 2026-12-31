@@ -221,9 +221,9 @@ mod tests {
 
     #[test]
     fn pin_constants_are_populated_from_build_rs() {
-        assert_eq!(PINNED_TAG, "b13368");
-        assert_eq!(PINNED_BUILD_NUMBER, "13368");
-        assert_eq!(PINNED_VERSION, "1.2.0");
+        assert_eq!(PINNED_TAG, "b13865");
+        assert_eq!(PINNED_BUILD_NUMBER, "13865");
+        assert_eq!(PINNED_VERSION, "1.3.0");
         assert_eq!(PINNED_COMMIT.len(), 40, "commit should be a full sha");
     }
 
@@ -317,7 +317,7 @@ mod tests {
     #[cfg(not(feature = "engine"))]
     #[test]
     fn without_the_feature_the_engine_reports_unavailable() {
-        assert_eq!(Engine::linked_version(), Err(EngineError::Unavailable));
+        _eq!(Engine::linked_version(), Err(EngineError::Unavailable));
     }
 
     /// The whole point of the pin: prove the llama.cpp we linked is the one
@@ -326,12 +326,12 @@ mod tests {
     #[cfg(feature = "engine")]
     #[test]
     fn the_linked_library_is_the_pinned_one() {
-        assert_eq!(Engine::linked_version().unwrap(), PINNED_VERSION);
-        assert_eq!(
+        _eq!(Engine::linked_version().unwrap(), PINNED_VERSION);
+        _eq!(
             Engine::linked_build_number().unwrap().to_string(),
             PINNED_BUILD_NUMBER
         );
-        assert!(
+        !(
             PINNED_COMMIT.starts_with(&Engine::linked_commit().unwrap()),
             "linked commit {} is not a prefix of the pinned {PINNED_COMMIT}",
             Engine::linked_commit().unwrap()
