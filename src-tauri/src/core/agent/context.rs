@@ -94,6 +94,10 @@ pub(crate) fn discover_context_files(
     let mut seen: std::collections::HashSet<std::path::PathBuf> = Default::default();
     let mut dir = Some(project_root);
     while let Some(current) = dir {
+        #[cfg(test)]
+        if is_temp_dir(current) {
+            break;
+        }
         let candidates = std::iter::once((CONTEXT_FILE_NAME, false))
             .chain(fallback_files.iter().map(|name| (name.as_str(), true)));
         for (name, fallback) in candidates {
@@ -122,6 +126,15 @@ pub(crate) fn discover_context_files(
     // Collected nearest-first; reverse so the nearest appears last.
     files.reverse();
     files
+}
+
+/// Test projects live under the temp directory, so the walk stops there. Above
+/// it are the developer's own folders, and an instructions file in one of them
+/// (`TMPDIR` can point inside a home directory) would leak into the tests.
+#[cfg(test)]
+fn is_temp_dir(dir: &Path) -> bool {
+    let temp = std::env::temp_dir();
+    dir == temp || std::fs::canonicalize(&temp).is_ok_and(|real| dir == real)
 }
 
 /// The instructions files this project loads under its resolved
