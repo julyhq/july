@@ -55,7 +55,7 @@ pub const LLAMA_CPP_COMMIT: &str = "<full commit sha of the tag>";
 
 1. Pick a tag from [ggml-org/llama.cpp releases](https://github.com/ggml-org/llama.cpp/releases). Get its commit with `git ls-remote https://github.com/ggml-org/llama.cpp refs/tags/<tag>`. The build checks out the tag and verifies it against the commit, because tags can move.
 2. Update the three constants together.
-3. Update the Flatpak manifest (`flatpak/io.github.julyhq.July.yml`): the llama.cpp git source's `tag` and `commit`, to match `build.rs`.
+3. Update the Flatpak manifest (`flatpak/io.github.julyhq.July.yml`): the llama.cpp git source's `tag` and `commit`, to match `build.rs`. If the manifest will be submitted to Flathub, do this by hand (see [Flathub](#flathub)).
 4. Fix the shim (`shim/jan_llama_*.cpp` and `.h` in the plugin) for any llama.cpp API changes, and add any new static libraries llama.cpp starts to need to `ARCHIVES` and `ARCHIVE_DIRS` in `build.rs` (a link error naming undefined symbols is the sign; b13264 added `vendor-wuffs` for `mtmd`).
 5. Build the engine (`make build-engine-dev`) and run `make check-engine-tests`.
 6. Load a model the new version is meant to support in the built app, on at least Metal (macOS) or Vulkan, and chat with it. Say in the pull request which model and backend you tested.
