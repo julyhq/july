@@ -124,7 +124,8 @@ std::string take_noise() {
 #include "tests/test-backend-ops/fusion.cpp"
 #include "tests/test-backend-ops/other.cpp"
 #include "tests/test-backend-ops/example.cpp"
-#include "tests/test-backend-ops/main.cpp"#undef fprintf
+#include "tests/test-backend-ops/main.cpp"
+#undef fprintf
 #undef printf
 #undef main
 
