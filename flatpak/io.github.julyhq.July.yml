@@ -65,8 +65,8 @@ modules:
       
       - type: git
         url: https://github.com/ggml-org/llama.cpp.git
-        tag: v1.2.0
-        commit: 7b923e60af99239b876f33c192b736623ab573cf
+        tag: v1.3.0
+        commit: f1abd29bce8675f9c57a8d970e8a520b37f87b2a
         dest: src-tauri/plugins/tauri-plugin-llamacpp/vendor/llama.cpp
 
       # shaderc and its deps, for building ggml-vulkan offline
