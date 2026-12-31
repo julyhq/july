@@ -317,7 +317,7 @@ mod tests {
     #[cfg(not(feature = "engine"))]
     #[test]
     fn without_the_feature_the_engine_reports_unavailable() {
-        _eq!(Engine::linked_version(), Err(EngineError::Unavailable));
+        assert_eq!(Engine::linked_version(), Err(EngineError::Unavailable));
     }
 
     /// The whole point of the pin: prove the llama.cpp we linked is the one
@@ -326,12 +326,12 @@ mod tests {
     #[cfg(feature = "engine")]
     #[test]
     fn the_linked_library_is_the_pinned_one() {
-        _eq!(Engine::linked_version().unwrap(), PINNED_VERSION);
-        _eq!(
+        assert_eq!(Engine::linked_version().unwrap(), PINNED_VERSION);
+        assert_eq!(
             Engine::linked_build_number().unwrap().to_string(),
             PINNED_BUILD_NUMBER
         );
-        !(
+        assert!(
             PINNED_COMMIT.starts_with(&Engine::linked_commit().unwrap()),
             "linked commit {} is not a prefix of the pinned {PINNED_COMMIT}",
             Engine::linked_commit().unwrap()
