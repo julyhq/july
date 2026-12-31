@@ -1124,7 +1124,10 @@ mod engine {
              checkout pruned of tests/ cannot build the engine; re-run `make engine-source`.",
             upstream.display()
         );
-        println!("cargo:rerun-if-changed={}", upstream.parent().unwrap().display());
+        println!(
+            "cargo:rerun-if-changed={}",
+            upstream.parent().unwrap().display()
+        );
 
         let mut cc = cc::Build::new();
         cc.cpp(true)
