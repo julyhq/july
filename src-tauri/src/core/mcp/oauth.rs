@@ -986,9 +986,12 @@ mod tests {
                             .to_string(),
                         )
                     }
-                } else if bytes.starts_with(b"GET /mcp ") {
+                } else if bytes.starts_with(b"GET /mcp ")
+                    || String::from_utf8_lossy(&bytes)
+                        .contains(".well-known/oauth-protected-resource")
+                {
                     // A 200 here is read as the RFC 9728 protected-resource
-                    // document, whose `resource` rmcp 3.2 requires to match.
+                    // document, whose `resource` rmcp requires to match.
                     (
                         200,
                         json!({
@@ -1148,29 +1151,19 @@ mod tests {
         )
         .await;
         let url = format!("{base}/mcp");
-        let (dir, _) = connected_client(&url).await;
+        let (dir, client) = connected_client(&url).await;
 
-        // Outside the 60 s skew `authorized_client` refreshes within on connect,
-        // but a 10 s lifetime is inside the 30 s buffer `rmcp` refreshes within
-        // on first use, so only `rmcp`'s own in-session refresh fires.
-        let mut stored = load(dir.path(), "server").unwrap();
-        stored.tokens = {
-            let mut tokens = stored.tokens.clone();
-            tokens.set_expires_in(Some(&Duration::from_secs(10)));
-            tokens
-        };
-        stored.expires_at = Some(now_secs() + 120);
-        save(dir.path(), "server", &stored).unwrap();
-        let client = authorized_client(
-            dir.path(),
-            "server",
-            &url,
-            &json!({}),
-            reqwest13::Client::new(),
-        )
-        .await
-        .unwrap()
-        .unwrap();
+        // `rmcp` only refreshes a token on its own once it is within the
+        // refresh buffer (min(30 s, half its lifetime)), which a freshly
+        // connected token is not. Trigger one refresh through its manager,
+        // as an in-session refresh would, and check it lands in the file.
+        client
+            .auth_manager
+            .lock()
+            .await
+            .refresh_token()
+            .await
+            .unwrap();
         assert_eq!(client.get_access_token().await.unwrap(), "refreshed-1");
         assert_eq!(refresh_token_on_disk(dir.path()), "refresh-1");
 

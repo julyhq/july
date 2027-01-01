@@ -486,12 +486,12 @@
         "description": "A streamed content delta from the model.",
         "type": "object",
         "properties": {
-          "text": {
-            "type": "string"
-          },
           "type": {
             "type": "string",
             "const": "token"
+          },
+          "text": {
+            "type": "string"
           }
         },
         "required": [
@@ -503,12 +503,12 @@
         "description": "A streamed reasoning delta, carried natively when the upstream exposes\nit as a dedicated field (`reasoning_content`). Display-only: reasoning\nnever joins the assistant `content` that is resent as history, and it\nmust never leak into piped stdout. Providers that instead inline\n`<think>` tags in `content` stream those through [`Token`]; consumers\nfall back to stripping the tags manually.",
         "type": "object",
         "properties": {
-          "text": {
-            "type": "string"
-          },
           "type": {
             "type": "string",
             "const": "reasoning"
+          },
+          "text": {
+            "type": "string"
           }
         },
         "required": [
@@ -520,6 +520,10 @@
         "description": "A new orchestration turn began (`index` is 1-based; `max` is the turn\ncap, `0` when the run is unbounded, which is the normal case).",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "step"
+          },
           "index": {
             "type": "integer",
             "format": "uint32",
@@ -529,10 +533,6 @@
             "type": "integer",
             "format": "uint32",
             "minimum": 0
-          },
-          "type": {
-            "type": "string",
-            "const": "step"
           }
         },
         "required": [
@@ -545,15 +545,15 @@
         "description": "A tool call started streaming: emitted mid-stream the instant the model's\ntool-call `id` and `name` are known, before its arguments finish\nstreaming. Lets a consumer show an in-progress indicator during the\n(potentially long) argument-streaming window; the full [`ToolCall`] with\nparsed `args` follows once the completion is assembled.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "tool_call_started"
+          },
           "id": {
             "type": "string"
           },
           "name": {
             "type": "string"
-          },
-          "type": {
-            "type": "string",
-            "const": "tool_call_started"
           }
         },
         "required": [
@@ -566,15 +566,15 @@
         "description": "A chunk of a tool call's raw JSON arguments, exactly as it arrived on the\nwire. Emitted between [`ToolCallStarted`] and [`ToolCall`] so a consumer\ncan render the arguments as they land -- the difference between a\nfeatureless spinner and a live preview while a large `write` streams.\n\nDeltas, not the accumulated buffer: re-sending the whole prefix on every\nchunk is quadratic in a file-sized argument. Consumers concatenate.\nThe result is *incomplete JSON* until [`ToolCall`] arrives; parse it\nleniently or not at all.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "tool_call_args_delta"
+          },
           "id": {
             "type": "string"
           },
           "delta": {
             "type": "string"
-          },
-          "type": {
-            "type": "string",
-            "const": "tool_call_args_delta"
           }
         },
         "required": [
@@ -587,17 +587,17 @@
         "description": "The model requested a tool call. `args` is the parsed argument object\n(null if the model emitted non-JSON arguments).",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "tool_call"
+          },
           "id": {
             "type": "string"
           },
           "name": {
             "type": "string"
           },
-          "args": true,
-          "type": {
-            "type": "string",
-            "const": "tool_call"
-          }
+          "args": true
         },
         "required": [
           "type",
@@ -610,15 +610,15 @@
         "description": "A chunk of a tool's output, as it is produced. Emitted between\n[`ToolCall`] and [`ToolResult`] so a consumer can show a command's output\nwhile it runs instead of only once it exits.\n\nDeltas, not the accumulated buffer, for the same reason as\n[`ToolCallArgsDelta`]: resending the prefix on every chunk is quadratic in\nthe output size. Chunks are raw fragments and may split a line.\n\nKeeps arriving after a `bash` call has backgrounded itself, so a\nlong-running job reports progress under the id of the call that started it.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "tool_output_delta"
+          },
           "id": {
             "type": "string"
           },
           "delta": {
             "type": "string"
-          },
-          "type": {
-            "type": "string",
-            "const": "tool_output_delta"
           }
         },
         "required": [
@@ -631,6 +631,10 @@
         "description": "A tool finished. `is_error` reflects the upstream \"ERROR\" encoding.\n`diff` is display-only focused-change text (line-prefixed `-`/`+`) for\n`write`/`edit`; `None` for other tools.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "tool_result"
+          },
           "id": {
             "type": "string"
           },
@@ -645,10 +649,6 @@
               "string",
               "null"
             ]
-          },
-          "type": {
-            "type": "string",
-            "const": "tool_result"
           }
         },
         "required": [
@@ -662,6 +662,10 @@
         "description": "A backgrounded subagent run began. `run_id` identifies the run so a\nconsumer can attribute concurrent children; brackets the child's wrapped\nevents with `SubagentEnd`.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "subagent_start"
+          },
           "run_id": {
             "type": "string"
           },
@@ -685,10 +689,6 @@
           "internal": {
             "description": "An agent Jan runs for itself (memory tidy) rather than one the\nmodel dispatched. A consumer lists it with the other subagents,\nmarked as Jan's own, and keeps its run out of the conversation.",
             "type": "boolean"
-          },
-          "type": {
-            "type": "string",
-            "const": "subagent_start"
           }
         },
         "required": [
@@ -701,6 +701,10 @@
         "description": "A backgrounded subagent dispatch found the parent run's concurrency cap\n(`max_parallel_subagents`) exhausted and queued the child in FIFO order.\n`waiting` is the child's 1-based position in the queue (1 = next to\nstart). The child's `SubagentStart` follows once a slot frees; a queued\nchild aborted at parent teardown is closed by `SubagentEnd` like any\nother.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "subagent_queued"
+          },
           "run_id": {
             "type": "string"
           },
@@ -717,10 +721,6 @@
             "type": "integer",
             "format": "uint32",
             "minimum": 0
-          },
-          "type": {
-            "type": "string",
-            "const": "subagent_queued"
           }
         },
         "required": [
@@ -734,6 +734,10 @@
         "description": "A backgrounded subagent run finished (success or error). Pairs with the\n`SubagentStart` of the same `run_id`.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "subagent_end"
+          },
           "run_id": {
             "type": "string"
           },
@@ -746,10 +750,6 @@
               "string",
               "null"
             ]
-          },
-          "type": {
-            "type": "string",
-            "const": "subagent_end"
           }
         },
         "required": [
@@ -762,15 +762,15 @@
         "description": "The later phases of a phased dispatch, named up front so a consumer can\nshow their subagents as WAITING on an earlier phase before they start.\nEach pending subagent is promoted by its own `SubagentStart` (or\n`SubagentQueued`), matched by `name`, which is unique across a plan.\nDisplay-only and never journaled; emitted only by the top-level run\n(children cannot dispatch), so it is never wrapped in `Subagent`.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "subagent_plan"
+          },
           "pending": {
             "type": "array",
             "items": {
               "$ref": "#/$defs/PendingSubagent"
             }
-          },
-          "type": {
-            "type": "string",
-            "const": "subagent_plan"
           }
         },
         "required": [
@@ -782,6 +782,10 @@
         "description": "A backgrounded subagent's own internal event, tagged with its run so a\nconsumer can attribute it to the right child even when several run\nconcurrently. `event` is a non-terminal child event (Token/Step/ToolCall/\nToolResult/PermissionRequest/Parked); the child's terminal Done/Error is\nnever wrapped (its result is delivered via `await_subagent`). A wrapped\n`Parked` describes that child alone and is display-only: the parent run\nis not parked by it.\n\nNever a `ToolRequest`: a client answers a request by `request_id` on\nstdin, and it is told nothing about this wrapper, so a nested request\nwould be unanswerable. A child's host tool call is routed to the root\nchannel unwrapped instead, attributed by `ToolRequest.run_id`.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "subagent"
+          },
           "run_id": {
             "type": "string"
           },
@@ -790,10 +794,6 @@
           },
           "event": {
             "$ref": "#"
-          },
-          "type": {
-            "type": "string",
-            "const": "subagent"
           }
         },
         "required": [
@@ -807,12 +807,12 @@
         "description": "The user-facing headline of a background ping the loop just delivered to\nthe model as a `<SYSTEM>` reminder (today: a `monitor` condition\nmatching). Emitted at delivery, not when the ping is queued, so the\ntranscript reads in the order the model saw things. Display-only and\ntransient, like notes: it is never journaled.",
         "type": "object",
         "properties": {
-          "text": {
-            "type": "string"
-          },
           "type": {
             "type": "string",
             "const": "notice"
+          },
+          "text": {
+            "type": "string"
           }
         },
         "required": [
@@ -824,6 +824,10 @@
         "description": "A message between the main agent and one of its subagents, emitted when\nit is delivered at the reader's turn boundary rather than when it was\nqueued, so the transcript reads in the order the reader saw things.\n`from` and `to` name the agents: a subagent by its worker name, the\nmain agent as [`MAIN_AGENT`]. A message to a subagent (the\n`message_subagent` tool, or the user steering it from `/agents`) is\nemitted on the child's own stream, so it reaches the parent wrapped in\n`Subagent`; a subagent's `message_main_agent` is emitted on the main\nrun's. Display-only: the message itself is already in the reader's\nhistory.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "agent_message"
+          },
           "from": {
             "type": "string"
           },
@@ -832,10 +836,6 @@
           },
           "text": {
             "type": "string"
-          },
-          "type": {
-            "type": "string",
-            "const": "agent_message"
           }
         },
         "required": [
@@ -849,6 +849,10 @@
         "description": "The loop is summarizing part of the conversation to make room. Sent as\n`Started` before the summarizer call and `Finished` or `Failed` after\nit, so a consumer can show progress for what is otherwise a silent\nround trip. `reason` says which path asked. `messages` is how many were\nfolded into the summary and `report` what the summarizer did, both\n`None` except on `Finished`. Display-only and never journaled; the\ncompacted history itself arrives as `MessagesUpdated`.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "compaction"
+          },
           "phase": {
             "$ref": "#/$defs/CompactionPhase"
           },
@@ -872,10 +876,6 @@
                 "type": "null"
               }
             ]
-          },
-          "type": {
-            "type": "string",
-            "const": "compaction"
           }
         },
         "required": [
@@ -888,6 +888,10 @@
         "description": "The upstream request failed before anything streamed and is about to be\nsent again after `delay_ms`. `attempt` is the 1-based attempt that\nfollows the wait, out of `max_attempts`; `reason` is the failure that\nprompted it. Sent once per retry so a consumer can say \"retrying\" rather\nthan show a spinner that looks like a slow model. Display-only and never\njournaled; the turn continues with the next event or ends in `Error`.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "retry"
+          },
           "attempt": {
             "type": "integer",
             "format": "uint32",
@@ -905,10 +909,6 @@
           },
           "reason": {
             "type": "string"
-          },
-          "type": {
-            "type": "string",
-            "const": "retry"
           }
         },
         "required": [
@@ -923,15 +923,15 @@
         "description": "The run's active file monitors, as a whole replacing the previous set.\nEmitted whenever the set changes (a `monitor` start or stop, a condition\nmatching, a monitor finishing), so a consumer keeps a live view without\nbookkeeping of its own. Display-only and never journaled. Not forwarded\nfrom a child: a child's monitors are its own.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "monitors"
+          },
           "monitors": {
             "type": "array",
             "items": {
               "$ref": "#/$defs/MonitorSnapshot"
             }
-          },
-          "type": {
-            "type": "string",
-            "const": "monitors"
           }
         },
         "required": [
@@ -956,13 +956,13 @@
         "description": "The client should replace its session history with `messages` before\nsubsequent turns. Includes accepted prompt guidance in its original\nposition, but not a pending block from an unsuccessful request. Also\ncarries compacted history when the loop retries a context overflow.",
         "type": "object",
         "properties": {
-          "messages": {
-            "type": "array",
-            "items": true
-          },
           "type": {
             "type": "string",
             "const": "messages_updated"
+          },
+          "messages": {
+            "type": "array",
+            "items": true
           }
         },
         "required": [
@@ -974,6 +974,10 @@
         "description": "The `ask` tool is waiting for structured interactive input. Carries the\n`ask_timeout_secs` deadline (seconds until the loop auto-selects the\nrecommended option) as `timeout_secs`, or `None` when no timeout is\nconfigured. It travels on the event so a client can render a countdown\nwithout re-reading config: the same value both arms the loop's timer and\ndrives the display, keeping the two in agreement.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "ask_request"
+          },
           "request_id": {
             "type": "string"
           },
@@ -987,10 +991,6 @@
             ],
             "format": "uint64",
             "minimum": 0
-          },
-          "type": {
-            "type": "string",
-            "const": "ask_request"
           }
         },
         "required": [
@@ -1003,12 +1003,12 @@
         "description": "An `ask` request the loop resolved without a user answer (it timed out\nand auto-selected). Tells a client showing the live prompt for\n`request_id` to dismiss it, since no `respond` from that client is\ncoming. User-driven answers never emit this: the client clears its own\nprompt as it responds.",
         "type": "object",
         "properties": {
-          "request_id": {
-            "type": "string"
-          },
           "type": {
             "type": "string",
             "const": "ask_resolved"
+          },
+          "request_id": {
+            "type": "string"
           }
         },
         "required": [
@@ -1020,12 +1020,12 @@
         "description": "The canonical todo list changed (tool mutation or user edit in the\nTUI). Carries the full resulting snapshot for reconstruction.",
         "type": "object",
         "properties": {
-          "list": {
-            "$ref": "#/$defs/TodoList"
-          },
           "type": {
             "type": "string",
             "const": "todo_update"
+          },
+          "list": {
+            "$ref": "#/$defs/TodoList"
           }
         },
         "required": [
@@ -1037,6 +1037,10 @@
         "description": "Token usage for a single upstream request, emitted as soon as that\nrequest completes rather than waiting for the run to finish.\n\n`Done` carries only the *last* request's usage, which is too late and\ntoo little for a live display: a turn that calls tools makes many\nrequests, and a subagent never emits `Done` into the parent stream at\nall. Consumers accumulate these to show context pressure, output\nvolume, and throughput while the work is still happening -- for the\nparent run and, via the [`Subagent`] bracket, for each child.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "turn_usage"
+          },
           "usage": {
             "$ref": "#/$defs/Usage"
           },
@@ -1046,10 +1050,6 @@
               "string",
               "null"
             ]
-          },
-          "type": {
-            "type": "string",
-            "const": "turn_usage"
           }
         },
         "required": [
@@ -1061,6 +1061,10 @@
         "description": "Terminal success: the model returned a final (tool-free) completion.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "done"
+          },
           "stop_reason": {
             "type": "string"
           },
@@ -1073,10 +1077,6 @@
                 "type": "null"
               }
             ]
-          },
-          "type": {
-            "type": "string",
-            "const": "done"
           }
         },
         "required": [
@@ -1088,15 +1088,15 @@
         "description": "Terminal failure (setup error, upstream/tool failure, or max_turns).",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "error"
+          },
           "code": {
             "type": "string"
           },
           "message": {
             "type": "string"
-          },
-          "type": {
-            "type": "string",
-            "const": "error"
           }
         },
         "required": [
@@ -1109,6 +1109,10 @@
         "description": "The loop needs the user to approve a gated tool call. The client replies via\nthe `agent_permission_respond` command referencing `request_id`.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "permission_request"
+          },
           "request_id": {
             "type": "string"
           },
@@ -1150,10 +1154,6 @@
               "string",
               "null"
             ]
-          },
-          "type": {
-            "type": "string",
-            "const": "permission_request"
           }
         },
         "required": [
@@ -1169,6 +1169,10 @@
         "description": "A host-registered tool was called and the run is waiting for the host to\nexecute it. The client replies with a `tool_result` line carrying this\n`request_id`; until it does, the turn is parked on this one call.\n\n`tool_name` is the name the *host* declared, not the `host__`-prefixed\nname the model calls: the host dispatches on the name it chose and never\nhas to know this layer's prefixing rule.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "tool_request"
+          },
           "request_id": {
             "type": "string"
           },
@@ -1184,10 +1188,6 @@
               "string",
               "null"
             ]
-          },
-          "type": {
-            "type": "string",
-            "const": "tool_request"
           }
         },
         "required": [
@@ -1201,15 +1201,15 @@
         "description": "A pending [`StreamEvent::ToolRequest`] was withdrawn: the host must not\nanswer it any more, and a late answer is reported as not pending.\n`reason` is `aborted` | `interrupted` | `client_gone`.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "tool_request_cancelled"
+          },
           "request_id": {
             "type": "string"
           },
           "reason": {
             "type": "string"
-          },
-          "type": {
-            "type": "string",
-            "const": "tool_request_cancelled"
           }
         },
         "required": [
@@ -1222,14 +1222,14 @@
         "description": "Host/UI-only structured data a host tool returned alongside its result,\nemitted right after that call's [`StreamEvent::ToolResult`] (same `id`).\nNever sent to the model; a display may render it or ignore it.",
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
-          "details": true,
           "type": {
             "type": "string",
             "const": "tool_details"
-          }
+          },
+          "id": {
+            "type": "string"
+          },
+          "details": true
         },
         "required": [
           "type",
@@ -1241,6 +1241,10 @@
         "description": "What the run is about to send a provider, emitted immediately before\neach request goes out -- the hook an experiment harness needs to hold two\nruns comparable (pi's `onPayload` is the shape Robot Studio already\nrecords).\n\nEvery outbound request gets one, including the side calls a turn makes\n(compaction, a session title) and every child run's own requests; the\nhashes describe the body Jan built for the adapter, so two runs can be\ncompared field by field. Nothing here is model input or output: it never\njoins the transcript, and a consumer may render it, store it or ignore\nit.",
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "const": "request_provenance"
+          },
           "run_id": {
             "description": "Which run made the request: `None` for the main run, the child's\nrun id for a subagent.",
             "type": [
@@ -1296,10 +1300,6 @@
             "items": {
               "$ref": "#/$defs/ProvenanceImage"
             }
-          },
-          "type": {
-            "type": "string",
-            "const": "request_provenance"
           }
         },
         "required": [
