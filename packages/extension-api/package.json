@@ -27,7 +27,7 @@
   "files": [
     "dist",
     "README.md",
-    "LICENSE", 
+    "LICENSE",
     "NOTICE"
   ],
   "scripts": {

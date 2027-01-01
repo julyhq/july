@@ -455,6 +455,9 @@ fn proxy_server_running<R: Runtime>(app: &AppHandle<R>) -> bool {
 
 #[cfg(feature = "desktop")]
 pub fn setup_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<TrayIcon<R>> {
+    // The ksni tray uses zbus, which needs a Tokio runtime on Linux
+    let runtime = tauri::async_runtime::handle();
+    let _guard = runtime.inner().enter();
     let show_i = MenuItem::with_id(app, "open", "Open July", true, None::<&str>)?;
     let quit_i = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let separator_i = PredefinedMenuItem::separator(app)?;

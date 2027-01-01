@@ -15,7 +15,6 @@ finish-args:
   - --socket=pulseaudio # Multimodality
   - --talk-name=org.freedesktop.secrets # store API keys
   - --talk-name=org.kde.StatusNotifierWatcher # tray icon
-  - --filesystem=xdg-run/tray-icon:create # tray icon image
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.node22
   - org.freedesktop.Sdk.Extension.rust-stable
@@ -23,7 +22,6 @@ build-options:
   append-path: /usr/lib/sdk/node22/bin:/usr/lib/sdk/rust-stable/bin
 
 modules:
-  - shared-modules/libayatana-appindicator/libayatana-appindicator-gtk3.json # For system tray icons
   - name: spirv-headers # ggml-vulkan needs SPIRV-Headers CMake config
     buildsystem: cmake-ninja
     builddir: true
