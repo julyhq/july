@@ -35,6 +35,13 @@ updates:
       # check against it. Remove this once streamdown is updated.
       - dependency-name: '@streamdown/code'
         versions: ['>=1.1.0']
+      # @radix-ui/react-portal stays pinned at 1.2.3 in package.json
+      # resolutions: 1.3.x mounts a portal in the same render as its parent,
+      # changing modal Escape ordering (see AGENTS.md). The newer @radix-ui
+      # packages also require the 1.3 portal API, so hold the Radix set back
+      # until the portal pin is revisited in its own change.
+      - dependency-name: '@radix-ui/*'
+      - dependency-name: 'radix-ui'
   - package-ecosystem: cargo
     directories:
       - /src-tauri
