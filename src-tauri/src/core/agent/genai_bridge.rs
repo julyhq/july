@@ -145,7 +145,9 @@ fn client_for(
     ClientBuilder::default()
         .with_reqwest(http.clone())
         .with_service_target_resolver(resolver)
+        // A prebuilt reqwest client is always set above, so build() cannot fail.
         .build()
+        .expect("genai client with a prebuilt http client")
 }
 
 /// Everything the agent sends that `genai`'s typed options do not model. `top_k`

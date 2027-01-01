@@ -1,5 +1,5 @@
 use rmcp::{
-    model::{ClientCapabilities, ClientInfo, Implementation},
+    model::{ClientCapabilities, ClientConfig, Implementation},
     transport::{
         streamable_http_client::StreamableHttpClient,
         streamable_http_client::StreamableHttpClientTransportConfig, StreamableHttpClientTransport,
@@ -786,8 +786,8 @@ fn header_map(headers: &serde_json::Map<String, Value>) -> reqwest13::header::He
 /// version. Servers use it for logs, audit and per-client policy, so leaving
 /// the `rmcp` crate default would make July indistinguishable from any other
 /// client built on it.
-pub(crate) fn jan_client_info() -> ClientInfo {
-    ClientInfo::new(
+pub(crate) fn jan_client_info() -> ClientConfig {
+    ClientConfig::new(
         ClientCapabilities::default(),
         Implementation::new("July", env!("CARGO_PKG_VERSION")),
     )

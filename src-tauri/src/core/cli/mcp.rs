@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use std::process::Stdio;
 
 use rmcp::{
-    model::{ClientCapabilities, ClientInfo, Implementation},
+    model::{ClientCapabilities, ClientConfig, Implementation},
     transport::{
         streamable_http_client::{StreamableHttpClient, StreamableHttpClientTransportConfig},
         StreamableHttpClientTransport, TokioChildProcess,
@@ -662,8 +662,8 @@ where
     ))
 }
 
-fn client_info() -> ClientInfo {
-    ClientInfo::new(
+fn client_info() -> ClientConfig {
+    ClientConfig::new(
         ClientCapabilities::default(),
         Implementation::new("July CLI Client", env!("CARGO_PKG_VERSION")),
     )

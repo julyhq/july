@@ -381,13 +381,13 @@ fn test_normalize_server_instructions_caps_length_on_a_char_boundary() {
 async fn test_get_server_summaries_surfaces_initialize_instructions() {
     use super::commands::get_server_summaries;
     use super::helpers::record_peer_instructions;
-    use rmcp::{model::ServerInfo, ServerHandler, ServiceExt};
+    use rmcp::{model::ServerConfig, ServerHandler, ServiceExt};
 
     #[derive(Clone)]
     struct Instructed;
     impl ServerHandler for Instructed {
-        fn get_info(&self) -> ServerInfo {
-            ServerInfo::default().with_instructions("  Call search_docs before fetch_doc.  ")
+        fn get_info(&self) -> ServerConfig {
+            ServerConfig::default().with_instructions("  Call search_docs before fetch_doc.  ")
         }
     }
 
@@ -1350,7 +1350,7 @@ mod tool_call_cancel {
     use super::super::commands::{send_cancel, send_tool_call};
     use rmcp::handler::server::ServerHandler;
     use rmcp::model::{
-        CallToolRequestParams, CallToolResponse, CallToolResult, ServerCapabilities, ServerInfo,
+        CallToolRequestParams, CallToolResponse, CallToolResult, ServerCapabilities, ServerConfig,
     };
     use rmcp::service::{RequestContext, RoleServer};
     use rmcp::ServiceExt;
@@ -1363,8 +1363,8 @@ mod tool_call_cancel {
     }
 
     impl ServerHandler for SlowServer {
-        fn get_info(&self) -> ServerInfo {
-            ServerInfo::new(ServerCapabilities::builder().enable_tools().build())
+        fn get_info(&self) -> ServerConfig {
+            ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
         }
 
         async fn call_tool(
