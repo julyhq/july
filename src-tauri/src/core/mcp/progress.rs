@@ -1,6 +1,6 @@
 use rmcp::{
     handler::client::ClientHandler,
-    model::{ClientInfo, ProgressNotificationParam},
+    model::{ClientConfig, ProgressNotificationParam},
     service::NotificationContext,
     RoleClient,
 };
@@ -56,13 +56,13 @@ type ProgressSink = Arc<dyn Fn(ToolProgress) + Send + Sync>;
 /// the handler, and the previous `()` handler dropped them.
 #[derive(Clone)]
 pub struct JanClientHandler {
-    info: ClientInfo,
+    info: ClientConfig,
     server: String,
     emit: ProgressSink,
 }
 
 impl JanClientHandler {
-    pub fn new<R: Runtime>(info: ClientInfo, server: String, app: AppHandle<R>) -> Self {
+    pub fn new<R: Runtime>(info: ClientConfig, server: String, app: AppHandle<R>) -> Self {
         let name = server.clone();
         let emit: ProgressSink = Arc::new(move |payload| {
             if let Err(e) = app.emit(MCP_TOOL_PROGRESS_EVENT, &payload) {
@@ -74,7 +74,7 @@ impl JanClientHandler {
 }
 
 impl ClientHandler for JanClientHandler {
-    fn get_info(&self) -> ClientInfo {
+    fn get_info(&self) -> ClientConfig {
         self.info.clone()
     }
 

@@ -307,7 +307,7 @@ tauri-plugin-mlx = { path = "./plugins/tauri-plugin-mlx", optional = true }
 reqwest = { version = "0.12", features = ["json", "blocking", "stream", "native-tls"] }
 # TLS backend must track `reqwest` above: reqwest features are additive across the
 # graph, so letting genai default to rustls would link both backends here.
-genai = { version = "=0.7.0-beta.19", default-features = false, features = ["native-tls"] }
+genai = { version = "=0.7.7", default-features = false, features = ["native-tls"] }
 # genai is on reqwest 0.13 while the rest of the app is on 0.12, so its client
 # type is a distinct crate. Aliased here solely to build the pool-tuned client
 # `agent_http_client` hands to genai (see core/agent/upstream.rs).
@@ -321,7 +321,7 @@ sysinfo = "0.34.2"
 
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 reqwest = { version = "0.12", features = ["json", "blocking", "stream", "rustls-tls"], default-features = false }
-genai = { version = "=0.7.0-beta.19", default-features = false, features = ["rustls-tls"] }
+genai = { version = "=0.7.7", default-features = false, features = ["rustls-tls"] }
 reqwest13 = { package = "reqwest", version = "0.13", default-features = false, features = ["json", "stream", "charset", "http2", "rustls"] }
 tauri-plugin-dialog = { version = "2.2.1", default-features = false, optional = true }
 tauri-plugin-http = { version = "2", default-features = false, optional = true }
