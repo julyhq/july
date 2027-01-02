@@ -19,6 +19,7 @@ import {
   type CoworkEnvironment,
 } from '@/lib/coworkPrompt'
 import { getCoworkEnvironment } from '@/lib/coworkEnv'
+import { AGENT_CONTEXT_POLICY } from '@/lib/model-window'
 import { useModelProvider } from '@/hooks/useModelProvider'
 
 export type CoworkRunConfig = CoworkToolOptions & {
@@ -158,6 +159,16 @@ export class CoworkChatTransport extends CustomChatTransport {
    * here it would abort a healthy long run.
    */
   protected override assertSendable(): void {}
+
+  /**
+   * A run has no assistant of its own, so it compacts the way the agent does:
+   * always, at the agent's trigger within the model's window. Without this it
+   * took the chat's selected assistant, and with Auto Compact off there a long
+   * run grew until the server rejected it.
+   */
+  protected override contextPolicy() {
+    return AGENT_CONTEXT_POLICY
+  }
 
   protected override defaultMaxOutputTokens(
     providerId: string
