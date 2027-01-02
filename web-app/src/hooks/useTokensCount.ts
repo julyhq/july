@@ -2,6 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ThreadMessage, type LocalModelProps } from '@janhq/core'
 import { parseContextOverflow } from '@/utils/error'
 import { getLocalPropsExtension } from '@/lib/llamacppRouterProps'
+import {
+  compactionPoint,
+  effectiveContextWindow,
+  learnedContextWindow,
+  readContextPolicy,
+  cachedReportedContextWindow,
+  type CompactionPoint,
+  type ContextPolicy,
+} from '@/lib/model-window'
+import { useThreads } from './useThreads'
+import { useAssistant } from './useAssistant'
 import { useModelProvider } from './useModelProvider'
 import { useAppState } from './useAppState'
 
@@ -22,6 +33,9 @@ export interface TokenCountData {
   modalities?: { vision: boolean; audio: boolean }
   error?: string
   isOverflow?: boolean
+  /** Where the next requests start being compacted or trimmed, when the
+   *  thread manages its context. */
+  compaction?: CompactionPoint
 }
 
 export interface UsageMeta {
@@ -49,6 +63,11 @@ export interface TokenUsageSource {
    * launched context window is never refetched for a Cowork session.
    */
   loadingModel?: boolean
+  /**
+   * How the surface manages its context, when not by the thread's assistant:
+   * a Cowork run compacts the way the agent does (`AGENT_CONTEXT_POLICY`).
+   */
+  contextPolicy?: ContextPolicy
 }
 
 // The token-usage popup normally reflects the last *successful* turn. When a
@@ -164,7 +183,75 @@ export const useTokensCount = (
     configuredCtxLen,
   ])
 
+  // A remote server fixes its window server-side: the model's own setting,
+  // else a window the provider's `/models` listing already reported this
+  // session. Showing a chat never starts a listing request itself.
+  const configuredWindow = isLocalProvider
+    ? undefined
+    : selectedModel?.context_window
+
+  // The thread's assistant parameters, read the way the transport reads them:
+  // a thread's own snapshot, else the selected assistant for a new chat.
+  const threadAssistant = useThreads((s) =>
+    threadId ? s.threads[threadId]?.assistants?.[0] : undefined
+  )
+  const threadExists = useThreads((s) =>
+    threadId ? Boolean(s.threads[threadId]) : false
+  )
+  const currentAssistantParams = useAssistant(
+    (s) => s.currentAssistant?.parameters
+  )
+  const assistantParams: Record<string, unknown> | undefined = threadExists
+    ? threadAssistant && threadAssistant.id !== 'model-only'
+      ? threadAssistant.parameters
+      : undefined
+    : currentAssistantParams
+
   const tokenData: TokenCountData = useMemo(() => {
+    const provider = getProviderByName(selectedProvider)
+    const reportedWindow =
+      !isLocalProvider && provider && selectedModel
+        ? cachedReportedContextWindow(provider, selectedModel.id)
+        : undefined
+    const remoteWindow = configuredWindow ?? reportedWindow
+    const params = assistantParams ?? {}
+    const policy = source?.contextPolicy ?? readContextPolicy(params)
+    const rawMaxOutput = params.max_output_tokens ?? params.max_tokens
+    const maxOutputTokens =
+      rawMaxOutput === undefined || rawMaxOutput === null
+        ? undefined
+        : Number(rawMaxOutput) || undefined
+    const contextShift =
+      isLocalProvider &&
+      provider?.settings?.some(
+        (s) => s.key === 'ctx_shift' && s.controller_props?.value === true
+      ) === true
+    const learned =
+      !isLocalProvider && provider && selectedModel
+        ? learnedContextWindow(provider, selectedModel.id)
+        : undefined
+    const compaction = isLocalProvider
+      ? compactionPoint(
+          {
+            ...policy,
+            configuredContextTokens: effectiveContextWindow(
+              policy.configuredContextTokens,
+              modelProps?.nCtx,
+              contextShift
+            ),
+          },
+          undefined,
+          maxOutputTokens,
+          !contextShift
+        )
+      : compactionPoint(
+          policy,
+          remoteWindow !== undefined && learned !== undefined
+            ? Math.min(remoteWindow, learned)
+            : (remoteWindow ?? learned),
+          maxOutputTokens
+        )
+
     if (!isLocalProvider) {
       if (!selectedModel) {
         return {
@@ -175,14 +262,21 @@ export const useTokensCount = (
         }
       }
       const usage = source?.usage ?? getLatestServerUsage(messages)
+      const tokenCount = usage.totalTokens ?? 0
+      const percentage = remoteWindow
+        ? (tokenCount / remoteWindow) * 100
+        : undefined
       return {
-        tokenCount: usage.totalTokens ?? 0,
+        tokenCount,
         inputTokens: usage.inputTokens,
         outputTokens: usage.outputTokens,
+        maxTokens: remoteWindow,
+        percentage,
         loading: false,
-        isNearLimit: false,
+        isNearLimit: percentage ? percentage > 85 : false,
         fitEnabled: false,
         modelDisplayName: selectedModel.name || selectedModel.id,
+        compaction,
       }
     }
     if (!modelId) {
@@ -206,7 +300,6 @@ export const useTokensCount = (
     const percentage = maxTokens ? (tokenCount / maxTokens) * 100 : undefined
     const isNearLimit = overflow != null || (percentage ? percentage > 85 : false)
 
-    const provider = getProviderByName(selectedProvider)
     const fitEnabled =
       provider?.settings?.find((s) => s.key === 'fit')?.controller_props
         ?.value === true
@@ -232,6 +325,7 @@ export const useTokensCount = (
       configuredCtxLen,
       modalities,
       isOverflow: overflow != null,
+      compaction,
     }
   }, [
     messages,
@@ -245,6 +339,8 @@ export const useTokensCount = (
     getProviderByName,
     selectedModel,
     configuredCtxLen,
+    configuredWindow,
+    assistantParams,
   ])
 
   return {

@@ -59,6 +59,7 @@ const levelsForModel = (model: Model): ReasoningLevel[] => {
       : (defaultReasoningControl(model.id) ?? { wire: 'reasoning_effort' })
   )
 }
+import { providerHasContextSetting } from '@/lib/chatFinish'
 
 // No need to define our own interface, we'll use the existing Model type
 type DialogEditModelProps = {
@@ -78,6 +79,10 @@ export const DialogEditModel = ({
   const [originalCapabilities, setOriginalCapabilities] = useState<
     Record<string, boolean>
   >({})
+  // Kept as typed text so the field can be cleared; '' means "use what the
+  // server reports".
+  const [contextWindow, setContextWindow] = useState<string>('')
+  const [originalContextWindow, setOriginalContextWindow] = useState<string>('')
   const [isOpen, setIsOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [capabilities, setCapabilities] = useState<Record<string, boolean>>({
@@ -132,6 +137,11 @@ export const DialogEditModel = ({
       const control = selectedModel.reasoning_control
       setReasoningWire(control?.wire ?? 'default')
       setReasoningLevels(levelsForModel(selectedModel))
+      const contextWindowValue = selectedModel.context_window
+        ? String(selectedModel.context_window)
+        : ''
+      setContextWindow(contextWindowValue)
+      setOriginalContextWindow(contextWindowValue)
     }
   }, [selectedModel])
 
@@ -153,7 +163,8 @@ export const DialogEditModel = ({
     const nameChanged = displayName !== originalDisplayName
     const capabilitiesChanged =
       JSON.stringify(capabilities) !== JSON.stringify(originalCapabilities)
-    return nameChanged || capabilitiesChanged || reasoningChanged()
+    const contextWindowChanged = contextWindow !== originalContextWindow
+    return nameChanged || capabilitiesChanged || reasoningChanged() || contextWindowChanged
   }
 
   // The saved control, compared as the form would write it
@@ -167,6 +178,7 @@ export const DialogEditModel = ({
         l === level ? enabled : prev.includes(l)
       )
     )
+
   }
 
   // Handle save changes
@@ -177,6 +189,7 @@ export const DialogEditModel = ({
     try {
       const nameChanged = displayName !== originalDisplayName
       const capabilitiesChanged = JSON.stringify(capabilities) !== JSON.stringify(originalCapabilities)
+      const contextWindowChanged = contextWindow !== originalContextWindow
 
       // Build the update object for the selected model
       const modelUpdate: Partial<Model> & { _userConfiguredCapabilities?: boolean } = {}
@@ -198,6 +211,11 @@ export const DialogEditModel = ({
           reasoningLevels
         )
       }
+      if (contextWindowChanged) {
+        const tokens = Math.floor(Number(contextWindow))
+        modelUpdate.context_window =
+          Number.isFinite(tokens) && tokens > 0 ? tokens : undefined
+      }
 
       // Update the model in the provider models array
       const updatedModels = provider.models.map((m: Model) =>
@@ -213,6 +231,7 @@ export const DialogEditModel = ({
       // Update original values
       if (nameChanged) setOriginalDisplayName(displayName)
       if (capabilitiesChanged) setOriginalCapabilities(capabilities)
+      if (contextWindowChanged) setOriginalContextWindow(contextWindow)
 
       // Show success toast and close dialog
       toast.success('Model updated successfully')
@@ -237,6 +256,7 @@ export const DialogEditModel = ({
       setCapabilities(originalCapabilities)
       setReasoningWire(selectedModel?.reasoning_control?.wire ?? 'default')
       if (selectedModel) setReasoningLevels(levelsForModel(selectedModel))
+      setContextWindow(originalContextWindow)
     }
     setIsOpen(open)
   }
@@ -286,6 +306,32 @@ export const DialogEditModel = ({
             This is the name that will be shown in the interface. The original model file remains unchanged.
           </p>
         </div>
+
+        {/* Context window: a local engine sizes its own through ctx_len */}
+        {!providerHasContextSetting(provider.provider) && (
+          <div className="py-1">
+            <label
+              htmlFor="context-window"
+              className="text-sm font-medium mb-3 block"
+            >
+              {t('providers:editModel.contextWindow')}
+            </label>
+            <Input
+              id="context-window"
+              type="number"
+              min={0}
+              step={1}
+              value={contextWindow}
+              onChange={(e) => setContextWindow(e.target.value)}
+              placeholder={t('providers:editModel.contextWindowPlaceholder')}
+              className="w-full"
+              disabled={isLoading}
+            />
+            <p className="text-xs text-muted-foreground mt-1">
+              {t('providers:editModel.contextWindowDescription')}
+            </p>
+          </div>
+        )}
 
         {/* Warning Banner */}
         <div className="bg-secondary border  rounded-md p-3">
