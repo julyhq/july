@@ -6,6 +6,49 @@ July starts from Jan's `main` branch at commit [`49a84bd`](https://github.com/ju
 
 This file summarises the changes. The git history is the complete record.
 
+## 0.1.0
+
+The first full release of July. Signed and notarized on macOS, unsigned on Windows.
+
+Cowork is a preview and is not shown in release builds, this one included. The Cowork changes below apply to development and nightly builds.
+
+### New
+
+- Remote providers can send custom request headers, set on the provider's page. The values are kept in the system keychain (janhq/jan#9664 by Rutvij97, ported by goetterbote2342 in #118; chaitanya0305 in #163).
+- A custom OpenAI-compatible server can be told how it sets reasoning on a model, with a Reasoning picker in the composer and a Reasoning setting per assistant (janhq/jan#9863 by dariuszkowalski-com, ported by goetterbote2342 in #117).
+- Cmd/Ctrl+Shift+M opens the model picker, and Cmd/Ctrl+Shift+E steps through the model's reasoning effort or mode (janhq/jan#9826 by Lumberj3ck, ported by goetterbote2342 in #151).
+- Arabic and Swedish translations. The app's layout stays left to right in Arabic (janhq/jan#9764 by moamen-ui and janhq/jan#9833 by 0xNorin, ported by goetterbote2342 in #152 and #119). Arabic and Russian now use their full plural forms.
+- Notifications have a close button (janhq/jan#9647 by elevchyt, ported by goetterbote2342 in #120).
+
+### Engine and packaging
+
+- llama.cpp moves from b13368 to b13865 (version 1.3.0) (by MarzouqKhan in #155).
+- Tauri moves to 2.13, which takes the Linux app off the unmaintained GTK bindings it used (by MarzouqKhan in #149).
+- On Linux, the tray icon opens July when clicked (by MarzouqKhan in #158).
+- Releases include a `.flatpak`, built offline from the release's source. It uses Vulkan, without CUDA (by MarzouqKhan in #142).
+- Studio Feixen Sans is replaced by Plus Jakarta Sans (by MarzouqKhan in #144).
+
+### Fixes
+
+- The model list in the Hub survives a failed or rate-limited refresh instead of being lost (by Alpha-dev-code in #139).
+- Queued messages are kept after a failed or stopped reply, and go out together once the conversation is free (janhq/jan#9871 by dariuszkowalski-com, ported by goetterbote2342 in #128).
+- Text that looks like an attachment marker stays as text, and is not carried into the next message as an attachment (by Alpha-dev-code in #100 and #116).
+- A tool call that quotes a Windows path no longer fails (by chaitanya0305 in #102).
+- Streamed replies no longer garble or drop text cut between two network packets, in the Local API server and the agent (janhq/jan#9704 by b84330808, ported by goetterbote2342 in #123).
+- Downloads: cancel and pause work when the connection has stalled, and a restarted or resumed download no longer loses its files to the run it replaced (by chaitanya0305 in #111 and #112).
+- MLX: downloading several models with a dot in their name no longer stops one another, and models without tool support are no longer listed as having it (by chaitanya0305 in #104 and #106).
+- Adding or renaming an MCP server can no longer overwrite another one with the same name (by chaitanya0305 in #108).
+- Ctrl+B toggles the sidebar once per press (janhq/jan#9745 by Lanqiao-Luca, ported by goetterbote2342 in #120).
+- The app no longer flashes the light theme while starting in dark mode (janhq/jan#9589 by elevchyt, ported by goetterbote2342 in #124).
+- A custom Groq provider is no longer sent earlier reasoning it can't accept (janhq/jan#9798 by remote-controlled-man, ported by goetterbote2342 in #117).
+- In the `july` CLI, a permission prompt no longer hides the end of the transcript (janhq/jan#9829 by lumpen-mya, ported by goetterbote2342 in #125).
+- The script that downloads bundled tools while July is built rejects unsafe archive entries (janhq/jan#7534 by lawyered0, ported by goetterbote2342 in #150).
+
+### Cowork (preview)
+
+- A task can be started from the home and project composers (janhq/jan#9861 by dariuszkowalski-com, ported by goetterbote2342 in #126).
+- `/compact` uses the session's own model (janhq/jan#9874 by dariuszkowalski-com, ported by goetterbote2342 in #121).
+
 ## 0.0.3
 
 A pre-release, unsigned on macOS and Windows.
