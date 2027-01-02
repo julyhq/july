@@ -296,63 +296,64 @@ class SessionModelSetParams(TypedDict):
 class TokenEvent(TypedDict):
     """`item/token`"""
 
-    text: str
     type: Literal["token"]
+    text: str
 
 class ReasoningEvent(TypedDict):
     """`item/reasoning`"""
 
-    text: str
     type: Literal["reasoning"]
+    text: str
 
 class StepEvent(TypedDict):
     """`item/step`"""
 
+    type: Literal["step"]
     index: int
     max: int
-    type: Literal["step"]
 
 class ToolCallStartedEvent(TypedDict):
     """`item/tool_call_started`"""
 
+    type: Literal["tool_call_started"]
     id: str
     name: str
-    type: Literal["tool_call_started"]
 
 class ToolCallArgsDeltaEvent(TypedDict):
     """`item/tool_call_args_delta`"""
 
+    type: Literal["tool_call_args_delta"]
     id: str
     delta: str
-    type: Literal["tool_call_args_delta"]
 
 class ToolCallEvent(TypedDict):
     """`item/tool_call`"""
 
+    type: Literal["tool_call"]
     id: str
     name: str
     args: Any
-    type: Literal["tool_call"]
 
 class ToolOutputDeltaEvent(TypedDict):
     """`item/tool_output_delta`"""
 
+    type: Literal["tool_output_delta"]
     id: str
     delta: str
-    type: Literal["tool_output_delta"]
 
 class ToolResultEvent(TypedDict):
     """`item/tool_result`"""
 
+    type: Literal["tool_result"]
     id: str
     content: str
     is_error: bool
     diff: NotRequired[Union[str, None]]
-    type: Literal["tool_result"]
 
 class SubagentStartEvent(TypedDict):
     """`item/subagent_start`"""
 
+    type: Literal["subagent_start"]
     run_id: str
     name: str
     # The task the child was dispatched with -- its sole user message. Carried on the event rather than left for consumers to correlate back to the `dispatch_subagent` call: two dispatches can share a `subagent_name`, so matching on name alone is ambiguous.
@@ -361,77 +362,76 @@ class SubagentStartEvent(TypedDict):
     workspace: NotRequired[Union[str, None]]
     # An agent Jan runs for itself (memory tidy) rather than one the model dispatched. A consumer lists it with the other subagents, marked as Jan's own, and keeps its run out of the conversation.
     internal: NotRequired[bool]
-    type: Literal["subagent_start"]
 
 class SubagentQueuedEvent(TypedDict):
     """`item/subagent_queued`"""
 
+    type: Literal["subagent_queued"]
     run_id: str
     name: str
     task: NotRequired[Union[str, None]]
     waiting: int
-    type: Literal["subagent_queued"]
 
 class SubagentEndEvent(TypedDict):
     """`item/subagent_end`"""
 
+    type: Literal["subagent_end"]
     run_id: str
     name: str
     # Why the child failed, when it did: the same reason the parent's `<SYSTEM>` completion ping carries. Carried on the event because a background child's answer never reaches a consumer -- only the model reads it -- so without this a failed run is indistinguishable from a clean one on screen. `None` for a clean finish, and for a child cut off at parent teardown, which is not its own failure.
     error: NotRequired[Union[str, None]]
-    type: Literal["subagent_end"]
 
 class SubagentPlanEvent(TypedDict):
     """`item/subagent_plan`"""
 
-    pending: list[PendingSubagent]
     type: Literal["subagent_plan"]
+    pending: list[PendingSubagent]
 
 class SubagentEvent(TypedDict):
     """`item/subagent`"""
 
+    type: Literal["subagent"]
     run_id: str
     name: str
     event: Any
-    type: Literal["subagent"]
 
 class NoticeEvent(TypedDict):
     """`item/notice`"""
 
-    text: str
     type: Literal["notice"]
+    text: str
 
 # `item/agent_message`
 AgentMessageEvent = TypedDict("AgentMessageEvent", {
+    "type": Literal["agent_message"],
     "from": str,
     "to": str,
     "text": str,
-    "type": Literal["agent_message"],
 })
 
 class CompactionEvent(TypedDict):
     """`item/compaction`"""
 
+    type: Literal["compaction"]
     phase: CompactionPhase
     reason: CompactionReason
     messages: NotRequired[Union[int, None]]
     report: NotRequired[Union[CompactionReport, None]]
-    type: Literal["compaction"]
 
 class RetryEvent(TypedDict):
     """`item/retry`"""
 
+    type: Literal["retry"]
     attempt: int
     max_attempts: int
     delay_ms: int
     reason: str
-    type: Literal["retry"]
 
 class MonitorsEvent(TypedDict):
     """`item/monitors`"""
 
-    monitors: list[MonitorSnapshot]
     type: Literal["monitors"]
+    monitors: list[MonitorSnapshot]
 
 class ParkedEvent(TypedDict):
     """`item/parked`"""
@@ -441,54 +441,55 @@ class ParkedEvent(TypedDict):
 class MessagesUpdatedEvent(TypedDict):
     """`item/messages_updated`"""
 
-    messages: list[Any]
     type: Literal["messages_updated"]
+    messages: list[Any]
 
 class AskRequestEvent(TypedDict):
     """`item/ask_request`"""
 
+    type: Literal["ask_request"]
     request_id: str
     request: AskRequest
     timeout_secs: NotRequired[Union[int, None]]
-    type: Literal["ask_request"]
 
 class AskResolvedEvent(TypedDict):
     """`item/ask_resolved`"""
 
-    request_id: str
     type: Literal["ask_resolved"]
+    request_id: str
 
 class TodoUpdateEvent(TypedDict):
     """`item/todo_update`"""
 
-    list: TodoList
     type: Literal["todo_update"]
+    list: TodoList
 
 class TurnUsageEvent(TypedDict):
     """`item/turn_usage`"""
 
+    type: Literal["turn_usage"]
     usage: Usage
     # The provider's id for the execution that produced this usage, when it reported one. This is the handle a per-request billing lookup is keyed by, so a consumer can ask what this one request actually cost rather than only what it estimates. A sibling of `usage` rather than a field inside it, because it is a billing handle and not a token count. Absent on the default upstream path, which cannot see the response headers (see [`crate::core::agent::correlation`]); that is a limitation to report, not a reason to synthesize one.
     execution_id: NotRequired[Union[str, None]]
-    type: Literal["turn_usage"]
 
 class DoneEvent(TypedDict):
     """`item/done`"""
 
+    type: Literal["done"]
     stop_reason: str
     usage: NotRequired[Union[Usage, None]]
-    type: Literal["done"]
 
 class ErrorEvent(TypedDict):
     """`item/error`"""
 
+    type: Literal["error"]
     code: str
     message: str
-    type: Literal["error"]
 
 class PermissionRequestEvent(TypedDict):
     """`item/permission_request`"""
 
+    type: Literal["permission_request"]
     request_id: str
     tool_name: str
     capability: str
@@ -501,36 +502,36 @@ class PermissionRequestEvent(TypedDict):
     offers_always: bool
     # The model's reason for an `escalate` prompt (running a shell command outside the sandbox), shown beside the command; `None` otherwise.
     justification: NotRequired[Union[str, None]]
-    type: Literal["permission_request"]
 
 class ToolRequestEvent(TypedDict):
     """`item/tool_request`"""
 
+    type: Literal["tool_request"]
     request_id: str
     tool_name: str
     # The arguments the model produced, already parsed from the call's JSON string. Validated against nothing here -- the host owns the schema it declared and is the only party that can enforce it.
     args: Any
     # Which run raised the request: `None` for the main run, the child's run id for a subagent. Attribution only -- the host answers by `request_id` alone, and a child's request is emitted unwrapped at the top level so the same answer path serves both.
     run_id: NotRequired[Union[str, None]]
-    type: Literal["tool_request"]
 
 class ToolRequestCancelledEvent(TypedDict):
     """`item/tool_request_cancelled`"""
 
+    type: Literal["tool_request_cancelled"]
     request_id: str
     reason: str
-    type: Literal["tool_request_cancelled"]
 
 class ToolDetailsEvent(TypedDict):
     """`item/tool_details`"""
 
+    type: Literal["tool_details"]
     id: str
     details: Any
-    type: Literal["tool_details"]
 
 class RequestProvenanceEvent(TypedDict):
     """`item/request_provenance`"""
 
+    type: Literal["request_provenance"]
     # Which run made the request: `None` for the main run, the child's run id for a subagent.
     run_id: NotRequired[Union[str, None]]
     # The session the request belongs to, as the run's handshake names it (the correlation id the request carries is derived from it).
@@ -549,7 +550,6 @@ class RequestProvenanceEvent(TypedDict):
     tools_sha256: NotRequired[Union[str, None]]
     # Every image in the body, in order, hashed over its decoded bytes so the host can hash the same frame it captured.
     images: NotRequired[list[ProvenanceImage]]
-    type: Literal["request_provenance"]
 
 #: Every event a session may report, discriminated on ``type``.
 StreamEvent = Union[
