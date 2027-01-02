@@ -755,5 +755,13 @@
     "description": "July 将开始一个 Cowork 任务,而不是聊天。任务可以在自己的工作区中运行工具、写入文件和执行命令,无需每一步都询问。任务无法转为聊天。",
     "descriptionFolder": "July 将开始一个 Cowork 任务,而不是聊天。任务可以在 {{folder}} 中编辑文件和执行命令,无需每次更改都询问。任务无法转为聊天。",
     "confirm": "开始任务"
+  },
+  "activity": {
+    "title": "活动",
+    "running": "运行中",
+    "waiting": "等待你处理",
+    "finish": "已完成，尚未查看",
+    "error": "失败",
+    "dismiss": "忽略"
   }
 }

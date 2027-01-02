@@ -19,6 +19,7 @@ import { useCoworkConfig } from '@/hooks/useCoworkConfig'
 import { useChatShell } from '@/hooks/useChatShell'
 import { useCoTDuration } from '@/hooks/useCoTDuration'
 import { useImageAttachmentConfig } from '@/hooks/useImageAttachmentConfig'
+import { useRunOutcomes } from '@/stores/run-outcome-store'
 import { grantCoworkFolders } from '@/lib/assetScope'
 
 /**
@@ -52,6 +53,7 @@ const secondaryStores = [
   useChatShell,
   useCoTDuration,
   useImageAttachmentConfig,
+  useRunOutcomes,
 ] as const
 
 export async function hydrateBackendStores(): Promise<void> {

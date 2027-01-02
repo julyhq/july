@@ -653,5 +653,13 @@
     "description": "July inicia una tarea de Cowork en lugar de un chat. Una tarea puede usar herramientas, escribir archivos y ejecutar comandos en su propio espacio de trabajo sin preguntar en cada paso. No podrás convertirla en un chat.",
     "descriptionFolder": "July inicia una tarea de Cowork en lugar de un chat. Una tarea puede editar archivos y ejecutar comandos en {{folder}} sin preguntar en cada cambio. No podrás convertirla en un chat.",
     "confirm": "Iniciar tarea"
+  },
+  "activity": {
+    "title": "Actividad",
+    "running": "En curso",
+    "waiting": "Esperando tu respuesta",
+    "finish": "Terminado, aún sin ver",
+    "error": "Error",
+    "dismiss": "Descartar"
   }
 }

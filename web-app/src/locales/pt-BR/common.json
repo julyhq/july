@@ -584,5 +584,13 @@
     "description": "O July inicia uma tarefa do Cowork em vez de um chat. Uma tarefa pode usar ferramentas, gravar arquivos e executar comandos no próprio espaço de trabalho sem perguntar a cada etapa. Não é possível transformá-la em chat.",
     "descriptionFolder": "O July inicia uma tarefa do Cowork em vez de um chat. Uma tarefa pode editar arquivos e executar comandos em {{folder}} sem perguntar a cada alteração. Não é possível transformá-la em chat.",
     "confirm": "Iniciar tarefa"
+  },
+  "activity": {
+    "title": "Atividade",
+    "running": "Em andamento",
+    "waiting": "Aguardando você",
+    "finish": "Concluído, ainda não visto",
+    "error": "Falhou",
+    "dismiss": "Dispensar"
   }
 }

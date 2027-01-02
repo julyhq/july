@@ -981,5 +981,13 @@
       "body": "{{name}} wurde abgebrochen."
     }
   },
-  "sortModelsByName": "Modelle nach Namen sortieren"
+  "sortModelsByName": "Modelle nach Namen sortieren",
+  "activity": {
+    "title": "Aktivität",
+    "running": "Läuft",
+    "waiting": "Wartet auf dich",
+    "finish": "Fertig, noch nicht angesehen",
+    "error": "Fehlgeschlagen",
+    "dismiss": "Verwerfen"
+  }
 }

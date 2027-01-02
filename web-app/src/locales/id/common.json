@@ -583,5 +583,13 @@
     "description": "July memulai tugas Cowork, bukan obrolan. Tugas dapat menjalankan alat, menulis file, dan menjalankan perintah di ruang kerjanya sendiri tanpa bertanya di setiap langkah. Tugas tidak dapat diubah menjadi obrolan.",
     "descriptionFolder": "July memulai tugas Cowork, bukan obrolan. Tugas dapat mengedit file dan menjalankan perintah di {{folder}} tanpa bertanya untuk setiap perubahan. Tugas tidak dapat diubah menjadi obrolan.",
     "confirm": "Mulai tugas"
+  },
+  "activity": {
+    "title": "Aktivitas",
+    "running": "Sedang berjalan",
+    "waiting": "Menunggu Anda",
+    "finish": "Selesai, belum dilihat",
+    "error": "Gagal",
+    "dismiss": "Tutup"
   }
 }

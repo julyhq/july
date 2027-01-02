@@ -583,5 +583,13 @@
     "description": "July 會開始一個 Cowork 任務,而不是聊天。任務可以在自己的工作區中執行工具、寫入檔案和執行指令,不必每一步都詢問。任務無法轉為聊天。",
     "descriptionFolder": "July 會開始一個 Cowork 任務,而不是聊天。任務可以在 {{folder}} 中編輯檔案和執行指令,不必每次變更都詢問。任務無法轉為聊天。",
     "confirm": "開始任務"
+  },
+  "activity": {
+    "title": "活動",
+    "running": "執行中",
+    "waiting": "等待你處理",
+    "finish": "已完成，尚未檢視",
+    "error": "失敗",
+    "dismiss": "忽略"
   }
 }

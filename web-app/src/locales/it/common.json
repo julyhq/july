@@ -678,5 +678,13 @@
     "description": "July avvia un’attività Cowork invece di una chat. Un’attività può usare strumenti, scrivere file ed eseguire comandi nel proprio spazio di lavoro senza chiedere a ogni passaggio. Non potrai trasformarla in una chat.",
     "descriptionFolder": "July avvia un’attività Cowork invece di una chat. Un’attività può modificare file ed eseguire comandi in {{folder}} senza chiedere a ogni modifica. Non potrai trasformarla in una chat.",
     "confirm": "Avvia attività"
+  },
+  "activity": {
+    "title": "Attività",
+    "running": "In corso",
+    "waiting": "In attesa di una tua risposta",
+    "finish": "Completato, non ancora visto",
+    "error": "Non riuscito",
+    "dismiss": "Ignora"
   }
 }

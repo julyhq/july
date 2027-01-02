@@ -586,5 +586,13 @@
     "description": "July démarre une tâche Cowork au lieu d’une discussion. Une tâche peut utiliser des outils, écrire des fichiers et exécuter des commandes dans son propre espace de travail sans demander à chaque étape. Vous ne pourrez pas la transformer en discussion.",
     "descriptionFolder": "July démarre une tâche Cowork au lieu d’une discussion. Une tâche peut modifier des fichiers et exécuter des commandes dans {{folder}} sans demander à chaque modification. Vous ne pourrez pas la transformer en discussion.",
     "confirm": "Démarrer la tâche"
+  },
+  "activity": {
+    "title": "Activité",
+    "running": "En cours",
+    "waiting": "En attente de votre réponse",
+    "finish": "Terminé, pas encore consulté",
+    "error": "Échec",
+    "dismiss": "Ignorer"
   }
 }

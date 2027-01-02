@@ -589,5 +589,13 @@
     "description": "July rozpocznie zadanie Cowork zamiast czatu. Zadanie może używać narzędzi, zapisywać pliki i uruchamiać polecenia we własnym obszarze roboczym bez pytania przy każdym kroku. Nie można go zamienić na czat.",
     "descriptionFolder": "July rozpocznie zadanie Cowork zamiast czatu. Zadanie może edytować pliki i uruchamiać polecenia w {{folder}} bez pytania przy każdej zmianie. Nie można go zamienić na czat.",
     "confirm": "Rozpocznij zadanie"
+  },
+  "activity": {
+    "title": "Aktywność",
+    "running": "W toku",
+    "waiting": "Czeka na Ciebie",
+    "finish": "Gotowe, jeszcze nieobejrzane",
+    "error": "Błąd",
+    "dismiss": "Odrzuć"
   }
 }

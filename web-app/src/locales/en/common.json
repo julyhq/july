@@ -981,5 +981,13 @@
       "title": "July task cancelled",
       "body": "{{name}} was cancelled."
     }
+  },
+  "activity": {
+    "title": "Activity",
+    "running": "Running",
+    "waiting": "Waiting for you",
+    "finish": "Finished, not viewed yet",
+    "error": "Failed",
+    "dismiss": "Dismiss"
   }
 }

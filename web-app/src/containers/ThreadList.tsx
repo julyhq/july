@@ -1,10 +1,10 @@
-import { Loader2, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import { useThreads } from '@/hooks/useThreads'
 import { useCoworkSessions } from '@/hooks/useCoworkSessions'
 import { hasCoworkSession } from '@/lib/coworkDelete'
 import { isCoworkThread } from '@/lib/threadMode'
-import { useIsThreadActive } from '@/hooks/useAppState'
-import { useChatSessions } from '@/stores/chat-session-store'
+import { useThreadActivityStatus } from '@/hooks/useThreadActivity'
+import { ActivityIcon } from '@/components/left-sidebar/ActivityIcon'
 import { useMessages } from '@/hooks/useMessages'
 import { useServiceHub } from '@/hooks/useServiceHub'
 import { useEffect, useRef } from 'react'
@@ -127,11 +127,7 @@ export const ThreadItem = memo(
       return (thread.title || '').replace(/<span[^>]*>|<\/span>/g, '')
     }, [thread.title])
 
-    const isAppStateActive = useIsThreadActive(thread.id)
-    const isSessionStreaming = useChatSessions(
-      (state) => state.sessions[thread.id]?.isStreaming ?? false
-    )
-    const isActive = isAppStateActive || isSessionStreaming
+    const activity = useThreadActivityStatus(thread.id)
 
     const currentThreadId = useParams({
       strict: false,
@@ -154,9 +150,7 @@ export const ThreadItem = memo(
         {currentProjectId ?
           <ThreadLink thread={thread} data-testid={`thread-row-${thread.id}`} className={cn("bg-card dark:bg-secondary/20 mb-2 px-4 py-4 border hover:dark:bg-secondary/30 rounded-lg block max-w-full overflow-hidden", isSelected && "border-primary")}>
               <div className="flex items-center gap-1.5 min-w-0">
-                {isActive && (
-                  <Loader2 className="size-3 shrink-0 animate-spin text-muted-foreground" />
-                )}
+                {activity && <ActivityIcon status={activity} />}
                 <span className={cn("block truncate", isSelected && "font-medium text-primary")} title={thread.title || t('common:newThread')}>{thread.title || t('common:newThread')}</span>
                 {lastActivity && (
                   // The margin keeps it clear of the menu button on hover.
@@ -178,9 +172,7 @@ export const ThreadItem = memo(
           :
           <SidebarMenuButton asChild isActive={isSelected} className="data-[active=true]:bg-sidebar-foreground/10 dark:data-[active=true]:bg-sidebar-accent">
             <ThreadLink thread={thread} data-testid={`thread-row-${thread.id}`}>
-              {isActive && (
-                <Loader2 className="size-3 shrink-0 animate-spin text-muted-foreground" />
-              )}
+              {activity && <ActivityIcon status={activity} />}
               <span className={cn("block truncate", isSelected && "font-medium")} title={thread.title || t('common:newThread')}>{thread.title || t('common:newThread')}</span>
             </ThreadLink>
           </SidebarMenuButton>
