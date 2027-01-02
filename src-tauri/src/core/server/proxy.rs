@@ -38,7 +38,8 @@ pub(crate) use crate::core::agent::upstream::{
     replace_system_prompt, resolve_upstream_for_model,
 };
 use crate::core::openai_schema::{
-    http_status_indicates_api_key_retry, normalize_openai_tools_in_chat_body,
+    http_status_indicates_api_key_retry, normalize_openai_responses_body,
+    normalize_openai_tools_in_chat_body,
 };
 
 type ResBody = BoxBody<Bytes, Infallible>;
@@ -653,6 +654,161 @@ pub(crate) fn orchestrations_allowed(config: &ProxyConfig) -> bool {
 /// Determines the final destination path based on the original request path
 pub fn get_destination_path(original_path: &str, prefix: &str) -> String {
     remove_prefix(original_path, prefix)
+}
+
+pub(crate) fn should_forward_upstream_request_header(name: &hyper::header::HeaderName) -> bool {
+    name != hyper::header::HOST
+        && name != hyper::header::AUTHORIZATION
+        && name != hyper::header::CONTENT_LENGTH
+}
+
+pub(crate) fn choose_proxy_model_id(
+    requested_model: Option<&str>,
+    requested_model_available: bool,
+    fallback_model: Option<&str>,
+) -> Option<String> {
+    if requested_model_available {
+        return requested_model.map(str::to_string);
+    }
+
+    fallback_model.map(str::to_string)
+}
+
+/// The registered remote provider that owns `model_id`, matching how the
+/// proxy routes a request: an exact entry in a provider's model list, a
+/// `provider/model` prefix whose provider is registered, or a bare provider
+/// name.
+pub(crate) fn remote_provider_for_model(
+    provider_configs: &HashMap<String, ProviderConfig>,
+    model_id: &str,
+) -> Option<String> {
+    if let Some((_, config)) = provider_configs
+        .iter()
+        .find(|(_, config)| config.models.iter().any(|m| m == model_id))
+    {
+        return Some(config.provider.clone());
+    }
+    if let Some((potential_provider, _)) = model_id.split_once('/') {
+        if provider_configs.contains_key(potential_provider) {
+            return Some(potential_provider.to_string());
+        }
+    }
+    provider_configs
+        .get(model_id)
+        .map(|config| config.provider.clone())
+}
+
+async fn requested_proxy_model_available(
+    model_id: &str,
+    provider_configs: Arc<Mutex<HashMap<String, ProviderConfig>>>,
+    llama_state: Arc<LlamacppState>,
+    mlx_sessions: Arc<Mutex<HashMap<i32, MlxBackendSession>>>,
+    client: &Client,
+) -> bool {
+    let remote = {
+        let pc = provider_configs.lock().await;
+        remote_provider_for_model(&pc, model_id).is_some()
+    };
+    if remote {
+        return true;
+    }
+
+    let in_mlx = {
+        let guard = mlx_sessions.lock().await;
+        guard.values().any(|s| s.info.model_id == model_id)
+    };
+    if in_mlx {
+        return true;
+    }
+
+    engine_list_models(&llama_state, client)
+        .await
+        .iter()
+        .any(|id| id == model_id)
+}
+
+/// The fallback model for `/responses`. Only llama.cpp serves that endpoint;
+/// an MLX session would answer 404, so it is not offered as a fallback here.
+async fn first_available_local_model_id(
+    llama_state: Arc<LlamacppState>,
+    client: &Client,
+) -> Option<String> {
+    router_first_model(&llama_state, client).await
+}
+
+async fn resolve_proxy_model_id(
+    requested_model: Option<&str>,
+    provider_configs: Arc<Mutex<HashMap<String, ProviderConfig>>>,
+    llama_state: Arc<LlamacppState>,
+    mlx_sessions: Arc<Mutex<HashMap<i32, MlxBackendSession>>>,
+    client: &Client,
+) -> Option<String> {
+    let requested_model_available = if let Some(model_id) = requested_model {
+        requested_proxy_model_available(
+            model_id,
+            provider_configs.clone(),
+            llama_state.clone(),
+            mlx_sessions.clone(),
+            client,
+        )
+        .await
+    } else {
+        false
+    };
+
+    let fallback_model = if requested_model_available {
+        None
+    } else {
+        first_available_local_model_id(llama_state, client).await
+    };
+    let resolved_model = choose_proxy_model_id(
+        requested_model,
+        requested_model_available,
+        fallback_model.as_deref(),
+    );
+
+    if let (Some(requested_model), Some(resolved_model)) =
+        (requested_model, resolved_model.as_deref())
+    {
+        if requested_model != resolved_model {
+            log::info!(
+                "Requested model '{requested_model}' is unavailable; falling back to running model '{resolved_model}'"
+            );
+        }
+    }
+
+    resolved_model
+}
+
+async fn rewrite_request_model_to_available_fallback(
+    json_body: &mut serde_json::Value,
+    provider_configs: Arc<Mutex<HashMap<String, ProviderConfig>>>,
+    llama_state: Arc<LlamacppState>,
+    mlx_sessions: Arc<Mutex<HashMap<i32, MlxBackendSession>>>,
+    client: &Client,
+) -> Result<bool, &'static str> {
+    let Some(requested_model_id) = json_body.get("model").and_then(|v| v.as_str()) else {
+        return Ok(false);
+    };
+
+    let resolved_model_id = resolve_proxy_model_id(
+        Some(requested_model_id),
+        provider_configs,
+        llama_state,
+        mlx_sessions,
+        client,
+    )
+    .await
+    .ok_or("No models are available")?;
+
+    log::debug!("Extracted model_id: {requested_model_id}, resolved to: {resolved_model_id}");
+
+    if requested_model_id == resolved_model_id {
+        return Ok(false);
+    }
+
+    json_body["model"] = serde_json::json!(resolved_model_id);
+    Ok(true)
 }
 
 use crate::core::server::MlxBackendSession;
@@ -1582,6 +1738,7 @@ async fn proxy_request(
             return Ok(response);
         }
         (hyper::Method::POST, "/chat/completions")
+        | (hyper::Method::POST, "/responses")
         | (hyper::Method::POST, "/completions")
         | (hyper::Method::POST, "/embeddings")
         | (hyper::Method::POST, "/messages/count_tokens") => {
@@ -1610,13 +1767,36 @@ async fn proxy_request(
                 Ok(mut json_body) => {
                     // Work around strict JSON-schema converters that reject property schemas
                     // of the form `{ "description": "..." }` (missing `type`).
-                    // This happens for OpenAI-style tool schemas used with /chat/completions.
+                    // This happens for OpenAI-compatible function tool schemas.
                     if destination_path == "/chat/completions" {
                         normalize_openai_tools_in_chat_body(&mut json_body);
+                    } else if destination_path == "/responses" {
+                        normalize_openai_responses_body(&mut json_body);
                     }
                     // Strip Claude Code's billing header from chat/token-count
                     // bodies too (it lands in the first message content here).
                     strip_billing_header_in_body(&mut json_body);
+                    if destination_path == "/responses" {
+                        if let Err(error_msg) = rewrite_request_model_to_available_fallback(
+                            &mut json_body,
+                            provider_configs.clone(),
+                            llama_state.clone(),
+                            mlx_sessions.clone(),
+                            &client,
+                        )
+                        .await
+                        {
+                            let mut error_response =
+                                Response::builder().status(StatusCode::SERVICE_UNAVAILABLE);
+                            error_response = add_cors_headers_with_host_and_origin(
+                                error_response,
+                                &host_header,
+                                &origin_header,
+                                &config.trusted_hosts,
+                            );
+                            return Ok(error_response.body(full(error_msg)).unwrap());
+                        }
+                    }
                     if let Ok(cleaned) = serde_json::to_vec(&json_body) {
                         buffered_body = Some(cleaned.into());
                     }
@@ -1673,27 +1853,7 @@ async fn proxy_request(
 
                         // First, check if there's a registered remote provider for this model
                         let pc = provider_configs.lock().await;
-
-                        // Try to find a provider that has this model configured
-                        let provider_name = pc
-                            .iter()
-                            .find(|(_, config)| {
-                                // Check if any model in this provider matches
-                                config.models.iter().any(|m| m == model_id)
-                            })
-                            .map(|(_, config)| config.provider.clone())
-                            .or_else(|| {
-                                // Try to find by provider name in model_id (e.g., "anthropic/claude-3-opus")
-                                if let Some(sep_pos) = model_id.find('/') {
-                                    let potential_provider: &str = &model_id[..sep_pos];
-                                    if pc.contains_key(potential_provider) {
-                                        return Some(potential_provider.to_string());
-                                    }
-                                }
-                                // Also check if the model_id itself matches a provider name
-                                pc.get(model_id).map(|c| c.provider.clone())
-                            });
-
+                        let provider_name = remote_provider_for_model(&pc, model_id);
                         drop(pc);
 
                         if let Some(ref provider) = provider_name {
@@ -2145,9 +2305,7 @@ async fn proxy_request(
         // Body is re-buffered/rewritten, so a stale inbound Content-Length would
         // mismatch the bytes we send and stall the upstream; reqwest re-derives it.
         for (name, value) in headers.iter() {
-            if name != hyper::header::HOST
-                && name != hyper::header::AUTHORIZATION
-                && name != hyper::header::CONTENT_LENGTH
+            if should_forward_upstream_request_header(name)
                 && name != hyper::header::TRANSFER_ENCODING
             {
                 outbound_req = outbound_req.header(name, value);
@@ -2239,10 +2397,8 @@ async fn proxy_request(
                     fallback_req = fallback_req.header("Accept-Encoding", "identity");
 
                     for (name, value) in headers.iter() {
-                        if name != hyper::header::HOST
-                            && name != hyper::header::AUTHORIZATION
+                        if should_forward_upstream_request_header(name)
                             && name != "content-type"
-                            && name != hyper::header::CONTENT_LENGTH
                             && name != hyper::header::ACCEPT_ENCODING
                         {
                             fallback_req = fallback_req.header(name, value);

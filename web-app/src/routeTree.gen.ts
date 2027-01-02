@@ -22,6 +22,7 @@ import { Route as ProjectProjectIdRouteImport } from './routes/project/$projectI
 import { Route as SettingsAssistantRouteImport } from './routes/settings/assistant'
 import { Route as SettingsAttachmentsRouteImport } from './routes/settings/attachments'
 import { Route as SettingsClaudeCodeRouteImport } from './routes/settings/claude-code'
+import { Route as SettingsCodexRouteImport } from './routes/settings/codex'
 import { Route as SettingsCoworkRouteImport } from './routes/settings/cowork'
 import { Route as SettingsGeneralRouteImport } from './routes/settings/general'
 import { Route as SettingsHardwareRouteImport } from './routes/settings/hardware'
@@ -100,6 +101,11 @@ const SettingsAttachmentsRoute = SettingsAttachmentsRouteImport.update({
 const SettingsClaudeCodeRoute = SettingsClaudeCodeRouteImport.update({
   id: '/settings/claude-code',
   path: '/settings/claude-code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsCodexRoute = SettingsCodexRouteImport.update({
+  id: '/settings/codex',
+  path: '/settings/codex',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsCoworkRoute = SettingsCoworkRouteImport.update({
@@ -187,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/settings/assistant': typeof SettingsAssistantRoute
   '/settings/attachments': typeof SettingsAttachmentsRoute
   '/settings/claude-code': typeof SettingsClaudeCodeRoute
+  '/settings/codex': typeof SettingsCodexRoute
   '/settings/cowork': typeof SettingsCoworkRoute
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/hardware': typeof SettingsHardwareRoute
@@ -216,6 +223,7 @@ export interface FileRoutesByTo {
   '/settings/assistant': typeof SettingsAssistantRoute
   '/settings/attachments': typeof SettingsAttachmentsRoute
   '/settings/claude-code': typeof SettingsClaudeCodeRoute
+  '/settings/codex': typeof SettingsCodexRoute
   '/settings/cowork': typeof SettingsCoworkRoute
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/hardware': typeof SettingsHardwareRoute
@@ -246,6 +254,7 @@ export interface FileRoutesById {
   '/settings/assistant': typeof SettingsAssistantRoute
   '/settings/attachments': typeof SettingsAttachmentsRoute
   '/settings/claude-code': typeof SettingsClaudeCodeRoute
+  '/settings/codex': typeof SettingsCodexRoute
   '/settings/cowork': typeof SettingsCoworkRoute
   '/settings/general': typeof SettingsGeneralRoute
   '/settings/hardware': typeof SettingsHardwareRoute
@@ -277,6 +286,7 @@ export interface FileRouteTypes {
     | '/settings/assistant'
     | '/settings/attachments'
     | '/settings/claude-code'
+    | '/settings/codex'
     | '/settings/cowork'
     | '/settings/general'
     | '/settings/hardware'
@@ -306,6 +316,7 @@ export interface FileRouteTypes {
     | '/settings/assistant'
     | '/settings/attachments'
     | '/settings/claude-code'
+    | '/settings/codex'
     | '/settings/cowork'
     | '/settings/general'
     | '/settings/hardware'
@@ -335,6 +346,7 @@ export interface FileRouteTypes {
     | '/settings/assistant'
     | '/settings/attachments'
     | '/settings/claude-code'
+    | '/settings/codex'
     | '/settings/cowork'
     | '/settings/general'
     | '/settings/hardware'
@@ -365,6 +377,7 @@ export interface RootRouteChildren {
   SettingsAssistantRoute: typeof SettingsAssistantRoute
   SettingsAttachmentsRoute: typeof SettingsAttachmentsRoute
   SettingsClaudeCodeRoute: typeof SettingsClaudeCodeRoute
+  SettingsCodexRoute: typeof SettingsCodexRoute
   SettingsCoworkRoute: typeof SettingsCoworkRoute
   SettingsGeneralRoute: typeof SettingsGeneralRoute
   SettingsHardwareRoute: typeof SettingsHardwareRoute
@@ -474,6 +487,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/claude-code'
       fullPath: '/settings/claude-code'
       preLoaderRoute: typeof SettingsClaudeCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/codex': {
+      id: '/settings/codex'
+      path: '/settings/codex'
+      fullPath: '/settings/codex'
+      preLoaderRoute: typeof SettingsCodexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/cowork': {
@@ -589,6 +609,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsAssistantRoute: SettingsAssistantRoute,
   SettingsAttachmentsRoute: SettingsAttachmentsRoute,
   SettingsClaudeCodeRoute: SettingsClaudeCodeRoute,
+  SettingsCodexRoute: SettingsCodexRoute,
   SettingsCoworkRoute: SettingsCoworkRoute,
   SettingsGeneralRoute: SettingsGeneralRoute,
   SettingsHardwareRoute: SettingsHardwareRoute,
