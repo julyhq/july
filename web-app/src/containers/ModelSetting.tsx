@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { DynamicControllerSetting } from '@/containers/dynamicControllerSetting'
+import { DropdownControl } from '@/containers/dynamicControllerSetting/DropdownControl'
 import { SamplerDefaults } from '@/containers/SamplerDefaults'
 import { ChatTemplateKwargs } from '@/containers/ChatTemplateKwargs'
 import { useModelProvider } from '@/hooks/useModelProvider'
@@ -275,8 +276,8 @@ export function ModelSettingFields({ model, provider }: ModelSettingProps) {
 
   return (
     <div className="px-4 space-y-8 pb-4 flex-1 min-h-0 overflow-y-auto">
-          {provider.provider === 'llamacpp' && (
-            <SpecDraftPanel modelId={model.id} />
+          {provider.provider === 'llamacpp' && model.embedding !== true && (
+            <SpecDraftPanel modelId={model.id} models={provider.models} />
           )}
           {provider.provider === 'llamacpp' && model.embedding !== true && (
             <ChatTemplateKwargs
@@ -430,6 +431,8 @@ export function ModelSetting({ model, provider }: ModelSettingProps) {
 type SpecDraftInfo = {
   mtp_layers: number
   mtp: boolean
+  draft_model_id?: string
+  ngram_type?: string
   spec_draft_n_max?: number
   spec_draft_n_min?: number
   spec_draft_p_min?: number
@@ -437,7 +440,22 @@ type SpecDraftInfo = {
   spec_draft_n_ubatch?: number
 }
 
-export function SpecDraftPanel({ modelId }: { modelId: string }) {
+/** Model-free speculative decoding types offered in the dropdown. */
+const SPEC_TYPE_OPTIONS = [
+  'ngram-mod',
+  'ngram-simple',
+  'ngram-cache',
+  'ngram-map-k',
+  'ngram-map-k4v',
+]
+
+export function SpecDraftPanel({
+  modelId,
+  models,
+}: {
+  modelId: string
+  models: Model[]
+}) {
   const { t } = useTranslation()
   const serviceHub = useServiceHub()
   const [info, setInfo] = useState<SpecDraftInfo | null>(null)
@@ -461,6 +479,8 @@ export function SpecDraftPanel({ modelId }: { modelId: string }) {
   const persist = useCallback(
     async (patch: {
       mtp?: boolean
+      draft_model_id?: string | null
+      ngram_type?: string | null
       spec_draft_n_max?: number | null
       spec_draft_n_min?: number | null
       spec_draft_p_min?: number | null
@@ -471,14 +491,43 @@ export function SpecDraftPanel({ modelId }: { modelId: string }) {
         await serviceHub.models().updateMtpSettings(modelId, patch)
       } catch (e) {
         console.error('Failed to update MTP settings', e)
+        const fresh = await serviceHub
+          .models()
+          .getMtpInfo(modelId)
+          .catch(() => null)
+        if (fresh) setInfo(fresh)
       }
     },
     [modelId, serviceHub]
   )
 
-  if (!info || info.mtp_layers <= 0) return null
+  const draftCandidates = useMemo(() => {
+    const list = models
+      .filter(
+        (candidate) =>
+          candidate.id !== modelId && candidate.embedding !== true
+      )
+      .map((candidate) => ({
+        value: candidate.id,
+        name: getModelDisplayName(candidate),
+      }))
+    const selected = info?.draft_model_id
+    if (selected && !list.some((option) => option.value === selected)) {
+      list.push({
+        value: selected,
+        name: t('common:modelSettings.specDraft.draftModelMissing', {
+          name: selected,
+        }),
+      })
+    }
+    return list
+  }, [models, modelId, info?.draft_model_id, t])
 
+  if (!info) return null
+
+  const hasMtp = info.mtp_layers > 0
   const enabled = info.mtp === true
+  const hasDraft = Boolean(info.draft_model_id)
 
   const updateNumber = (
     key:
@@ -506,28 +555,96 @@ export function SpecDraftPanel({ modelId }: { modelId: string }) {
         {t('common:modelSettings.specDraft.section')}
       </div>
 
-      <div className="space-y-2">
-        <div className="flex items-start justify-between gap-8">
-          <div className="mb-1 truncate">
-            <span className="font-medium">
-              {t('common:modelSettings.specDraft.enable')}
-            </span>
+      {hasMtp && (
+        <div className="space-y-2">
+          <div className="flex items-start justify-between gap-8">
+            <div className="mb-1 truncate">
+              <span className="font-medium">
+                {t('common:modelSettings.specDraft.enable')}
+              </span>
+            </div>
+            <Switch
+              aria-label={t('common:modelSettings.specDraft.enable')}
+              checked={enabled}
+              disabled={hasDraft}
+              onCheckedChange={(v) => {
+                setInfo({ ...info, mtp: v })
+                void persist({ mtp: v })
+              }}
+            />
           </div>
-          <Switch
-            aria-label={t('common:modelSettings.specDraft.enable')}
-            checked={enabled}
-            onCheckedChange={(v) => {
-              setInfo({ ...info, mtp: v })
-              void persist({ mtp: v })
-            }}
-          />
+          <p className="text-muted-foreground leading-normal text-xs">
+            {t('common:modelSettings.specDraft.enableDescription')}
+          </p>
+          {hasDraft && (
+            <p className="text-muted-foreground leading-normal text-xs">
+              {t('common:modelSettings.specDraft.mtpIgnoredByDraft')}
+            </p>
+          )}
         </div>
+      )}
+
+      <div
+        className="space-y-2"
+        role="group"
+        aria-label={t('common:modelSettings.specDraft.draftModel')}
+      >
+        <div className="mb-1 truncate">
+          <span className="font-medium">
+            {t('common:modelSettings.specDraft.draftModel')}
+          </span>
+        </div>
+        <DropdownControl
+          value={info.draft_model_id ?? 'none'}
+          options={[
+            {
+              value: 'none',
+              name: t('common:modelSettings.specDraft.draftModelNone'),
+            },
+            ...draftCandidates,
+          ]}
+          onChange={(value) => {
+            const next = value === 'none' ? null : String(value)
+            setInfo({ ...info, draft_model_id: next ?? undefined })
+            void persist({ draft_model_id: next })
+          }}
+        />
         <p className="text-muted-foreground leading-normal text-xs">
-          {t('common:modelSettings.specDraft.enableDescription')}
+          {t('common:modelSettings.specDraft.draftModelDescription')}
         </p>
       </div>
 
-      {enabled && (
+      <div
+        className="space-y-2"
+        role="group"
+        aria-label={t('common:modelSettings.specDraft.specType')}
+      >
+        <div className="mb-1 truncate">
+          <span className="font-medium">
+            {t('common:modelSettings.specDraft.specType')}
+          </span>
+        </div>
+        <DropdownControl
+          value={info.ngram_type ?? 'none'}
+          options={[
+            {
+              value: 'none',
+              name: t('common:modelSettings.specDraft.specTypeNone'),
+            },
+            ...SPEC_TYPE_OPTIONS.map((value) => ({ value, name: value })),
+          ]}
+          onChange={(value) => {
+            const next = value === 'none' ? null : String(value)
+            setInfo({ ...info, ngram_type: next ?? undefined })
+            void persist({ ngram_type: next })
+          }}
+        />
+        <p className="text-muted-foreground leading-normal text-xs">
+          {t('common:modelSettings.specDraft.specTypeDescription')}
+        </p>
+      </div>
+
+      {(enabled || Boolean(info.draft_model_id)) && (
         <>
           <NumberRow
             label={t('common:modelSettings.specDraft.nMax')}

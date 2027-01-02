@@ -599,6 +599,8 @@ export class DefaultModelsService implements ModelsService {
   async getMtpInfo(modelId: string): Promise<{
     mtp_layers: number
     mtp: boolean
+    draft_model_id?: string
+    ngram_type?: string
     spec_draft_n_max?: number
     spec_draft_n_min?: number
     spec_draft_p_min?: number
@@ -610,6 +612,8 @@ export class DefaultModelsService implements ModelsService {
         getMtpInfo?: (id: string) => Promise<{
           mtp_layers: number
           mtp: boolean
+          draft_model_id?: string
+          ngram_type?: string
           spec_draft_n_max?: number
           spec_draft_n_min?: number
           spec_draft_p_min?: number
@@ -630,6 +634,8 @@ export class DefaultModelsService implements ModelsService {
     modelId: string,
     patch: {
       mtp?: boolean
+      draft_model_id?: string | null
+      ngram_type?: string | null
       spec_draft_n_max?: number | null
       spec_draft_n_min?: number | null
       spec_draft_p_min?: number | null
@@ -642,6 +648,8 @@ export class DefaultModelsService implements ModelsService {
         id: string,
         patch: {
           mtp?: boolean
+          draft_model_id?: string | null
+          ngram_type?: string | null
           spec_draft_n_max?: number | null
           spec_draft_n_min?: number | null
           spec_draft_p_min?: number | null

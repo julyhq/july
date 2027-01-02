@@ -166,6 +166,8 @@ export interface ModelsService {
   getMtpInfo(modelId: string): Promise<{
     mtp_layers: number
     mtp: boolean
+    draft_model_id?: string
+    ngram_type?: string
     spec_draft_n_max?: number
     spec_draft_n_min?: number
     spec_draft_p_min?: number
@@ -176,6 +178,8 @@ export interface ModelsService {
     modelId: string,
     patch: {
       mtp?: boolean
+      draft_model_id?: string | null
+      ngram_type?: string | null
       spec_draft_n_max?: number | null
       spec_draft_n_min?: number | null
       spec_draft_p_min?: number | null

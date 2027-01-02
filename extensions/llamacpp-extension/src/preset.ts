@@ -37,7 +37,12 @@ type ModelYaml = ModelConfig & {
   mtp_layers?: number
   mtp?: boolean
   mtp_model_path?: string
+  /** Another installed model used as the speculative-decoding draft. */
+  draft_model_id?: string
+  /** The `--spec-type` of an imported draft sidecar (`draft-eagle3` and so on). */
   spec_type?: string
+  /** Model-free n-gram decoding type, chosen in the UI. */
+  ngram_type?: string
   temperature?: number
   top_k?: number
   top_p?: number
@@ -116,6 +121,19 @@ const SPEC_TYPES = new Set([
   'draft-dspark',
 ])
 const DEFAULT_SPEC_TYPE = 'draft-mtp'
+
+/**
+ * Model-free speculative decoding types (common/speculative.cpp). They draft
+ * from the prompt history and need no draft model; one can be combined with a
+ * draft model on the same `spec-type` line.
+ */
+export const NGRAM_SPEC_TYPES = new Set([
+  'ngram-simple',
+  'ngram-map-k',
+  'ngram-map-k4v',
+  'ngram-mod',
+  'ngram-cache',
+])
 
 /**
  * The non-default `--spec-draft-sampling` mode (common/arg.cpp, added in
@@ -621,7 +639,48 @@ export async function generatePreset(
       typeof mc.mtp_model_path === 'string' && mc.mtp_model_path.length > 0
     const hasMtpLayers =
       typeof mc.mtp_layers === 'number' && mc.mtp_layers > 0
-    const specDecoding = mc.mtp === true && (hasMtpLayers || hasMtpModel)
+    const mtpModelAbs = hasMtpModel
+      ? await joinPath([janDataFolderPath, mc.mtp_model_path!])
+      : undefined
+    const hasMtpModelFile =
+      mtpModelAbs !== undefined && (await fs.existsSync(mtpModelAbs))
+    const specDecoding =
+      mc.mtp === true && (hasMtpLayers || hasMtpModelFile)
+
+    // A user-selected draft model: any other installed llamacpp model (its ID
+    // is a path below models/, so a Hub download is `author/model`). Its
+    // model.yml names the gguf; an unreadable, embedding or missing entry is
+    // skipped so a stale selection cannot break the whole preset.
+    let draftModelAbs: string | undefined
+    const draftModelId = mc.draft_model_id
+    if (
+      typeof draftModelId === 'string' &&
+      draftModelId.length > 0 &&
+      draftModelId !== 'none' &&
+      draftModelId !== modelId
+    ) {
+      const draftEntry = modelEntries.find(
+        (entry) => entry.modelId === draftModelId
+      )
+      if (draftEntry) {
+        try {
+          const draftYaml = await fs.readYaml<ModelYaml>(draftEntry.configPath)
+          if (draftYaml?.model_path && draftYaml.embedding !== true) {
+            const draftPath = await joinPath([
+              janDataFolderPath,
+              draftYaml.model_path,
+            ])
+            if (await fs.existsSync(draftPath)) draftModelAbs = draftPath
+          }
+        } catch {
+          // Non-fatal: no draft for this model.
+        }
+      }
+    }
+    const ngramType =
+      typeof mc.ngram_type === 'string' && NGRAM_SPEC_TYPES.has(mc.ngram_type)
+        ? mc.ngram_type
+        : undefined
 
     const modelParallel = explicitParallel(mc.parallel)
     if (modelParallel !== undefined) {
@@ -716,29 +775,43 @@ export async function generatePreset(
       lines.push('mmproj-offload = false')
     }
 
-    if (specDecoding) {
-      const specType =
-        typeof mc.spec_type === 'string' && SPEC_TYPES.has(mc.spec_type)
-          ? mc.spec_type
-          : DEFAULT_SPEC_TYPE
-      lines.push(`spec-type = ${specType}`)
-      if (hasMtpModel) {
-        const mtpAbs = await joinPath([janDataFolderPath, mc.mtp_model_path!])
-        lines.push(`spec-draft-model = ${escapeIniValue(mtpAbs)}`)
+    if (specDecoding || draftModelAbs || ngramType) {
+      const specTypes: string[] = []
+      if (specDecoding && !draftModelAbs) {
+        specTypes.push(
+          typeof mc.spec_type === 'string' && SPEC_TYPES.has(mc.spec_type)
+            ? mc.spec_type
+            : DEFAULT_SPEC_TYPE
+        )
       }
+      if (draftModelAbs) specTypes.push('draft-simple')
+      if (ngramType) specTypes.push(ngramType)
+      lines.push(`spec-type = ${specTypes.join(',')}`)
+      const draftAbs =
+        draftModelAbs ??
+        (specDecoding && hasMtpModelFile ? mtpModelAbs : undefined)
+      if (draftAbs) {
+        lines.push(`spec-draft-model = ${escapeIniValue(draftAbs)}`)
+      }
+      const hasDraftSpec = specTypes.some(
+        (t) => t === 'draft-simple' || SPEC_TYPES.has(t)
+      )
       if (
+        hasDraftSpec &&
         typeof mc.spec_draft_n_max === 'number' &&
         mc.spec_draft_n_max > 0
       ) {
         lines.push(`spec-draft-n-max = ${Math.floor(mc.spec_draft_n_max)}`)
       }
       if (
+        hasDraftSpec &&
         typeof mc.spec_draft_n_min === 'number' &&
         mc.spec_draft_n_min >= 0
       ) {
         lines.push(`spec-draft-n-min = ${Math.floor(mc.spec_draft_n_min)}`)
       }
       if (
+        hasDraftSpec &&
         typeof mc.spec_draft_p_min === 'number' &&
         mc.spec_draft_p_min >= 0 &&
         mc.spec_draft_p_min <= 1
@@ -748,10 +821,14 @@ export async function generatePreset(
       // Both added in 0.7.0. Upstream throws on an unknown sampling mode or a
       // negative ubatch, which would abort the load, so anything else is
       // dropped; 0 means "same as ubatch-size".
-      if (mc.spec_draft_sampling === NON_DEFAULT_DRAFT_SAMPLING) {
+      if (
+        hasDraftSpec &&
+        mc.spec_draft_sampling === NON_DEFAULT_DRAFT_SAMPLING
+      ) {
         lines.push(`spec-draft-sampling = ${NON_DEFAULT_DRAFT_SAMPLING}`)
       }
       if (
+        hasDraftSpec &&
         typeof mc.spec_draft_n_ubatch === 'number' &&
         Number.isFinite(mc.spec_draft_n_ubatch) &&
         mc.spec_draft_n_ubatch > 0

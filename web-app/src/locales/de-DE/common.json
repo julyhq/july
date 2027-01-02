@@ -353,7 +353,15 @@
       "probabilistic": "Probabilistisches Draft-Sampling",
       "probabilisticDescription": "Zieht den Entwurf zufällig, statt das wahrscheinlichste Token zu nehmen, und lässt das Modell ihn per Rejection-Sampling prüfen. Aus bedeutet Greedy-Drafting (Standard).",
       "nUbatch": "Batch-Größe des Entwurfs",
-      "nUbatchDescription": "Physische Batch-Größe des Draft-Kontexts. Verringern spart VRAM. 0 verwendet die Batch-Größe des Modells (Standard)."
+      "nUbatchDescription": "Physische Batch-Größe des Draft-Kontexts. Verringern spart VRAM. 0 verwendet die Batch-Größe des Modells (Standard).",
+      "draftModel": "Draft-Modell",
+      "draftModelDescription": "Ein kleineres Modell mit demselben Tokenizer entwirft Token für das Hauptmodell und wird daneben geladen, belegt also eigenen Speicher. Keines nutzt nur die eingebauten MTP-Heads des Modells. Ein Draft mit abweichendem Tokenizer wird beim Laden ignoriert.",
+      "draftModelNone": "Keines",
+      "draftModelMissing": "{{name}} (nicht installiert)",
+      "mtpIgnoredByDraft": "Die eingebauten MTP-Heads werden nicht genutzt, solange ein Draft-Modell ausgewählt ist.",
+      "specType": "Spekulationstyp",
+      "specTypeDescription": "N-Gramm-Spekulation rät Token aus dem Prompt, ohne ein Draft-Modell. Keines überlässt es dem MTP-Schalter und dem gewählten Draft-Modell.",
+      "specTypeNone": "Keines"
     },
     "templateKwargs": {
       "section": "Optionen der Chat-Vorlage",

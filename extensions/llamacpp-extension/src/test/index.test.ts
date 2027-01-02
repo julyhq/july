@@ -909,6 +909,91 @@ describe('llamacpp_extension', () => {
       })
     })
 
+    describe('speculative decoding settings', () => {
+      let savedModel: Record<string, unknown>
+      const persist = (patch: Record<string, unknown>) =>
+        extension.updateMtpSettings('model', patch as any)
+
+      const withModels = (...ids: string[]) => {
+        ;(extension as any).providerPath = '/p'
+        vi.mocked(joinPath).mockImplementation(async (parts: string[]) =>
+          parts.join('/')
+        )
+        const leaves = new Set(ids.map((id) => `/p/models/${id}/model.yml`))
+        const tree: Record<string, string[]> = {}
+        for (const id of ids) {
+          const parts = id.split('/')
+          let current = '/p/models'
+          for (const segment of parts) {
+            tree[current] ??= []
+            if (!tree[current].includes(segment)) tree[current].push(segment)
+            current = `${current}/${segment}`
+          }
+        }
+        vi.mocked(fs.existsSync).mockImplementation(async (p: string) =>
+          leaves.has(p)
+        )
+        vi.mocked(fs.readdirSync).mockImplementation(async (dir: string) =>
+          (tree[dir] ?? []).map((child) => `${dir}/${child}`)
+        )
+        vi.mocked(fs.fileStat).mockResolvedValue({ isDirectory: true, size: 0 })
+      }
+
+      beforeEach(() => {
+        savedModel = { model_path: 'model.gguf' }
+        withModels('model', 'draft-3b')
+        vi.mocked(fs.readYaml).mockImplementation(async () =>
+          structuredClone(savedModel)
+        )
+        vi.mocked(fs.writeYaml).mockImplementation(async (_path, data) => {
+          savedModel = structuredClone(data as Record<string, unknown>)
+        })
+      })
+
+      it('saves a selected draft model and removes it on null', async () => {
+        await persist({ draft_model_id: 'draft-3b' })
+        expect(savedModel.draft_model_id).toBe('draft-3b')
+        await persist({ draft_model_id: null })
+        expect(savedModel).toEqual({ model_path: 'model.gguf' })
+      })
+
+      it('accepts a Hub-downloaded draft (author/model)', async () => {
+        withModels('model', 'draft-3b', 'unsloth/Qwen3-0.6B-GGUF')
+        await persist({ draft_model_id: 'unsloth/Qwen3-0.6B-GGUF' })
+        expect(savedModel.draft_model_id).toBe('unsloth/Qwen3-0.6B-GGUF')
+      })
+
+      it('rejects a draft id that is not an installed model', async () => {
+        await expect(
+          persist({ draft_model_id: '../other' })
+        ).rejects.toThrow('not installed')
+        await expect(
+          persist({ draft_model_id: 'ghost' })
+        ).rejects.toThrow('not installed')
+        expect(savedModel).toEqual({ model_path: 'model.gguf' })
+      })
+
+      it('keeps the sidecar draft type when an n-gram type is selected or cleared', async () => {
+        savedModel = { model_path: 'model.gguf', spec_type: 'draft-eagle3' }
+        await persist({ ngram_type: 'ngram-mod' })
+        expect(savedModel).toEqual({
+          model_path: 'model.gguf',
+          spec_type: 'draft-eagle3',
+          ngram_type: 'ngram-mod',
+        })
+        await persist({ ngram_type: null })
+        expect(savedModel).toEqual({
+          model_path: 'model.gguf',
+          spec_type: 'draft-eagle3',
+        })
+      })
+
+      it('ignores an n-gram type llama.cpp does not accept', async () => {
+        await persist({ ngram_type: 'ngram-bogus' })
+        expect(savedModel).toEqual({ model_path: 'model.gguf' })
+      })
+    })
+
     it('rejects a failed context application and restores model.yml', async () => {
       let savedModel: Record<string, unknown> = { ctx_size: 4096 }
       vi.mocked(fs.existsSync).mockResolvedValue(true)
