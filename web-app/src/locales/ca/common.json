@@ -472,7 +472,10 @@
       "clear_one": "Esborra {{count}} missatge en cua",
       "clear_other": "Esborra {{count}} missatges en cua",
       "stop": "Atura la generació"
-    }
+    },
+    "contextStreamingHint": "Estimat a partir de la resposta mentre es transmet. L'ús informat el substitueix quan el pas acaba.",
+    "contextStreamingThinking": "Raonament (estimació)",
+    "contextStreamingOutput": "Resposta (estimació)"
   },
   "modelPicker": {
     "selectModel": "Selecciona un model",

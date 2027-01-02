@@ -468,7 +468,10 @@
       "clear_one": "Vymazat zprávu ve frontě",
       "clear_other": "Vymazat frontu ({{count}})",
       "stop": "Zastavit generování"
-    }
+    },
+    "contextStreamingHint": "Odhadnuto z odpovědi během streamování. Po dokončení kroku jej nahradí nahlášená spotřeba.",
+    "contextStreamingThinking": "Přemýšlení (odhad)",
+    "contextStreamingOutput": "Odpověď (odhad)"
   },
   "modelPicker": {
     "selectModel": "Vyberte model",

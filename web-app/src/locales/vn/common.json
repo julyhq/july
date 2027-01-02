@@ -468,7 +468,10 @@
       "clear_one": "Xóa {{count}} tin nhắn đang chờ",
       "clear_other": "Xóa {{count}} tin nhắn đang chờ",
       "stop": "Dừng tạo"
-    }
+    },
+    "contextStreamingHint": "Ước tính từ câu trả lời khi đang truyền. Mức sử dụng được báo cáo sẽ thay thế khi bước kết thúc.",
+    "contextStreamingThinking": "Suy nghĩ (ước tính)",
+    "contextStreamingOutput": "Trả lời (ước tính)"
   },
   "modelPicker": {
     "selectModel": "Chọn mô hình",

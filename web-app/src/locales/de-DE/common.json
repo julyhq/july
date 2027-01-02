@@ -844,7 +844,10 @@
       "clear_one": "{{count}} wartende Nachricht löschen",
       "clear_other": "{{count}} wartende Nachrichten löschen",
       "stop": "Generierung stoppen"
-    }
+    },
+    "contextStreamingHint": "Aus der Antwort geschätzt, während sie gestreamt wird. Sobald der Schritt endet, ersetzt die gemeldete Nutzung den Wert.",
+    "contextStreamingThinking": "Denken (Schätzung)",
+    "contextStreamingOutput": "Antwort (Schätzung)"
   },
   "modelPicker": {
     "selectModel": "Modell auswählen",

@@ -64,6 +64,9 @@ type Model = {
   /** How a custom OpenAI-compatible server is told how much this model
    *  thinks; unset uses its family's default (see lib/reasoningControl). */
   reasoning_control?: ModelReasoningControl
+  /** Context window in tokens set by the user for a remote model. Wins over
+   *  the window the provider's `/models` listing reports. */
+  context_window?: number
   /** Whether this model is an embedding model (e.g., BERT-based) */
   embedding?: boolean
   /** Whether this model was imported from a user-supplied local file

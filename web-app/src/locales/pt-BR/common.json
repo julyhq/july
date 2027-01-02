@@ -469,7 +469,10 @@
       "clear_one": "Limpar {{count}} mensagem na fila",
       "clear_other": "Limpar {{count}} mensagens na fila",
       "stop": "Parar a geração"
-    }
+    },
+    "contextStreamingHint": "Estimado a partir da resposta enquanto ela é transmitida. O uso informado o substitui quando a etapa termina.",
+    "contextStreamingThinking": "Raciocínio (estimativa)",
+    "contextStreamingOutput": "Resposta (estimativa)"
   },
   "modelPicker": {
     "selectModel": "Selecione um modelo",

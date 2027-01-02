@@ -537,7 +537,10 @@
       "clear_one": "대기 중인 메시지 {{count}}개 지우기",
       "clear_other": "대기 중인 메시지 {{count}}개 지우기",
       "stop": "생성 중지"
-    }
+    },
+    "contextStreamingHint": "스트리밍 중인 응답에서 추정한 값입니다. 단계가 끝나면 보고된 사용량으로 바뀝니다.",
+    "contextStreamingThinking": "생각 (추정)",
+    "contextStreamingOutput": "응답 (추정)"
   },
   "modelPicker": {
     "selectModel": "모델 선택",

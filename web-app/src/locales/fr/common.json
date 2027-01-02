@@ -471,7 +471,10 @@
       "clear_one": "Effacer {{count}} message en attente",
       "clear_other": "Effacer {{count}} messages en attente",
       "stop": "Arrêter la génération"
-    }
+    },
+    "contextStreamingHint": "Estimé à partir de la réponse pendant sa diffusion. L'utilisation signalée le remplace à la fin de l'étape.",
+    "contextStreamingThinking": "Réflexion (estimation)",
+    "contextStreamingOutput": "Réponse (estimation)"
   },
   "modelPicker": {
     "selectModel": "Sélectionner un modèle",

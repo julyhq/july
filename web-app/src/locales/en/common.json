@@ -845,7 +845,10 @@
       "clear_one": "Clear {{count}} queued message",
       "clear_other": "Clear {{count}} queued messages",
       "stop": "Stop generating"
-    }
+    },
+    "contextStreamingHint": "Estimated from the reply as it streams. The reported usage replaces it when the step finishes.",
+    "contextStreamingThinking": "Thinking (estimate)",
+    "contextStreamingOutput": "Reply (estimate)"
   },
   "modelPicker": {
     "selectModel": "Select a model",

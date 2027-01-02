@@ -538,7 +538,10 @@
       "clear_one": "Borrar {{count}} mensaje en cola",
       "clear_other": "Borrar {{count}} mensajes en cola",
       "stop": "Detener la generación"
-    }
+    },
+    "contextStreamingHint": "Estimado a partir de la respuesta mientras se transmite. El uso informado lo reemplaza cuando termina el paso.",
+    "contextStreamingThinking": "Razonamiento (estimación)",
+    "contextStreamingOutput": "Respuesta (estimación)"
   },
   "modelPicker": {
     "selectModel": "Selecciona un modelo",

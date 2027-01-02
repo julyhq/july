@@ -563,7 +563,10 @@
       "clear_one": "Cancella {{count}} messaggio in coda",
       "clear_other": "Cancella {{count}} messaggi in coda",
       "stop": "Interrompi la generazione"
-    }
+    },
+    "contextStreamingHint": "Stimato dalla risposta durante lo streaming. L'utilizzo riportato lo sostituisce al termine del passaggio.",
+    "contextStreamingThinking": "Ragionamento (stima)",
+    "contextStreamingOutput": "Risposta (stima)"
   },
   "modelPicker": {
     "selectModel": "Seleziona un modello",

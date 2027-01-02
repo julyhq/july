@@ -538,7 +538,10 @@
       "clear_one": "कतार में {{count}} संदेश हटाएँ",
       "clear_other": "कतार में {{count}} संदेश हटाएँ",
       "stop": "जनरेट करना रोकें"
-    }
+    },
+    "contextStreamingHint": "जवाब स्ट्रीम होते समय उससे अनुमानित। चरण पूरा होने पर रिपोर्ट किया गया उपयोग इसकी जगह ले लेता है।",
+    "contextStreamingThinking": "सोच (अनुमान)",
+    "contextStreamingOutput": "जवाब (अनुमान)"
   },
   "modelPicker": {
     "selectModel": "एक मॉडल चुनें",

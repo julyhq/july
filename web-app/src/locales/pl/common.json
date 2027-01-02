@@ -468,7 +468,10 @@
       "clear_one": "Wyczyść wiadomość w kolejce",
       "clear_other": "Wyczyść kolejkę ({{count}})",
       "stop": "Zatrzymaj generowanie"
-    }
+    },
+    "contextStreamingHint": "Szacowane na podstawie odpowiedzi podczas strumieniowania. Po zakończeniu kroku zastępuje je zgłoszone użycie.",
+    "contextStreamingThinking": "Myślenie (szacunek)",
+    "contextStreamingOutput": "Odpowiedź (szacunek)"
   },
   "modelPicker": {
     "selectModel": "Wybierz model",

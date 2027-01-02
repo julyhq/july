@@ -468,7 +468,10 @@
       "clear_one": "Hapus {{count}} pesan dalam antrean",
       "clear_other": "Hapus {{count}} pesan dalam antrean",
       "stop": "Hentikan pembuatan"
-    }
+    },
+    "contextStreamingHint": "Diperkirakan dari balasan saat dialirkan. Penggunaan yang dilaporkan menggantikannya saat langkah selesai.",
+    "contextStreamingThinking": "Berpikir (perkiraan)",
+    "contextStreamingOutput": "Balasan (perkiraan)"
   },
   "modelPicker": {
     "selectModel": "Pilih model",
