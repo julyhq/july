@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "jsdom": "^26.1.0",
-    "rolldown": "1.5.1",
+    "rolldown": "1.6.0",
     "typescript": "5.9.3",
     "vitest": "4.1.12"
   },
